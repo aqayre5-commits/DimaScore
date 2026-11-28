@@ -17,7 +17,7 @@ import {
   getUpcomingCompetitionFixtures,
 } from '@/lib/db/queries/match-centre';
 import { getStandings } from '@/lib/db/queries';
-import { getMatchState, LIVE_CODES_ARRAY } from '@/lib/match-status';
+import { getMatchState, LIVE_CODES_ARRAY, matchDisplayPhase } from '@/lib/match-status';
 import { buildMatchMeta, buildMatchH1 } from '@/lib/seo/match-metadata';
 import { isMatchIndexable } from '@/lib/seo/indexable';
 import { qk } from '@/lib/query-keys';
@@ -88,7 +88,11 @@ async function getCachedMatchData(fixtureId: number) {
   // new Date() is allowed here — TTL-bounded by 'use cache'.
   const now = new Date();
   const state = getMatchState(match.statusCode, match.kickoffAt, now);
-  const started = state !== 'upcoming';
+  const started =
+    matchDisplayPhase(match.statusCode, {
+      home: match.homeScore,
+      away: match.awayScore,
+    }) !== 'upcoming';
 
   // Server-prefetch the tab data so the client queries hydrate with it (every panel is in the
   // HTML). Line-ups are read before kick-off too: the template shows confirmed line-ups pre-match.
@@ -272,16 +276,10 @@ export default async function MatchDetailPage({ params }: PageProps) {
         ? localizeRound(match.groupLabel ?? match.round, typedLocale)
         : null;
 
-  const phase: Phase =
-    match.statusCode === 'HT'
-      ? 'halftime'
-      : matchState === 'live'
-        ? 'live'
-        : matchState === 'finished'
-          ? 'finished'
-          : matchState === 'interrupted'
-            ? 'interrupted'
-            : 'upcoming';
+  const phase: Phase = matchDisplayPhase(match.statusCode, {
+    home: match.homeScore,
+    away: match.awayScore,
+  });
 
   const matchH1 = buildMatchH1({
     home,

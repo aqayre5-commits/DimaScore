@@ -42,6 +42,108 @@ export function getMatchStatusLabelKey(statusCode: string): string | null {
       return null;
   }
 }
+
+/**
+ * `matchDetail` / `matchCentre.board` key for the status badge.
+ * FT-family keys are only used when both goals are present.
+ */
+export type MatchStatusLabelKey =
+  | 'fullTime'
+  | 'extraTime'
+  | 'penalties'
+  | 'postponed'
+  | 'cancelled'
+  | 'abandoned'
+  | 'suspended'
+  | 'interrupted'
+  | 'awarded'
+  | 'walkover'
+  | 'tbd';
+
+export type MatchStatusPresentation =
+  | { kind: 'live' }
+  | { kind: 'scheduled' }
+  | { kind: 'status'; labelKey: MatchStatusLabelKey; showScore: boolean };
+
+const SCORED_RESULT_LABELS = new Set<MatchStatusLabelKey>([
+  'fullTime',
+  'extraTime',
+  'penalties',
+  'awarded',
+  'walkover',
+]);
+
+const NON_PLAYED_LABELS: Record<string, MatchStatusLabelKey> = {
+  PST: 'postponed',
+  CANC: 'cancelled',
+  ABD: 'abandoned',
+  SUSP: 'suspended',
+  TBD: 'tbd',
+};
+
+function bothScores(home: number | null | undefined, away: number | null | undefined): boolean {
+  return home != null && away != null;
+}
+
+/**
+ * Label for a fixture. Non-played codes (PST, CANC, ABD, SUSP, INT, TBD, and the
+ * mixed-case `Canc` stored on a few rows) keep their own label. NS and any other
+ * code that is not a real finish stay scheduled — a past kickoff must not become
+ * "FT". FT / AET / PEN, and AWD / WO, only take a result label when both goals
+ * are stored; a finish code with null goals stays scheduled.
+ */
+export function presentMatchStatus(
+  statusCode: string,
+  scores: { home: number | null | undefined; away: number | null | undefined },
+): MatchStatusPresentation {
+  const scored = bothScores(scores.home, scores.away);
+  if (statusCode === 'INT') {
+    return { kind: 'status', labelKey: 'interrupted', showScore: scored };
+  }
+  if (LIVE_CODES.has(statusCode)) return { kind: 'live' };
+
+  const code = statusCode.toUpperCase();
+  if (code === 'FT' || code === 'AET' || code === 'PEN') {
+    if (!scored) return { kind: 'scheduled' };
+    const labelKey: MatchStatusLabelKey =
+      code === 'AET' ? 'extraTime' : code === 'PEN' ? 'penalties' : 'fullTime';
+    return { kind: 'status', labelKey, showScore: true };
+  }
+  if (code === 'AWD' || code === 'WO') {
+    return {
+      kind: 'status',
+      labelKey: code === 'AWD' ? 'awarded' : 'walkover',
+      showScore: scored,
+    };
+  }
+  const nonPlayed = NON_PLAYED_LABELS[code];
+  if (nonPlayed) return { kind: 'status', labelKey: nonPlayed, showScore: scored };
+  return { kind: 'scheduled' };
+}
+
+/** A result label that should show the scoreline (FT, AET, PEN, or AWD/WO with goals). */
+export function isScoredResult(presentation: MatchStatusPresentation): boolean {
+  return (
+    presentation.kind === 'status' &&
+    presentation.showScore &&
+    SCORED_RESULT_LABELS.has(presentation.labelKey)
+  );
+}
+
+/** Header / list phase. Independent of the kickoff-passed bucket in `getMatchState`. */
+export type MatchDisplayPhase = 'upcoming' | 'live' | 'halftime' | 'finished' | 'interrupted';
+
+export function matchDisplayPhase(
+  statusCode: string,
+  scores: { home: number | null | undefined; away: number | null | undefined },
+): MatchDisplayPhase {
+  if (statusCode === 'HT') return 'halftime';
+  const presentation = presentMatchStatus(statusCode, scores);
+  if (presentation.kind === 'live') return 'live';
+  if (presentation.kind === 'scheduled') return 'upcoming';
+  if (isScoredResult(presentation)) return 'finished';
+  return 'interrupted';
+}
 /**
  * Subset of FINISHED that produced a meaningful sporting result and should count toward
  * standings / scorer aggregations. Excludes CANC + ABD (no winner determined).

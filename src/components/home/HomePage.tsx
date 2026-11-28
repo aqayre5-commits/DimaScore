@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { TeamMark } from '@/components/shared/TeamMark';
 import { MatchLink } from '@/components/shared/MatchLink';
 import { IntentLink } from '@/components/shared/IntentLink';
@@ -11,6 +12,7 @@ import { getTeamDisplayName } from '@/lib/utils/team-name';
 import { matchHref } from '@/lib/seo/match-slug';
 import { previewFromFixtureRow } from '@/lib/match-header-preview';
 import { localizeRound } from '@/lib/i18n/feed-labels';
+import { presentMatchStatus } from '@/lib/match-status';
 import type { StandingRow } from '@/lib/db/queries';
 import type { Locale } from '@/lib/i18n/config';
 import {
@@ -23,7 +25,6 @@ import {
   filterHome,
   groupByCompetition,
   homeDayKey,
-  homeState,
   pickComingUp,
   pickHero,
   pickStandingsLeague,
@@ -124,16 +125,18 @@ function Hero({
   comp,
   locale,
   labels,
-  now,
 }: {
   fixture: HomeFixture;
   comp: HomeCompetitionMeta | undefined;
   locale: Locale;
   labels: HomeLabels;
-  now: Date;
 }) {
-  const state = homeState(fixture, now);
-  const live = state === 'live';
+  const tStatus = useTranslations('matchDetail');
+  const presented = presentMatchStatus(fixture.statusCode, {
+    home: fixture.homeScore,
+    away: fixture.awayScore,
+  });
+  const live = presented.kind === 'live';
   const hasScore = fixture.homeScore != null && fixture.awayScore != null;
   const href = matchHref(locale, {
     id: fixture.id,
@@ -156,8 +159,12 @@ function Hero({
     ) : (
       labels.liveTag
     )
-  ) : state === 'finished' || state === 'interrupted' ? (
-    labels.fullTime
+  ) : presented.kind === 'status' ? (
+    presented.labelKey === 'fullTime' ? (
+      labels.fullTime
+    ) : (
+      tStatus(presented.labelKey)
+    )
   ) : (
     <LocalTime
       date={new Date(fixture.kickoffAt)}
@@ -212,7 +219,7 @@ function Hero({
               <span aria-hidden="true">–</span>
               <span>{fixture.awayScore}</span>
             </>
-          ) : state === 'upcoming' || live ? (
+          ) : presented.kind !== 'status' || live ? (
             <LocalTime date={new Date(fixture.kickoffAt)} locale={locale} format="time" />
           ) : (
             <span aria-hidden="true">–</span>
@@ -351,7 +358,6 @@ export function HomePage({
               comp={competitions[hero.competitionId]}
               locale={locale}
               labels={labels}
-              now={now}
             />
           </div>
         ) : null}

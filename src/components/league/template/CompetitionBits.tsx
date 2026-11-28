@@ -8,7 +8,7 @@ import type { LogoStatus } from '@/lib/logos/status';
 import { useFollows } from '@/hooks/useFollows';
 import { useLiveFixtures } from '@/hooks/useLiveFixtures';
 import { getTeamDisplayName } from '@/lib/utils/team-name';
-import { getMatchState, isLive } from '@/lib/match-status';
+import { isLive, isScoredResult, presentMatchStatus } from '@/lib/match-status';
 import { matchHref } from '@/lib/seo/match-slug';
 import { MatchLink } from '@/components/shared/MatchLink';
 import { IntentLink } from '@/components/shared/IntentLink';
@@ -312,8 +312,13 @@ export function UpcomingCard({
         <div className="when">
           {isLive(fixture.statusCode) ? (
             liveClock(fixture, locale)
-          ) : getMatchState(fixture.statusCode, asDate(fixture.kickoffAt)) === 'finished' ? (
-            `${fixture.homeScore ?? 0}–${fixture.awayScore ?? 0}`
+          ) : isScoredResult(
+              presentMatchStatus(fixture.statusCode, {
+                home: fixture.homeScore,
+                away: fixture.awayScore,
+              }),
+            ) ? (
+            `${fixture.homeScore}–${fixture.awayScore}`
           ) : (
             <LocalTime date={asDate(fixture.kickoffAt)} locale={locale} format="time" />
           )}
@@ -367,15 +372,19 @@ export function FeaturedMatch({
     statusCode: fixture.statusCode,
     kickoffAt: asDate(fixture.kickoffAt),
   });
-  const state = getMatchState(fixture.statusCode, asDate(fixture.kickoffAt));
   const hasScore = fixture.homeScore != null && fixture.awayScore != null;
+  const presented = presentMatchStatus(fixture.statusCode, {
+    home: fixture.homeScore,
+    away: fixture.awayScore,
+  });
+  const live = presented.kind === 'live';
   const phase =
-    state === 'live'
+    presented.kind === 'live'
       ? fixture.statusCode === 'HT'
         ? t('halfTime')
         : t('live') || 'LIVE'
-      : state === 'finished'
-        ? t('fullTime')
+      : presented.kind === 'status'
+        ? t(presented.labelKey)
         : null;
 
   return (
@@ -406,9 +415,7 @@ export function FeaturedMatch({
           </strong>
         </div>
         <div className="pl-score">
-          {phase ? (
-            <span className={`pl-phase${state === 'live' ? ' playing' : ''}`}>{phase}</span>
-          ) : null}
+          {phase ? <span className={`pl-phase${live ? ' playing' : ''}`}>{phase}</span> : null}
           <span className="bigscore">
             {hasScore ? (
               `${fixture.homeScore}–${fixture.awayScore}`
@@ -469,27 +476,28 @@ export function CompetitionMatchRow({
     statusCode: fixture.statusCode,
     kickoffAt: asDate(fixture.kickoffAt),
   });
-  const state = getMatchState(fixture.statusCode, asDate(fixture.kickoffAt));
-  const isFinished = state === 'finished';
-  const live = state === 'live';
+  const presented = presentMatchStatus(fixture.statusCode, {
+    home: fixture.homeScore,
+    away: fixture.awayScore,
+  });
+  const live = presented.kind === 'live';
+  const scoredFinish = isScoredResult(presented);
   const hasScore = fixture.homeScore != null && fixture.awayScore != null;
-  const homeWon = isFinished && hasScore && (fixture.homeScore ?? 0) > (fixture.awayScore ?? 0);
-  const awayWon = isFinished && hasScore && (fixture.awayScore ?? 0) > (fixture.homeScore ?? 0);
+  const homeWon = scoredFinish && (fixture.homeScore ?? 0) > (fixture.awayScore ?? 0);
+  const awayWon = scoredFinish && (fixture.awayScore ?? 0) > (fixture.homeScore ?? 0);
   const saved = followedMatches.has(fixture.id);
   const names = `${teamName(fixture.homeTeam, locale)} vs ${teamName(fixture.awayTeam, locale)}`;
 
   let clock: ReactNode;
-  if (live) {
+  if (presented.kind === 'live') {
     clock =
       fixture.statusCode === 'HT'
         ? t('halfTime')
         : minute != null
           ? `${minute}\u2032`
           : t('live') || 'LIVE';
-  } else if (state === 'interrupted') {
-    clock = t('fullTime');
-  } else if (isFinished) {
-    clock = t('fullTime');
+  } else if (presented.kind === 'status') {
+    clock = t(presented.labelKey);
   } else {
     clock = <LocalTime date={asDate(fixture.kickoffAt)} locale={locale} format="time" />;
   }
