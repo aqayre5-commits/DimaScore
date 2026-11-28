@@ -4,6 +4,7 @@ import { useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useTranslations } from 'next-intl';
 import type { MatchLineup } from '@/lib/db/queries/match-detail';
 import {
+  lineupBadges,
   pitchSide,
   pitchSlots,
   playerHistory,
@@ -11,6 +12,7 @@ import {
   type BadgeKind,
   type HistoryEntry,
   type Incident,
+  type LineupBadge,
   type Phase,
   type PitchSide,
   type Side,
@@ -24,7 +26,8 @@ import { TeamMark } from '@/components/shared/TeamMark';
 
 type Status = 'sent' | 'off' | 'starter' | 'ready' | 'live' | 'finished';
 
-const art = (k: BadgeKind): EventArt => (k === 'own' ? 'goal' : k);
+const art = (k: BadgeKind): EventArt =>
+  k === 'own' ? 'goal' : k === 'secondYellow' ? 'secondYellow' : k;
 
 const kitStyle = (palette: KitPalette | null | undefined) =>
   (palette ? kitCssVars(palette) : {}) as CSSProperties;
@@ -144,7 +147,7 @@ export function Lineups({
   };
   const history = (id: number) => playerHistory(incidents, id);
   const status = (s: Side, id: number, h: HistoryEntry[]): Status => {
-    if (h.some((e) => e.kind === 'red')) return 'sent';
+    if (lineupBadges(h).some((b) => b.kind === 'red' || b.kind === 'secondYellow')) return 'sent';
     if (h.some((e) => e.kind === 'off')) return 'off';
     const starter = sides[s].xi.includes(id);
     if (!started) return starter ? 'starter' : 'ready';
@@ -160,12 +163,31 @@ export function Lineups({
     (e.partner != null
       ? ` · ${t(e.kind === 'on' ? 'replaced' : 'by')} ${player(s, e.partner).name}`
       : '');
+  const badgeText = (b: LineupBadge) => {
+    const args = { count: b.count, n: n(b.count) };
+    switch (b.kind) {
+      case 'goal':
+        return t('goalsCount', args);
+      case 'own':
+        return t('ownGoalsCount', args);
+      case 'yellow':
+        return t('yellowCount', args);
+      case 'secondYellow':
+        return t('secondYellowLabel', args);
+      case 'red':
+        return t('redCount', args);
+      default:
+        return '';
+    }
+  };
   const title = (s: Side, id: number) => {
     const p = player(s, id);
     const h = history(id);
+    const summary = lineupBadges(h).map(badgeText).filter(Boolean).join(' · ');
     return (
       [p.num == null ? '' : `#${n(p.num)}`, p.name].filter(Boolean).join(' ') +
       ` · ${statusText(status(s, id, h))}` +
+      (summary ? ` · ${summary}` : '') +
       h.map((e) => ` · ${minuteStr(e)} ${describe(s, e)}`).join('')
     );
   };
@@ -174,20 +196,36 @@ export function Lineups({
     dialogRef.current?.showModal();
   };
 
-  const badges = (h: HistoryEntry[]) => {
-    const counts = new Map<BadgeKind, number>();
-    for (const e of h) counts.set(e.kind, (counts.get(e.kind) ?? 0) + 1);
-    return [...counts].map(([kind, count]) => (
-      <span key={kind} className={`lu-tag${count > 1 ? ' lu-has-count' : ''}`}>
-        <EventIcon kind={art(kind)} />
-        {count > 1 && <sup>{n(count)}</sup>}
+  const mark = (b: LineupBadge) => {
+    const counted = b.count > 1 && b.kind !== 'secondYellow' && b.kind !== 'on' && b.kind !== 'off';
+    const cls = [
+      'lu-tag',
+      counted || b.kind === 'own' ? 'lu-has-count' : '',
+      b.kind === 'own' ? 'lu-own' : '',
+      b.kind === 'secondYellow' ? 'lu-second' : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+    return (
+      <span key={b.kind} className={cls}>
+        <EventIcon kind={art(b.kind)} />
+        {b.kind === 'own' && <bdi className="lu-own-mark">{t('ownShort')}</bdi>}
+        {counted && (
+          <bdi dir="ltr" className="lu-count">
+            {`×${n(b.count)}`}
+          </bdi>
+        )}
       </span>
-    ));
+    );
   };
+  const badges = (h: HistoryEntry[]) => lineupBadges(h).map(mark);
+  const rowBadges = (h: HistoryEntry[]) =>
+    lineupBadges(h)
+      .filter((b) => b.kind !== 'on' && b.kind !== 'off')
+      .map(mark);
 
   const row = (s: Side, id: number, dir?: 'on' | 'off') => {
     const p = player(s, id);
-    const events = history(id).filter((e) => e.kind !== 'on' && e.kind !== 'off');
     return (
       <button
         type="button"
@@ -199,12 +237,7 @@ export function Lineups({
         <span className="lu-num">{p.num == null ? '' : n(p.num)}</span>
         <bdi className="lu-who">{p.name}</bdi>
         <span className="lu-incidents" aria-hidden="true">
-          {events.map((e, i) => (
-            <span key={i} className="lu-row-event">
-              <EventIcon kind={art(e.kind)} />
-              {minute(e)}
-            </span>
-          ))}
+          {rowBadges(history(id))}
         </span>
       </button>
     );
@@ -251,7 +284,13 @@ export function Lineups({
               <span className="lu-kit-wrap">
                 {dismissed ? (
                   <span className="lu-vacancy">
-                    <EventIcon kind="red" />
+                    <EventIcon
+                      kind={
+                        lineupBadges(history(id)).some((b) => b.kind === 'secondYellow')
+                          ? 'secondYellow'
+                          : 'red'
+                      }
+                    />
                   </span>
                 ) : (
                   <>
@@ -342,7 +381,7 @@ export function Lineups({
   };
 
   const canSwitch = started && state === 'full';
-  const kinds: BadgeKind[] = ['goal', 'yellow', 'red', 'on', 'off'];
+  const kinds: BadgeKind[] = ['goal', 'yellow', 'secondYellow', 'red', 'on', 'off'];
   const sel = selected;
   const selPlayer = sel ? player(sel[0], sel[1]) : null;
   const selHistory = sel ? history(sel[1]) : [];

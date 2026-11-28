@@ -503,7 +503,7 @@ export function pitchSide(l: MatchLineup): PitchSide {
   };
 }
 
-export type BadgeKind = 'goal' | 'own' | 'yellow' | 'red' | 'on' | 'off';
+export type BadgeKind = 'goal' | 'own' | 'yellow' | 'secondYellow' | 'red' | 'on' | 'off';
 
 export interface HistoryEntry {
   kind: BadgeKind;
@@ -528,9 +528,59 @@ export function playerHistory(incidents: Incident[], id: number): HistoryEntry[]
       out.push({ kind: 'goal', ...at, partner: null });
     else if (i.kind === 'ownGoal') out.push({ kind: 'own', ...at, partner: null });
     else if (i.kind === 'yellow') out.push({ kind: 'yellow', ...at, partner: null });
-    else if (i.kind === 'red' || i.kind === 'secondYellow')
-      out.push({ kind: 'red', ...at, partner: null });
+    else if (i.kind === 'secondYellow') out.push({ kind: 'secondYellow', ...at, partner: null });
+    else if (i.kind === 'red') out.push({ kind: 'red', ...at, partner: null });
   }
+  return out;
+}
+
+export interface LineupBadge {
+  kind: BadgeKind;
+  /**
+   * How many stored events this badge stands for. A second yellow is at least 2
+   * (the two yellow cards), even when the feed also stores the dismissal as a red.
+   */
+  count: number;
+}
+
+/**
+ * One badge per kind for a player's history. Several goals become one ball whose
+ * count is the number of goals; own goals stay on their own badge. Two yellow
+ * cards, or a feed row marked as a second yellow, become one second-yellow badge.
+ * The red card the feed stores for that sending-off is not shown again. A straight
+ * red (no second yellow) stays a red card.
+ */
+export function lineupBadges(entries: HistoryEntry[]): LineupBadge[] {
+  let goals = 0;
+  let own = 0;
+  let yellows = 0;
+  let markedSecond = 0;
+  let reds = 0;
+  let on = 0;
+  let off = 0;
+  for (const e of entries) {
+    if (e.kind === 'goal') goals++;
+    else if (e.kind === 'own') own++;
+    else if (e.kind === 'yellow') yellows++;
+    else if (e.kind === 'secondYellow') markedSecond++;
+    else if (e.kind === 'red') reds++;
+    else if (e.kind === 'on') on++;
+    else if (e.kind === 'off') off++;
+  }
+  const out: LineupBadge[] = [];
+  if (goals > 0) out.push({ kind: 'goal', count: goals });
+  if (own > 0) out.push({ kind: 'own', count: own });
+  const second = markedSecond > 0 || yellows >= 2;
+  if (second) {
+    out.push({ kind: 'secondYellow', count: Math.max(yellows, 2) });
+    const extraReds = Math.max(0, reds - 1);
+    if (extraReds > 0) out.push({ kind: 'red', count: extraReds });
+  } else {
+    if (yellows > 0) out.push({ kind: 'yellow', count: yellows });
+    if (reds > 0) out.push({ kind: 'red', count: reds });
+  }
+  if (on > 0) out.push({ kind: 'on', count: on });
+  if (off > 0) out.push({ kind: 'off', count: off });
   return out;
 }
 
@@ -541,20 +591,28 @@ export interface PitchSlot {
 
 /**
  * The XI slots; in the "On pitch" view each substitution replaces the player who went off and a
- * red card leaves the slot vacant (template rule).
+ * red card — or a second yellow — leaves the slot vacant (template rule).
  */
 export function pitchSlots(side: PitchSide, incidents: Incident[], onPitch: boolean): PitchSlot[] {
   const slots = side.xi.map((id) => ({ id, dismissed: false }));
   if (!onPitch) return slots;
+  const yellows = new Map<number, number>();
+  const dismiss = (id: number | null) => {
+    if (id == null) return;
+    const s = slots.find((x) => x.id === id);
+    if (s) s.dismissed = true;
+  };
   for (const i of incidents) {
     if (i.kind === 'sub' && i.outId != null && i.inId != null) {
       const s = slots.find((x) => x.id === i.outId && !x.dismissed);
       if (s) s.id = i.inId;
     }
-    if ((i.kind === 'red' || i.kind === 'secondYellow') && i.playerId != null) {
-      const s = slots.find((x) => x.id === i.playerId);
-      if (s) s.dismissed = true;
+    if (i.kind === 'yellow' && i.playerId != null) {
+      const n = (yellows.get(i.playerId) ?? 0) + 1;
+      yellows.set(i.playerId, n);
+      if (n >= 2) dismiss(i.playerId);
     }
+    if (i.kind === 'red' || i.kind === 'secondYellow') dismiss(i.playerId);
   }
   return slots;
 }
