@@ -1,4 +1,6 @@
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { LocalTime } from '@/components/shared/LocalTime';
+import type { Locale } from '@/lib/i18n/config';
 
 /**
  * Tournament status phase — the discriminated union that drives
@@ -6,10 +8,15 @@ import { useTranslations } from 'next-intl';
  * extend with their own phase types later.
  */
 export type TournamentPhase =
-  | { phase: 'pre-tournament'; daysUntilKickoff: number; kickoffDateFormatted: string }
+  | {
+      phase: 'pre-tournament';
+      daysUntilKickoff: number;
+      kickoffDateFormatted: string;
+      kickoffAt?: string;
+    }
   | { phase: 'group-stage'; currentRound: number; totalRounds: number; matchesToday: number }
   | { phase: 'knockout'; roundLabel: string; isLive: boolean }
-  | { phase: 'final'; matchLabel: string; kickoffFormatted: string }
+  | { phase: 'final'; matchLabel: string; kickoffFormatted: string; kickoffAt?: string }
   | { phase: 'post-tournament'; winnerName: string; titleNumber: number | null };
 
 interface StatusDescriptorProps {
@@ -24,18 +31,33 @@ interface StatusDescriptorProps {
  * Refreshes server-side per request; Pusher-driven client refresh
  * deferred to Phase 7+.
  */
+const longDate: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric' };
+
 export function StatusDescriptor({ tournamentPhase }: StatusDescriptorProps) {
   const t = useTranslations('tournament');
+  const locale = useLocale() as Locale;
   const { phase } = tournamentPhase;
 
   if (phase === 'pre-tournament') {
-    const { daysUntilKickoff, kickoffDateFormatted } = tournamentPhase;
-    const label =
-      daysUntilKickoff > 90
-        ? `${t('preTournament')} · ${t('kickoff')}: ${kickoffDateFormatted}`
-        : `${t('preTournament')} · ${t('daysUntilKickoff', { days: daysUntilKickoff })}`;
-
-    return <p className="text-base text-text-secondary">{label}</p>;
+    const { daysUntilKickoff, kickoffDateFormatted, kickoffAt } = tournamentPhase;
+    const dateNode = kickoffAt ? (
+      <LocalTime date={kickoffAt} locale={locale} format="date" dateOptions={longDate} />
+    ) : (
+      kickoffDateFormatted
+    );
+    return (
+      <p className="text-base text-text-secondary">
+        {daysUntilKickoff > 90 ? (
+          <>
+            {t('preTournament')} · {t('kickoff')}: {dateNode}
+          </>
+        ) : (
+          <>
+            {t('preTournament')} · {t('daysUntilKickoff', { days: daysUntilKickoff })}
+          </>
+        )}
+      </p>
+    );
   }
 
   if (phase === 'group-stage') {
@@ -59,10 +81,16 @@ export function StatusDescriptor({ tournamentPhase }: StatusDescriptorProps) {
   }
 
   if (phase === 'final') {
-    const { matchLabel, kickoffFormatted } = tournamentPhase;
+    const { matchLabel, kickoffFormatted, kickoffAt } = tournamentPhase;
+    const dateNode = kickoffAt ? (
+      <LocalTime date={kickoffAt} locale={locale} format="date" dateOptions={longDate} />
+    ) : (
+      kickoffFormatted
+    );
     return (
       <p className="text-base text-text-secondary">
-        {t('final')} · {matchLabel} · {kickoffFormatted}
+        {t('final')} · {matchLabel}
+        {dateNode ? <> · {dateNode}</> : null}
       </p>
     );
   }

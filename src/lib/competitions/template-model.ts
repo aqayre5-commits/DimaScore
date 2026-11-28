@@ -15,7 +15,10 @@ export function asDate(value: Date | string): Date {
   return value instanceof Date ? value : new Date(value);
 }
 
-export function fixtureDayKey(fixture: { kickoffAt: Date | string }, timeZone = SITE_TZ): string {
+export function fixtureDayKey(
+  fixture: { kickoffAt: Date | string },
+  timeZone: string | undefined = SITE_TZ,
+): string {
   return toSiteDateKey(asDate(fixture.kickoffAt), timeZone);
 }
 
@@ -28,7 +31,11 @@ export function isListedFixture(statusCode: string): boolean {
 }
 
 /** Two or three key pairings: live/today first, then the next dates. */
-export function pickKeyMatches<T extends FixtureWithTeams>(fixtures: T[], limit = 3, now = new Date()): T[] {
+export function pickKeyMatches<T extends FixtureWithTeams>(
+  fixtures: T[],
+  limit = 3,
+  now = new Date(),
+): T[] {
   const today = toSiteDateKey(now);
   const listed = fixtures
     .filter((f) => isListedFixture(f.statusCode) && f.homeTeam && f.awayTeam)
@@ -55,14 +62,23 @@ export function pickKeyMatches<T extends FixtureWithTeams>(fixtures: T[], limit 
 }
 
 /** Featured match: a live game if one exists, else the next kick-off, else the latest result. */
-export function pickFeaturedMatch<T extends FixtureWithTeams>(fixtures: T[], now = new Date()): T | null {
+export function pickFeaturedMatch<T extends FixtureWithTeams>(
+  fixtures: T[],
+  now = new Date(),
+): T | null {
   const listed = fixtures.filter((f) => isListedFixture(f.statusCode) && f.homeTeam && f.awayTeam);
   const live = listed.filter((f) => isLive(f.statusCode));
   if (live.length > 0) {
-    return live.slice().sort((a, b) => asDate(a.kickoffAt).getTime() - asDate(b.kickoffAt).getTime())[0];
+    return live
+      .slice()
+      .sort((a, b) => asDate(a.kickoffAt).getTime() - asDate(b.kickoffAt).getTime())[0];
   }
   const upcoming = listed
-    .filter((f) => !isFinishedStatus(f.statusCode) && asDate(f.kickoffAt).getTime() >= now.getTime() - 15 * 60_000)
+    .filter(
+      (f) =>
+        !isFinishedStatus(f.statusCode) &&
+        asDate(f.kickoffAt).getTime() >= now.getTime() - 15 * 60_000,
+    )
     .sort((a, b) => asDate(a.kickoffAt).getTime() - asDate(b.kickoffAt).getTime());
   if (upcoming[0]) return upcoming[0];
   const finished = listed
@@ -71,18 +87,25 @@ export function pickFeaturedMatch<T extends FixtureWithTeams>(fixtures: T[], now
   return finished[0] ?? null;
 }
 
-export function uniqueDayKeys(fixtures: FixtureWithTeams[]): string[] {
+export function uniqueDayKeys(
+  fixtures: FixtureWithTeams[],
+  timeZone: string | undefined = SITE_TZ,
+): string[] {
   const keys = new Set<string>();
   for (const f of fixtures) {
     if (!isListedFixture(f.statusCode)) continue;
-    keys.add(fixtureDayKey(f));
+    keys.add(fixtureDayKey(f, timeZone));
   }
   return [...keys].sort();
 }
 
-export function defaultDayKey(fixtures: FixtureWithTeams[], now = new Date()): string {
-  const today = toSiteDateKey(now);
-  const keys = uniqueDayKeys(fixtures);
+export function defaultDayKey(
+  fixtures: FixtureWithTeams[],
+  now = new Date(),
+  timeZone: string | undefined = SITE_TZ,
+): string {
+  const today = toSiteDateKey(now, timeZone);
+  const keys = uniqueDayKeys(fixtures, timeZone);
   if (keys.includes(today)) return today;
   const next = keys.find((k) => k >= today);
   return next ?? keys[keys.length - 1] ?? today;
@@ -110,7 +133,9 @@ function formatRange(keys: string[], locale: Locale): string {
   const last = keys[keys.length - 1];
   if (first === last) return fmt(first, true);
   const sameMonth = first.slice(0, 7) === last.slice(0, 7);
-  return sameMonth ? `${fmt(first, false)}–${fmt(last, true)}` : `${fmt(first, true)} – ${fmt(last, true)}`;
+  return sameMonth
+    ? `${fmt(first, false)}–${fmt(last, true)}`
+    : `${fmt(first, true)} – ${fmt(last, true)}`;
 }
 
 export function buildMatchweekOptions(
@@ -122,7 +147,8 @@ export function buildMatchweekOptions(
   return rounds
     .map((r) => {
       const inRound = fixtures.filter(
-        (f) => isListedFixture(f.statusCode) && (f.roundNumber === r.roundNumber || f.round === r.round),
+        (f) =>
+          isListedFixture(f.statusCode) && (f.roundNumber === r.roundNumber || f.round === r.round),
       );
       const keys = uniqueDayKeys(inRound);
       const rangeLabel = formatRange(keys, locale);
@@ -130,7 +156,9 @@ export function buildMatchweekOptions(
         roundNumber: r.roundNumber,
         round: r.round,
         rangeLabel,
-        openLabel: rangeLabel ? `${matchweekWord(r.roundNumber, r.round)} · ${rangeLabel}` : matchweekWord(r.roundNumber, r.round),
+        openLabel: rangeLabel
+          ? `${matchweekWord(r.roundNumber, r.round)} · ${rangeLabel}`
+          : matchweekWord(r.roundNumber, r.round),
         fixtureIds: inRound.map((f) => f.id),
       };
     })
@@ -151,11 +179,16 @@ export function filterFixtures(
   });
 }
 
-export function groupFixturesByDay(fixtures: FixtureWithTeams[]): { key: string; fixtures: FixtureWithTeams[] }[] {
+export function groupFixturesByDay(
+  fixtures: FixtureWithTeams[],
+  timeZone: string | undefined = SITE_TZ,
+): { key: string; fixtures: FixtureWithTeams[] }[] {
   const map = new Map<string, FixtureWithTeams[]>();
   const order: string[] = [];
-  for (const f of fixtures.slice().sort((a, b) => asDate(a.kickoffAt).getTime() - asDate(b.kickoffAt).getTime())) {
-    const key = fixtureDayKey(f);
+  for (const f of fixtures
+    .slice()
+    .sort((a, b) => asDate(a.kickoffAt).getTime() - asDate(b.kickoffAt).getTime())) {
+    const key = fixtureDayKey(f, timeZone);
     if (!map.has(key)) {
       map.set(key, []);
       order.push(key);
@@ -202,7 +235,9 @@ export function standingsForSplit(
     return isFinishedStatus(f.statusCode) || isLive(f.statusCode);
   });
 
-  for (const f of countable.slice().sort((a, b) => asDate(a.kickoffAt).getTime() - asDate(b.kickoffAt).getTime())) {
+  for (const f of countable
+    .slice()
+    .sort((a, b) => asDate(a.kickoffAt).getTime() - asDate(b.kickoffAt).getTime())) {
     const home = byTeam.get(f.homeTeamId!);
     const away = byTeam.get(f.awayTeamId!);
     if (split === 'home' && home) applyResult(home, f.homeScore!, f.awayScore!);
@@ -226,10 +261,7 @@ export function standingsForSplit(
 }
 
 /** Live score from this club's perspective, e.g. "LIVE 0-1". */
-export function liveScoreLabel(
-  teamId: number,
-  fixtures: FixtureWithTeams[],
-): string | null {
+export function liveScoreLabel(teamId: number, fixtures: FixtureWithTeams[]): string | null {
   const f = fixtures.find(
     (x) =>
       isLive(x.statusCode) &&

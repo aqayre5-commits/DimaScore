@@ -15,7 +15,7 @@ import { IntentLink } from '@/components/shared/IntentLink';
 import { previewFromFixtureRow } from '@/lib/match-header-preview';
 import { LocalTime } from '@/components/shared/LocalTime';
 import { SINGLE_YEAR_EDITION_IDS, editionYearLabel } from '@/lib/competitions/group-stage';
-import { formatSeason, formatDateLabel, toSiteDateKey, SITE_TZ } from '@/lib/utils/date';
+import { formatSeason } from '@/lib/utils/date';
 import type { FixtureWithTeams, StandingRow } from '@/lib/db/queries';
 import type { TopPlayerRow, TopCardRow } from '@/lib/db/queries/league';
 import type { Locale } from '@/lib/i18n/config';
@@ -237,17 +237,24 @@ export function CompetitionIdentity({
 export function UpcomingCard({
   fixture,
   locale,
-  dayLabel,
   kind,
 }: {
   fixture: FixtureWithTeams;
   locale: Locale;
-  /** Overrides the card's day line (Home passes "Today" / "Tomorrow"). */
+  /** Ignored: the day line is always the viewer's local date (SSR: Africa/Casablanca). */
   dayLabel?: string;
   /** Competition line under the day (Home only; a competition page omits it). */
   kind?: string;
 }) {
-  const day = dayLabel ?? formatDateLabel(fixtureDaySafe(fixture), locale, todayWord(locale));
+  const day = (
+    <LocalTime
+      date={asDate(fixture.kickoffAt)}
+      locale={locale}
+      format="date"
+      todayLabel={todayWord(locale)}
+      tomorrowLabel={tomorrowWord(locale)}
+    />
+  );
   const href = matchHref(locale, {
     id: fixture.id,
     homeSlug: fixture.homeTeam?.slug,
@@ -316,12 +323,12 @@ export function UpcomingCard({
   );
 }
 
-function fixtureDaySafe(f: FixtureWithTeams): string {
-  return toSiteDateKey(asDate(f.kickoffAt), SITE_TZ);
-}
-
 function todayWord(locale: Locale): string {
   return locale === 'fr' ? "Aujourd'hui" : locale === 'ar' ? 'اليوم' : 'Today';
+}
+
+function tomorrowWord(locale: Locale): string {
+  return locale === 'fr' ? 'Demain' : locale === 'ar' ? 'غدًا' : 'Tomorrow';
 }
 
 function teamName(team: FixtureWithTeams['homeTeam'], locale: Locale): string {

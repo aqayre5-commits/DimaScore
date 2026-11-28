@@ -46,3 +46,47 @@ export function formatServerKickoff(
 ): string {
   return formatViewerKickoff(date, locale, format, dateOptions, SITE_TZ);
 }
+
+/** YYYY-MM-DD for an instant. Omitting `timeZone` uses the runtime's local zone. */
+export function kickoffDayKey(date: Date, timeZone?: string): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    ...(timeZone ? { timeZone } : {}),
+  }).format(date);
+}
+
+/** Calendar day after `key` (a YYYY-MM-DD). */
+export function nextDayKey(key: string): string {
+  const [y, m, d] = key.split('-').map(Number);
+  return kickoffDayKey(new Date(Date.UTC(y, m - 1, d + 1, 12)), 'UTC');
+}
+
+/**
+ * "Today" / "Tomorrow" when labels are provided and the instant falls on that calendar day
+ * in `timeZone` (or the runtime zone). Otherwise a short weekday+date, never a zone code.
+ */
+export function formatViewerDayLine(
+  date: Date,
+  locale: Locale,
+  opts: {
+    todayLabel?: string;
+    tomorrowLabel?: string;
+    now?: Date;
+    timeZone?: string;
+  } = {},
+): string {
+  if (opts.todayLabel || opts.tomorrowLabel) {
+    const key = kickoffDayKey(date, opts.timeZone);
+    const today = kickoffDayKey(opts.now ?? new Date(), opts.timeZone);
+    if (opts.todayLabel && key === today) return opts.todayLabel;
+    if (opts.tomorrowLabel && key === nextDayKey(today)) return opts.tomorrowLabel;
+  }
+  return formatMatchDate(
+    date,
+    locale,
+    { weekday: 'short', day: 'numeric', month: 'short' },
+    opts.timeZone,
+  );
+}

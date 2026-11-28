@@ -75,7 +75,7 @@ export function formatSeason(year: number): string {
  * so groups line up with the "today" test in `formatDateLabel` — grouping by UTC instead
  * (`toISOString().slice(0,10)`) mis-buckets any kickoff near the UTC/local midnight boundary.
  */
-export function toSiteDateKey(date: Date, timeZone: string = SITE_TZ): string {
+export function toSiteDateKey(date: Date, timeZone: string | undefined = SITE_TZ): string {
   // en-CA yields YYYY-MM-DD.
   return new Intl.DateTimeFormat('en-CA', {
     timeZone,
@@ -89,7 +89,7 @@ export function formatDateLabel(
   dateKey: string,
   locale: Locale,
   todayLabel: string,
-  timeZone: string = SITE_TZ,
+  timeZone: string | undefined = SITE_TZ,
 ): string {
   const todayKey = toSiteDateKey(new Date(), timeZone);
   if (dateKey === todayKey) return todayLabel;

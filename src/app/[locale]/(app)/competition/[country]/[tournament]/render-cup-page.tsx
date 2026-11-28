@@ -178,6 +178,7 @@ export function computeTournamentPhase(
       phase: 'pre-tournament',
       daysUntilKickoff: Math.max(0, daysUntil),
       kickoffDateFormatted: kickoffFormatted,
+      kickoffAt: kickoff.toISOString(),
     };
   }
 
@@ -263,6 +264,7 @@ export function computeTournamentPhase(
         phase: 'final',
         matchLabel: localizeRound(nextFixture.round ?? 'Final', locale),
         kickoffFormatted,
+        kickoffAt: new Date(nextFixture.kickoffAt).toISOString(),
       };
     }
     return {

@@ -9,7 +9,7 @@ import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { stripWomenSuffix } from '@/lib/team-display';
 import { Flag } from '@/components/shared/Flag';
-import { SITE_TZ } from '@/lib/utils/date';
+import { useViewerTimeZone } from '@/components/shared/LocalTime';
 import { LocalTime } from '@/components/shared/LocalTime';
 import { getMatchListBucket, getMatchState, getMatchStatusLabelKey } from '@/lib/match-status';
 import { useLiveFixtures } from '@/hooks/useLiveFixtures';
@@ -27,16 +27,16 @@ const DATE_LOCALE_MAP: Record<string, string> = {
   ar: 'ar-MA',
 };
 
-function groupByDate(fixtures: FixtureWithTeams[], locale: Locale) {
+function groupByDate(fixtures: FixtureWithTeams[], locale: Locale, timeZone?: string) {
   const dateLocale = DATE_LOCALE_MAP[locale] ?? 'en-GB';
   const groups: { key: string; label: string; fixtures: FixtureWithTeams[] }[] = [];
   const seen = new Map<string, number>();
 
   for (const f of fixtures) {
-    // Day key + label pinned to the site timezone — deterministic across SSR/hydration
+    // Day key uses the active zone (Africa/Casablanca on SSR, viewer zone after mount).
     // and consistent with each other at midnight boundaries.
     const dateKey = new Intl.DateTimeFormat('en-CA', {
-      timeZone: SITE_TZ,
+      timeZone,
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
@@ -50,7 +50,7 @@ function groupByDate(fixtures: FixtureWithTeams[], locale: Locale) {
         day: 'numeric',
         month: 'long',
         year: 'numeric',
-        timeZone: SITE_TZ,
+        timeZone,
       }).format(f.kickoffAt);
       seen.set(dateKey, groups.length);
       groups.push({ key: dateKey, label, fixtures: [f] });
@@ -71,6 +71,7 @@ interface WCFixturesTabProps {
 const INITIAL_VISIBLE = 10;
 
 export function WCFixturesTab({ fixtures, locale, groupLabels, teamGroupMap }: WCFixturesTabProps) {
+  const timeZone = useViewerTimeZone();
   const t = useTranslations('tournament');
 
   // Poll /api/v1/live to keep scores/minute/status fresh on this tab — without this we render
@@ -247,7 +248,7 @@ export function WCFixturesTab({ fixtures, locale, groupLabels, teamGroupMap }: W
         {visible.length === 0 ? (
           <p className="py-8 text-center text-sm text-text-tertiary">{t('noMatches')}</p>
         ) : (
-          groupByDate(visible, locale).map((group) => (
+          groupByDate(visible, locale, timeZone).map((group) => (
             <div key={group.key}>
               <div className="border-b border-border-subtle bg-bg-surface-3 px-4 py-1.5">
                 <span

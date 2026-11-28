@@ -11,7 +11,8 @@ import type { Locale } from '@/lib/i18n/config';
 import { LEGACY_HASHES, legacyHashTab, type HubTab } from '@/lib/team/hub-paths';
 import { TeamMark } from '@/components/shared/TeamMark';
 import { IntentLink } from '@/components/shared/IntentLink';
-import { LocalTime } from '@/components/shared/LocalTime';
+import { LocalTime, useViewerTimeZone } from '@/components/shared/LocalTime';
+import { kickoffDayKey } from '@/lib/utils/local-time';
 import { matchHref } from '@/lib/seo/match-slug';
 import { getTeamDisplayName } from '@/lib/utils/team-name';
 import { getMatchState } from '@/lib/match-status';
@@ -260,25 +261,11 @@ export function TeamHub({
   );
   const latest = finished[0] ?? null;
   const compName = (id: number | null) => data.competitions.find((c) => c.id === id)?.name ?? '';
-  const dayLabel = (f: HubFixture) =>
-    new Intl.DateTimeFormat(locale === 'ar' ? 'ar-MA' : locale === 'fr' ? 'fr-FR' : 'en-GB', {
-      weekday: 'short',
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-      timeZone: 'Africa/Casablanca',
-    }).format(new Date(f.kickoffAt));
-  const shortDate = (d: Date | string, withWeekday = false) =>
-    new Intl.DateTimeFormat(locale === 'ar' ? 'ar-MA' : locale === 'fr' ? 'fr-FR' : 'en-GB', {
-      ...(withWeekday ? { weekday: 'short' as const } : {}),
-      day: 'numeric',
-      month: 'short',
-      timeZone: 'Africa/Casablanca',
-    }).format(new Date(d));
   const playerHref = (slug: string | null | undefined) =>
     slug ? `/${locale}/joueur/${slug}` : null;
   const teamName = (x: HubFixture['homeTeam']) =>
     x ? (x.id === team.id ? team.name : getTeamDisplayName(x, locale)) : '';
+  const timeZone = useViewerTimeZone();
   const hrefOf = (f: HubFixture) =>
     matchHref(locale, { id: f.id, homeSlug: f.homeTeam?.slug, awaySlug: f.awayTeam?.slug });
   const stageOf = (f: HubFixture) => {
@@ -310,7 +297,14 @@ export function TeamHub({
       <article className="hero nt-hero">
         <div className="nt-feature-top">
           <b>{stageOf(f)}</b>
-          <span>{shortDate(f.kickoffAt)}</span>
+          <span>
+            <LocalTime
+              date={f.kickoffAt}
+              locale={locale}
+              format="date"
+              dateOptions={{ day: 'numeric', month: 'short' }}
+            />
+          </span>
         </div>
         <div className="herocore">
           {block('home')}
@@ -346,7 +340,9 @@ export function TeamHub({
           {upcoming.slice(0, 3).map((f) => (
             <IntentLink key={f.id} href={hrefOf(f)} className="sooncard">
               <div className="nt-fixture-date">
-                <b>{shortDate(f.kickoffAt, true)}</b>
+                <b>
+                  <LocalTime date={f.kickoffAt} locale={locale} format="date" />
+                </b>
                 <span>{compName(f.competitionId) || f.competitionName}</span>
               </div>
               <div className="nt-fixture-body">
@@ -371,8 +367,20 @@ export function TeamHub({
   const listGames = (list: HubFixture[]) => {
     let last = '';
     return list.map((f) => {
-      const label = `${dayLabel(f)} · ${compName(f.competitionId) || f.competitionName}`;
-      const head = label !== last ? <h3 className="nt-datehead">{label}</h3> : null;
+      const label = `${kickoffDayKey(new Date(f.kickoffAt), timeZone)} · ${compName(f.competitionId) || f.competitionName}`;
+      const head =
+        label !== last ? (
+          <h3 className="nt-datehead">
+            <LocalTime
+              date={f.kickoffAt}
+              locale={locale}
+              format="date"
+              dateOptions={{ weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }}
+            />
+            {' · '}
+            {compName(f.competitionId) || f.competitionName}
+          </h3>
+        ) : null;
       last = label;
       return (
         <div key={f.id} className="nt-gamegroup">
