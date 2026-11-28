@@ -6,8 +6,7 @@ import { previewFromFixtureRow } from '@/lib/match-header-preview';
 import { useTranslations } from 'next-intl';
 import { ChevronDown, ListFilter } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { SITE_TZ } from '@/lib/utils/date';
-import { LocalTime } from '@/components/shared/LocalTime';
+import { LocalTime, useViewerTimeZone } from '@/components/shared/LocalTime';
 import { getMatchListBucket, getMatchState, getMatchStatusLabelKey } from '@/lib/match-status';
 import { Flag } from '@/components/shared/Flag';
 import { useLiveFixtures } from '@/hooks/useLiveFixtures';
@@ -33,17 +32,17 @@ const DATE_LOCALE_MAP: Record<string, string> = {
   ar: 'ar-MA',
 };
 
-function groupByDate(fixtures: FixtureWithTeams[], locale: Locale) {
+function groupByDate(fixtures: FixtureWithTeams[], locale: Locale, timeZone?: string) {
   const dateLocale = DATE_LOCALE_MAP[locale] ?? 'en-GB';
   const groups: { key: string; label: string; fixtures: FixtureWithTeams[] }[] = [];
   const seen = new Map<string, number>();
 
   for (const f of fixtures) {
-    // Day key + label pinned to the site timezone — deterministic across SSR/hydration
+    // Day key uses the active zone (Africa/Casablanca on SSR, viewer zone after mount).
     // and consistent with each other at midnight boundaries.
     const kickoff = asKickoffDate(f.kickoffAt);
     const dateKey = new Intl.DateTimeFormat('en-CA', {
-      timeZone: SITE_TZ,
+      timeZone,
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
@@ -57,7 +56,7 @@ function groupByDate(fixtures: FixtureWithTeams[], locale: Locale) {
         day: 'numeric',
         month: 'long',
         year: 'numeric',
-        timeZone: SITE_TZ,
+        timeZone,
       }).format(kickoff);
       seen.set(dateKey, groups.length);
       groups.push({ key: dateKey, label, fixtures: [f] });
@@ -81,6 +80,7 @@ const INITIAL_VISIBLE = 10;
  * Works for UCL, UEL, AFCON, etc.
  */
 export function CupFixturesTab({ fixtures, locale, compact }: CupFixturesTabProps) {
+  const timeZone = useViewerTimeZone();
   const t = useTranslations('tournament');
 
   // Poll /api/v1/live for fresh statusCode / minute / scores. Same shared hook every other
@@ -200,7 +200,7 @@ export function CupFixturesTab({ fixtures, locale, compact }: CupFixturesTabProp
         {visible.length === 0 ? (
           <p className="py-8 text-center text-sm text-text-tertiary">{t('noMatches')}</p>
         ) : (
-          groupByDate(visible, locale).map((group) => (
+          groupByDate(visible, locale, timeZone).map((group) => (
             <div key={group.key}>
               <div className="border-b border-border-subtle bg-bg-surface-3 px-4 py-1.5">
                 <span

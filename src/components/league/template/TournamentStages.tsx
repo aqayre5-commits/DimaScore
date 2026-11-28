@@ -8,6 +8,7 @@ import type { EditionFormat, ZoneBand } from '@/lib/competitions/formats';
 import type { CupRound } from '@/lib/competitions/domestic-ties';
 import { localizeRound } from '@/lib/i18n/feed-labels';
 import { formatDateLabel } from '@/lib/utils/date';
+import { useViewerTimeZone } from '@/components/shared/LocalTime';
 import { groupFixturesByDay } from '@/lib/competitions/template-model';
 import { layoutRounds } from '@/lib/competitions/bracket';
 import { getTeamDisplayName } from '@/lib/utils/team-name';
@@ -246,6 +247,7 @@ export function TournamentStages({
   const t = useTranslations('leaguePage');
   const tT = useTranslations('cupGroups');
   const tCup = useTranslations('domesticCup');
+  const timeZone = useViewerTimeZone();
   const model = useGroupStage(input, rounds, locale);
   const { groups, path, roundName } = model;
   const extra = useMemo(() => extraKnockoutRounds(rounds), [rounds]);
@@ -323,7 +325,7 @@ export function TournamentStages({
   let side: ReactNode = null;
   if (stage === GROUPS_SLUG && group) {
     const matches = groupFixtures(fixtures, group);
-    const days = groupFixturesByDay(matches);
+    const days = groupFixturesByDay(matches, timeZone);
     main = (
       <>
         <section>
@@ -352,7 +354,7 @@ export function TournamentStages({
             {days.map((d) => (
               <div key={d.key} className="cup-date-group">
                 <h3 className="ghead cup-day-head">
-                  <strong>{formatDateLabel(d.key, locale, todayLabel)}</strong>
+                  <strong>{formatDateLabel(d.key, locale, todayLabel, timeZone)}</strong>
                 </h3>
                 {d.fixtures.map((f) => (
                   <CompetitionMatchRow key={f.id} fixture={f} locale={locale} />

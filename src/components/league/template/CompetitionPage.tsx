@@ -8,6 +8,7 @@ import type { TopPlayerRow, TopCardRow, RoundInfo } from '@/lib/db/queries/leagu
 import type { Locale } from '@/lib/i18n/config';
 import { localizeRound } from '@/lib/i18n/feed-labels';
 import { formatDateLabel } from '@/lib/utils/date';
+import { useViewerTimeZone } from '@/components/shared/LocalTime';
 import {
   pickKeyMatches,
   pickFeaturedMatch,
@@ -147,6 +148,7 @@ export function CompetitionPage({
   const t = useTranslations('leaguePage');
   const rootRef = useRef<HTMLDivElement>(null);
   const patched = usePatchedFixtures(fixtures);
+  const timeZone = useViewerTimeZone();
   const [tab, setTab] = useState<TabKey>('overview');
 
   const now = useMemo(() => new Date(todayKey + 'T12:00:00Z'), [todayKey]);
@@ -159,8 +161,11 @@ export function CompetitionPage({
     return filled.slice(0, 3);
   }, [patched, featured, now]);
 
-  const days = useMemo(() => uniqueDayKeys(patched), [patched]);
+  const days = useMemo(() => uniqueDayKeys(patched, timeZone), [patched, timeZone]);
   const [day, setDay] = useState(() => defaultDayKey(patched, now));
+  const selectedDay = days.includes(day)
+    ? day
+    : defaultDayKey(patched, timeZone ? now : new Date(), timeZone);
   const [filter, setFilter] = useState<FixtureFilter>('all');
   const [round, setRound] = useState(defaultRound);
   const [split, setSplit] = useState<TableSplit>('overall');
@@ -178,8 +183,8 @@ export function CompetitionPage({
   const currentWeek = matchweeks.find((w) => w.roundNumber === round) ?? matchweeks[0];
 
   const dayFixtures = useMemo(
-    () => patched.filter((f) => fixtureDayKey(f) === day),
-    [patched, day],
+    () => patched.filter((f) => fixtureDayKey(f, timeZone) === selectedDay),
+    [patched, selectedDay, timeZone],
   );
   const weekFixtures = useMemo(() => {
     const ids = new Set(currentWeek?.fixtureIds ?? []);
@@ -189,7 +194,10 @@ export function CompetitionPage({
         : patched.filter((f) => f.roundNumber === round);
     return filterFixtures(inWeek, filter, now);
   }, [patched, currentWeek, round, filter, now]);
-  const weekGroups = useMemo(() => groupFixturesByDay(weekFixtures), [weekFixtures]);
+  const weekGroups = useMemo(
+    () => groupFixturesByDay(weekFixtures, timeZone),
+    [weekFixtures, timeZone],
+  );
 
   const overviewScorers = useMemo(() => {
     const all = mapScorers(topScorers);
@@ -303,13 +311,13 @@ export function CompetitionPage({
                 {days.length > 0 && (
                   <PeriodSelect
                     labelledBy="pl-day-heading"
-                    value={day}
+                    value={selectedDay}
                     onChange={setDay}
-                    display={formatDateLabel(day, locale, todayLabel)}
+                    display={formatDateLabel(selectedDay, locale, todayLabel, timeZone)}
                   >
                     {days.map((d) => (
                       <option key={d} value={d}>
-                        {formatDateLabel(d, locale, todayLabel)}
+                        {formatDateLabel(d, locale, todayLabel, timeZone)}
                       </option>
                     ))}
                   </PeriodSelect>
@@ -395,7 +403,9 @@ export function CompetitionPage({
               ) : (
                 weekGroups.map((g) => (
                   <div key={g.key}>
-                    <h3 className="ghead">{formatDateLabel(g.key, locale, todayLabel)}</h3>
+                    <h3 className="ghead">
+                      {formatDateLabel(g.key, locale, todayLabel, timeZone)}
+                    </h3>
                     {g.fixtures.map((f) => (
                       <CompetitionMatchRow key={f.id} fixture={f} locale={locale} />
                     ))}

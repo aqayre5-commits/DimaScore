@@ -8,7 +8,7 @@ import type { FixtureWithTeams } from '@/lib/db/queries';
 import type { RoundInfo } from '@/lib/db/queries/league';
 import type { Locale } from '@/lib/i18n/config';
 import { useLiveFixtures } from '@/hooks/useLiveFixtures';
-import { SITE_TZ } from '@/lib/utils/date';
+import { useViewerTimeZone } from '@/components/shared/LocalTime';
 import { localizeRound } from '@/lib/i18n/feed-labels';
 
 interface LeagueFixturesCardProps {
@@ -29,16 +29,16 @@ const DATE_LOCALE_MAP: Record<string, string> = {
   ar: 'ar-MA',
 };
 
-function groupByDate(fixtures: FixtureWithTeams[], locale: Locale) {
+function groupByDate(fixtures: FixtureWithTeams[], locale: Locale, timeZone?: string) {
   const dateLocale = DATE_LOCALE_MAP[locale] ?? 'en-GB';
   const groups: { dateKey: string; label: string; fixtures: FixtureWithTeams[] }[] = [];
   const seen = new Map<string, number>();
 
   for (const f of fixtures) {
-    // Day key + label pinned to the site timezone — deterministic across SSR/hydration
+    // Day key uses the active zone (Africa/Casablanca on SSR, viewer zone after mount).
     // and consistent with each other at midnight boundaries.
     const dateKey = new Intl.DateTimeFormat('en-CA', {
-      timeZone: SITE_TZ,
+      timeZone,
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
@@ -51,7 +51,7 @@ function groupByDate(fixtures: FixtureWithTeams[], locale: Locale) {
         weekday: 'short',
         day: 'numeric',
         month: 'short',
-        timeZone: SITE_TZ,
+        timeZone,
       }).format(f.kickoffAt);
       seen.set(dateKey, groups.length);
       groups.push({ dateKey, label, fixtures: [f] });
@@ -68,6 +68,7 @@ export function LeagueFixturesCard({
   locale,
 }: LeagueFixturesCardProps) {
   const t = useTranslations('leaguePage');
+  const timeZone = useViewerTimeZone();
   const [selectedRound, setSelectedRound] = useState(defaultRound);
   const [dateFilter, setDateFilter] = useState<string>('all');
 
@@ -97,7 +98,10 @@ export function LeagueFixturesCard({
     [patchedFixtures, selectedRound],
   );
 
-  const dateGroups = useMemo(() => groupByDate(roundFixtures, locale), [roundFixtures, locale]);
+  const dateGroups = useMemo(
+    () => groupByDate(roundFixtures, locale, timeZone),
+    [roundFixtures, locale, timeZone],
+  );
 
   const finalGroups = useMemo(() => {
     if (dateFilter === 'all') return dateGroups;

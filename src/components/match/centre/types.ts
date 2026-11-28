@@ -34,10 +34,6 @@ export interface McMatch {
   homeScorePen: number | null;
   awayScorePen: number | null;
   kickoffIso: string;
-  /** "Sat 15 Mar · 15:00 GMT+1" (Africa/Casablanca). */
-  dateText: string;
-  /** "15:00" — shown in the score slot before kick-off. */
-  timeText: string;
   venue: string | null;
   competition: { id: number; name: string; href: string | null; logo: string | null };
   roundLabel: string | null;
@@ -48,9 +44,7 @@ export interface McMatch {
 export interface McUpcoming {
   id: number;
   href: string;
-  dayLabel: string;
   iso: string;
-  time: string;
   home: {
     name: string;
     logo: string | null;

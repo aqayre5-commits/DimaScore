@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import { FixtureRow } from '@/components/shared/FixtureRow';
 import { useLiveFixtures } from '@/hooks/useLiveFixtures';
-import { SITE_TZ } from '@/lib/utils/date';
+import { useViewerTimeZone } from '@/components/shared/LocalTime';
 import type { FixtureWithTeams } from '@/lib/db/queries';
 import type { Locale } from '@/lib/i18n/config';
 
@@ -19,7 +19,7 @@ const DATE_LOCALE_MAP: Record<string, string> = {
   ar: 'ar-MA',
 };
 
-function groupByDate(fixtures: FixtureWithTeams[], locale: Locale) {
+function groupByDate(fixtures: FixtureWithTeams[], locale: Locale, timeZone?: string) {
   const dateLocale = DATE_LOCALE_MAP[locale] ?? 'en-GB';
   const groups: { key: string; label: string; fixtures: FixtureWithTeams[] }[] = [];
   const seen = new Map<string, number>();
@@ -28,10 +28,10 @@ function groupByDate(fixtures: FixtureWithTeams[], locale: Locale) {
   const sorted = [...fixtures].sort((a, b) => a.kickoffAt.getTime() - b.kickoffAt.getTime());
 
   for (const f of sorted) {
-    // Day key + label pinned to the site timezone — deterministic across SSR/hydration
+    // Day key uses the active zone (Africa/Casablanca on SSR, viewer zone after mount).
     // and consistent with each other at midnight boundaries.
     const dateKey = new Intl.DateTimeFormat('en-CA', {
-      timeZone: SITE_TZ,
+      timeZone,
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
@@ -44,7 +44,7 @@ function groupByDate(fixtures: FixtureWithTeams[], locale: Locale) {
         weekday: 'short',
         day: 'numeric',
         month: 'long',
-        timeZone: SITE_TZ,
+        timeZone,
       }).format(f.kickoffAt);
       seen.set(dateKey, groups.length);
       groups.push({ key: dateKey, label, fixtures: [f] });
@@ -59,6 +59,7 @@ function groupByDate(fixtures: FixtureWithTeams[], locale: Locale) {
  * Works for group stage + knockout.
  */
 export function CupFixturesByRound({ fixtures, locale }: CupFixturesByRoundProps) {
+  const timeZone = useViewerTimeZone();
   const t = useTranslations('tournament');
 
   // Overlay 15s live poll so knockout-day scores/minute/status tick on this surface.
@@ -85,7 +86,7 @@ export function CupFixturesByRound({ fixtures, locale }: CupFixturesByRoundProps
     return <p className="py-8 text-center text-sm text-text-tertiary">{t('noMatches')}</p>;
   }
 
-  const dateGroups = groupByDate(patchedFixtures, locale);
+  const dateGroups = groupByDate(patchedFixtures, locale, timeZone);
 
   return (
     <div className="overflow-hidden rounded-lg border border-border-subtle bg-bg-surface">

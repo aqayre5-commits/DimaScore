@@ -4,6 +4,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode
 import { useTranslations } from 'next-intl';
 import type { MatchLineup, MatchTeamStats } from '@/lib/db/queries/match-detail';
 import { useLiveMatch } from '@/components/match/MatchLiveUpdater';
+import { LocalTime } from '@/components/shared/LocalTime';
 import { useFollows } from '@/hooks/useFollows';
 import {
   FINISHED_CODES_ARRAY,
@@ -238,13 +239,19 @@ function Board({
         {team(0)}
         <div className="mc-score">
           <span className={`mc-phase${phase === 'live' ? ' playing' : ''}`}>{status}</span>
-          <strong>{hasScore ? pair(live.h!, live.a!) : <bdi dir="ltr">{m.timeText}</bdi>}</strong>
+          <strong>
+            {hasScore ? (
+              pair(live.h!, live.a!)
+            ) : (
+              <LocalTime date={m.kickoffIso} locale={m.locale} format="time" />
+            )}
+          </strong>
         </div>
         {team(1)}
       </div>
       <div className="mc-meta">
         <span>
-          <time dateTime={m.kickoffIso}>{m.dateText}</time>
+          <LocalTime date={m.kickoffIso} locale={m.locale} format="kickoff" />
         </span>
         {m.venue && <span>{m.venue}</span>}
       </div>
@@ -304,14 +311,34 @@ function Choices<V extends string>({
   );
 }
 
-function Upcoming({ cards, label }: { cards: McUpcoming[]; label: string }) {
+function Upcoming({
+  cards,
+  label,
+  locale,
+  today,
+  tomorrow,
+}: {
+  cards: McUpcoming[];
+  label: string;
+  locale: McMatch['locale'];
+  today: string;
+  tomorrow: string;
+}) {
   if (cards.length === 0) return null;
   return (
     <section className="soon pl-coming" aria-label={label}>
       <div className="upgrid">
         {cards.map((c) => (
           <a key={c.id} href={c.href} className="sooncard">
-            <div className="cardtop">{c.dayLabel}</div>
+            <div className="cardtop">
+              <LocalTime
+                date={c.iso}
+                locale={locale}
+                format="date"
+                todayLabel={today}
+                tomorrowLabel={tomorrow}
+              />
+            </div>
             <div className="upcoming-match">
               <div className="pair">
                 {[c.home, c.away].map((tm, i) => (
@@ -328,9 +355,7 @@ function Upcoming({ cards, label }: { cards: McUpcoming[]; label: string }) {
                   </div>
                 ))}
               </div>
-              <time className="when" dateTime={c.iso}>
-                <bdi dir="ltr">{c.time}</bdi>
-              </time>
+              <LocalTime date={c.iso} locale={locale} format="time" className="when" />
             </div>
           </a>
         ))}
@@ -812,7 +837,13 @@ export function MatchCentre({ match: m, upcoming, table }: MatchCentreProps) {
 
   const rail = (extra?: ReactNode) => (
     <aside className="mc-rail">
-      <Upcoming cards={upcoming} label={t('upcoming.label')} />
+      <Upcoming
+        cards={upcoming}
+        label={t('upcoming.label')}
+        locale={m.locale}
+        today={t('upcoming.today')}
+        tomorrow={t('upcoming.tomorrow')}
+      />
       {extra}
     </aside>
   );

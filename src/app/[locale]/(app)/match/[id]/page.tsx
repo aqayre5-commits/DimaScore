@@ -272,15 +272,6 @@ export default async function MatchDetailPage({ params }: PageProps) {
         ? localizeRound(match.groupLabel ?? match.round, typedLocale)
         : null;
 
-  const fmt = (d: Date, o: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat(bcp, { timeZone: TZ, ...o }).format(d);
-  const timeOf = (d: Date) => fmt(d, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-  const tzName =
-    new Intl.DateTimeFormat('en-GB', { timeZone: TZ, timeZoneName: 'short' })
-      .formatToParts(match.kickoffAt)
-      .find((x) => x.type === 'timeZoneName')?.value ?? '';
-  const dateText = `${fmt(match.kickoffAt, { weekday: 'short', day: 'numeric', month: 'short' })} · ${timeOf(match.kickoffAt)} ${tzName}`;
-
   const phase: Phase =
     match.statusCode === 'HT'
       ? 'halftime'
@@ -329,8 +320,6 @@ export default async function MatchDetailPage({ params }: PageProps) {
     homeScorePen: match.homeScorePen,
     awayScorePen: match.awayScorePen,
     kickoffIso: match.kickoffAt.toISOString(),
-    dateText,
-    timeText: timeOf(match.kickoffAt),
     venue: match.venue?.name ?? null,
     competition: {
       id: match.competition.id,
@@ -348,19 +337,10 @@ export default async function MatchDetailPage({ params }: PageProps) {
   };
 
   const upcoming: McUpcoming[] = data.upcoming.map((f) => {
-    const at = new Date(f.kickoffAt);
-    const day = dayKey(at);
     return {
       id: f.id,
       href: `/${typedLocale}/match/${buildMatchSlug(f.home?.slug, f.away?.slug, f.id)}`,
-      dayLabel:
-        day === data.today
-          ? t('upcoming.today')
-          : day === data.tomorrow
-            ? t('upcoming.tomorrow')
-            : fmt(at, { weekday: 'short', day: 'numeric', month: 'short' }),
-      iso: f.kickoffAt,
-      time: timeOf(at),
+      iso: typeof f.kickoffAt === 'string' ? f.kickoffAt : f.kickoffAt.toISOString(),
       home: {
         name: getTeamDisplayName(f.home, typedLocale),
         logo: f.home ? flagImageSrc(f.home) : null,

@@ -12,7 +12,7 @@ import { getTeamDisplayName } from '@/lib/utils/team-name';
 import { TeamMark } from '@/components/shared/TeamMark';
 import { MatchLink } from '@/components/shared/MatchLink';
 import { IntentLink } from '@/components/shared/IntentLink';
-import { LocalTime } from '@/components/shared/LocalTime';
+import { LocalTime, useViewerTimeZone } from '@/components/shared/LocalTime';
 import { matchHref } from '@/lib/seo/match-slug';
 import { previewFromFixtureRow } from '@/lib/match-header-preview';
 import { getMatchState, isFinished } from '@/lib/match-status';
@@ -358,6 +358,7 @@ export function DomesticCupPage({
   const tCup = useTranslations('domesticCup');
   const rootRef = useRef<HTMLDivElement>(null);
   const patched = usePatchedFixtures(fixtures);
+  const timeZone = useViewerTimeZone();
   const now = useMemo(() => new Date(todayKey + 'T12:00:00Z'), [todayKey]);
 
   const cupRounds = useMemo(
@@ -425,10 +426,13 @@ export function DomesticCupPage({
     return 'fixtures';
   });
   const [day, setDay] = useState(() => defaultDayKey(patched, now));
-  const days = useMemo(() => uniqueDayKeys(patched), [patched]);
+  const days = useMemo(() => uniqueDayKeys(patched, timeZone), [patched, timeZone]);
+  const selectedDay = days.includes(day)
+    ? day
+    : defaultDayKey(patched, timeZone ? now : new Date(), timeZone);
   const dayFixtures = useMemo(
-    () => patched.filter((f) => fixtureDayKey(f) === day),
-    [patched, day],
+    () => patched.filter((f) => fixtureDayKey(f, timeZone) === selectedDay),
+    [patched, selectedDay, timeZone],
   );
 
   const featured = useMemo(() => pickFeatured(patched, now), [patched, now]);
@@ -450,7 +454,10 @@ export function DomesticCupPage({
 
   const weekFixtures = activeRound?.fixtures ?? [];
   // Chronological within the selected round, including finished seasons (First leg before Second leg).
-  const weekGroups = useMemo(() => groupFixturesByDay(weekFixtures), [weekFixtures]);
+  const weekGroups = useMemo(
+    () => groupFixturesByDay(weekFixtures, timeZone),
+    [weekFixtures, timeZone],
+  );
 
   function hrefFor(slug: string): string {
     const current = currentSeasonYear != null && seasonYear === currentSeasonYear;
@@ -472,7 +479,7 @@ export function DomesticCupPage({
       slug: r.slug,
       label: roundLabel(r),
       detail: formatRoundRange(
-        r.fixtures.map((f) => fixtureDayKey(f)),
+        r.fixtures.map((f) => fixtureDayKey(f, timeZone)),
         locale,
       ),
     }));
@@ -750,13 +757,13 @@ export function DomesticCupPage({
                 {days.length > 0 && (
                   <PeriodSelect
                     labelledBy="cup-day-heading"
-                    value={day}
+                    value={selectedDay}
                     onChange={setDay}
-                    display={formatDateLabel(day, locale, todayLabel)}
+                    display={formatDateLabel(selectedDay, locale, todayLabel, timeZone)}
                   >
                     {days.map((d) => (
                       <option key={d} value={d}>
-                        {formatDateLabel(d, locale, todayLabel)}
+                        {formatDateLabel(d, locale, todayLabel, timeZone)}
                       </option>
                     ))}
                   </PeriodSelect>
@@ -822,7 +829,7 @@ export function DomesticCupPage({
                   return (
                     <div key={g.key} className="cup-date-group">
                       <h3 className="ghead cup-day-head">
-                        <strong>{formatDateLabel(g.key, locale, todayLabel)}</strong>
+                        <strong>{formatDateLabel(g.key, locale, todayLabel, timeZone)}</strong>
                         {sameLeg && leg ? (
                           <span className="cup-leg-label">
                             {' · '}

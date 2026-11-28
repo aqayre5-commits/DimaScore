@@ -124,14 +124,12 @@ function Hero({
   comp,
   locale,
   labels,
-  dayLabel,
   now,
 }: {
   fixture: HomeFixture;
   comp: HomeCompetitionMeta | undefined;
   locale: Locale;
   labels: HomeLabels;
-  dayLabel: string;
   now: Date;
 }) {
   const state = homeState(fixture, now);
@@ -150,15 +148,25 @@ function Hero({
     statusCode: fixture.statusCode,
     kickoffAt: new Date(fixture.kickoffAt),
   });
-  const tag = live
-    ? fixture.statusCode === 'HT'
-      ? labels.halfTime
-      : fixture.minute != null
-        ? `${labels.liveTag} ${fixture.minute}\u2032`
-        : labels.liveTag
-    : state === 'finished' || state === 'interrupted'
-      ? labels.fullTime
-      : dayLabel;
+  const tag = live ? (
+    fixture.statusCode === 'HT' ? (
+      labels.halfTime
+    ) : fixture.minute != null ? (
+      `${labels.liveTag} ${fixture.minute}\u2032`
+    ) : (
+      labels.liveTag
+    )
+  ) : state === 'finished' || state === 'interrupted' ? (
+    labels.fullTime
+  ) : (
+    <LocalTime
+      date={new Date(fixture.kickoffAt)}
+      locale={locale}
+      format="date"
+      todayLabel={labels.today}
+      tomorrowLabel={labels.tomorrow}
+    />
+  );
   const names = `${teamName(fixture.homeTeam, locale)} v ${teamName(fixture.awayTeam, locale)}`;
   const round = fixture.round ? localizeRound(fixture.round, locale) : null;
   const team = (side: 'home' | 'away') => {
@@ -308,14 +316,6 @@ export function HomePage({
         : dayKeys.indexOf(key) === dayKeys.indexOf(todayKey) + 1
           ? labels.tomorrow
           : shortDate(key, locale);
-  const cardDay = (key: string) => {
-    if (key === todayKey) return labels.today;
-    const d = new Date(`${todayKey}T12:00:00Z`);
-    d.setUTCDate(d.getUTCDate() + 1);
-    if (d.toISOString().slice(0, 10) === key) return labels.tomorrow;
-    return shortDate(key, locale);
-  };
-
   const standingIds = standings.map((s) => s.id);
   const leagueId = leagueChoice ?? pickStandingsLeague(standingIds, dayFixtures, now);
   const league = standings.find((s) => s.id === leagueId) ?? standings[0];
@@ -351,7 +351,6 @@ export function HomePage({
               comp={competitions[hero.competitionId]}
               locale={locale}
               labels={labels}
-              dayLabel={cardDay(homeDayKey(hero))}
               now={now}
             />
           </div>
@@ -365,7 +364,6 @@ export function HomePage({
                   key={f.id}
                   fixture={f}
                   locale={locale}
-                  dayLabel={cardDay(homeDayKey(f))}
                   kind={competitions[f.competitionId]?.name}
                 />
               ))}

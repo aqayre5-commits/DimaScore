@@ -1,7 +1,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import type { Locale } from '@/lib/i18n/config';
-import { formatMatchDate } from '@/lib/utils/date';
+import { LocalTime } from '@/components/shared/LocalTime';
 import type { WorldCupResult } from '@/lib/db/queries/team-world-cup';
 import { matchHref } from '@/lib/seo/match-slug';
 import { penaltySuffix, resultLetter } from '@/lib/i18n/feed-labels';
@@ -112,11 +112,12 @@ export function WorldCupHistoryCard({
                   </div>
                   <div className="mt-0.5 text-[11px] text-text-tertiary">
                     {roundLabel ? `${roundLabel} · ` : ''}
-                    {formatMatchDate(r.kickoffAt, locale, {
-                      day: 'numeric',
-                      month: 'short',
-                      year: 'numeric',
-                    })}
+                    <LocalTime
+                      date={r.kickoffAt}
+                      locale={locale}
+                      format="date"
+                      dateOptions={{ day: 'numeric', month: 'short', year: 'numeric' }}
+                    />
                   </div>
                 </div>
               </Link>

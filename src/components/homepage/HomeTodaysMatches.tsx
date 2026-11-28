@@ -1,10 +1,11 @@
 'use client';
 
+import { useMemo } from 'react';
 import { MatchLink } from '@/components/shared/MatchLink';
 import { previewFromFixtureRow } from '@/lib/match-header-preview';
 import { getTeamDisplayName } from '@/lib/utils/team-name';
-import { formatDateLabel } from '@/lib/utils/date';
-import { LocalTime } from '@/components/shared/LocalTime';
+import { LocalTime, useViewerTimeZone } from '@/components/shared/LocalTime';
+import { kickoffDayKey } from '@/lib/utils/local-time';
 import type { TopMatchDateGroup } from '@/lib/db/queries/right-rail';
 import type { Locale } from '@/lib/i18n/config';
 import { matchHref } from '@/lib/seo/match-slug';
@@ -31,8 +32,23 @@ export function HomeTopMatches({ groups, locale, labels }: Props) {
   // Poll /api/v1/live so scores/minute/status reflect the current state instead of the
   // SSR snapshot. Shared react-query key dedupes with every other live-poll surface.
   const livePatches = useLiveFixtures();
+  const timeZone = useViewerTimeZone();
+  const viewGroups = useMemo(() => {
+    const fixtures = groups.flatMap((g) => g.fixtures);
+    const map = new Map<string, typeof fixtures>();
+    const order: string[] = [];
+    for (const f of fixtures) {
+      const key = kickoffDayKey(new Date(f.kickoffAt), timeZone);
+      if (!map.has(key)) {
+        map.set(key, []);
+        order.push(key);
+      }
+      map.get(key)!.push(f);
+    }
+    return order.map((dateKey) => ({ dateKey, fixtures: map.get(dateKey)! }));
+  }, [groups, timeZone]);
 
-  if (groups.length === 0) return null;
+  if (viewGroups.length === 0) return null;
 
   return (
     <div className="overflow-hidden rounded-xl border border-border-subtle bg-bg-surface">
@@ -44,12 +60,19 @@ export function HomeTopMatches({ groups, locale, labels }: Props) {
       </div>
 
       <div className="divide-y divide-border-subtle">
-        {groups.map((group) => (
+        {viewGroups.map((group) => (
           <div key={group.dateKey}>
             {/* Date header */}
             <div className="bg-bg-surface-2 px-4 py-1.5">
               <span className="text-[11px] font-semibold text-text-secondary">
-                {formatDateLabel(group.dateKey, locale, labels.today)}
+                {group.fixtures[0] ? (
+                  <LocalTime
+                    date={group.fixtures[0].kickoffAt}
+                    locale={locale}
+                    format="date"
+                    todayLabel={labels.today}
+                  />
+                ) : null}
               </span>
             </div>
 

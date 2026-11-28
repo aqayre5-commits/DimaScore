@@ -10,8 +10,8 @@ import {
   getMatchStatusLabelKey,
   isLive as isLiveStatus,
 } from '@/lib/match-status';
-import { formatMatchDate, SITE_TZ } from '@/lib/utils/date';
-import { LocalTime } from '@/components/shared/LocalTime';
+import { LocalTime, useViewerTimeZone } from '@/components/shared/LocalTime';
+import { kickoffDayKey } from '@/lib/utils/local-time';
 import type { FixtureWithCompetition } from '@/lib/db/queries/team';
 import type { Locale } from '@/lib/i18n/config';
 import { matchHref } from '@/lib/seo/match-slug';
@@ -51,6 +51,7 @@ export function TeamMatchesList({ fixtures, locale }: TeamMatchesListProps) {
     buckets.live.length ? 'live' : buckets.upcoming.length ? 'upcoming' : 'finished',
   );
   const [expanded, setExpanded] = useState(false);
+  const timeZone = useViewerTimeZone();
 
   if (fixtures.length === 0) {
     return (
@@ -64,20 +65,13 @@ export function TeamMatchesList({ fixtures, locale }: TeamMatchesListProps) {
   const all = buckets[active];
   const visible = expanded ? all : all.slice(0, INITIAL_VISIBLE);
 
-  // Group the visible fixtures by display date (one header per calendar day).
-  const groups: { header: string; matches: FixtureWithCompetition[] }[] = [];
+  // Group by calendar day in the viewer zone (Casablanca on the server / first paint).
+  const groups: { key: string; date: Date; matches: FixtureWithCompetition[] }[] = [];
   for (const f of visible) {
-    // Day-group headers are pinned to the site timezone — deterministic across
-    // SSR/hydration and consistent with the server-side day bucketing.
-    const header = formatMatchDate(
-      f.kickoffAt,
-      locale,
-      { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' },
-      SITE_TZ,
-    ).toUpperCase();
+    const key = kickoffDayKey(f.kickoffAt, timeZone);
     const last = groups[groups.length - 1];
-    if (last && last.header === header) last.matches.push(f);
-    else groups.push({ header, matches: [f] });
+    if (last && last.key === key) last.matches.push(f);
+    else groups.push({ key, date: f.kickoffAt, matches: [f] });
   }
 
   const stateLabel: Record<State, string> = {
@@ -113,9 +107,14 @@ export function TeamMatchesList({ fixtures, locale }: TeamMatchesListProps) {
 
       <div>
         {groups.map((g) => (
-          <div key={g.header}>
+          <div key={g.key}>
             <div className="bg-bg-surface-2 px-4 py-2 text-[11px] font-bold uppercase tracking-wide text-text-tertiary">
-              {g.header}
+              <LocalTime
+                date={g.date}
+                locale={locale}
+                format="date"
+                dateOptions={{ weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }}
+              />
             </div>
             <div className="divide-y divide-border-subtle/60">
               {g.matches.map((f) => (
