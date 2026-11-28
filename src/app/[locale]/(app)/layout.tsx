@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import { getTranslations } from 'next-intl/server';
 import { AdaptiveTopStrip } from '@/components/chrome/AdaptiveTopStrip';
 import { Topbar } from '@/components/chrome/Topbar';
+import { FavouritesToast } from '@/components/chrome/FavouritesToast';
 import { Footer } from '@/components/chrome/Footer';
 import { TodaysMatchLinks } from '@/components/chrome/TodaysMatchLinks';
 import { MobileBottomTabBar } from '@/components/chrome/MobileBottomTabBar';
@@ -58,6 +59,7 @@ export default async function AppLayout({
       <Suspense>
         <MobileBottomTabBar />
       </Suspense>
+      <FavouritesToast />
     </QueryProvider>
   );
 }

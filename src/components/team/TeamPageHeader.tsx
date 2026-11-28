@@ -68,7 +68,7 @@ export function TeamPageHeader({ team, locale, formResults }: TeamPageHeaderProp
             <h1 className="min-w-0 break-words font-display text-xl font-bold leading-tight text-text-primary [overflow-wrap:anywhere] md:text-2xl">
               {name}
             </h1>
-            <TeamFollowButton teamId={team.id} teamName={name} />
+            <TeamFollowButton teamId={team.id} teamName={name} logoUrl={team.logoUrl} />
           </div>
 
           {team.coach && (

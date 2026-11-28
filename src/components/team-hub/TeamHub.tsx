@@ -1031,7 +1031,13 @@ export function TeamHub({
           className={`nt-follow${following ? ' active' : ''}`}
           aria-pressed={following}
           aria-label={`${t(following ? 'followed' : 'follow')} · ${team.name}`}
-          onClick={() => toggleTeam(team.id)}
+          onClick={() =>
+            toggleTeam(team.id, {
+              n: team.name,
+              h: team.slug ? `/${locale}/equipe/${team.slug}` : undefined,
+              l: team.logoUrl ?? undefined,
+            })
+          }
         >
           <StarIcon />
           <span>{t(following ? 'followed' : 'follow')}</span>

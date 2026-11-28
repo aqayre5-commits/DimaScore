@@ -113,7 +113,7 @@ describe('facts the copy relies on', () => {
 
   it('"local storage holds theme and follows": the two keys exist', () => {
     expect(read('src/components/chrome/ThemeToggle.tsx')).toContain("'atlas-theme'");
-    expect(read('src/hooks/useFollows.ts')).toContain("'dimascore:follows'");
+    expect(read('src/lib/favourites/store.ts')).toContain("'dimascore:follows'");
   });
 
   it('hosting lines match the current hosts (update all 3 languages if the site moves)', () => {

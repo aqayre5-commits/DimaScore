@@ -22,6 +22,7 @@ export const CLIENT_MESSAGE_NAMESPACES = [
   'dateStrip',
   'domesticCup',
   'fixtureList',
+  'favourites',
   'footer',
   'homepage',
   'leaguePage',
