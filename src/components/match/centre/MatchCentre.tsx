@@ -6,11 +6,7 @@ import type { MatchLineup, MatchTeamStats } from '@/lib/db/queries/match-detail'
 import { useLiveMatch } from '@/components/match/MatchLiveUpdater';
 import { LocalTime } from '@/components/shared/LocalTime';
 import { useFollows } from '@/hooks/useFollows';
-import {
-  FINISHED_CODES_ARRAY,
-  INTERRUPTED_CODES_ARRAY,
-  LIVE_CODES_ARRAY,
-} from '@/lib/match-status';
+import { matchDisplayPhase, presentMatchStatus } from '@/lib/match-status';
 import {
   buildIncidents,
   incidentFilter,
@@ -42,10 +38,6 @@ import { keyLineups, playerDisplayName } from '@/lib/match/player-identity';
 import { matchSummary, summaryTitleKey, type SummaryState } from '@/lib/match/match-view';
 import { lineupState as computeLineupState } from '@/lib/match/lineup-state';
 
-const LIVE = new Set<string>(LIVE_CODES_ARRAY);
-const FINISHED = new Set<string>(FINISHED_CODES_ARRAY);
-const INTERRUPTED = new Set<string>(INTERRUPTED_CODES_ARRAY);
-
 export type TabId = 'overview' | 'events' | 'stats' | 'lineups' | 'table';
 
 /** Old in-page anchors (#sec-…) still linked from elsewhere. */
@@ -56,12 +48,8 @@ const ALIASES: Record<string, TabId> = {
   'sec-players': 'stats',
 };
 
-function phaseOf(code: string, server: Phase): Phase {
-  if (code === 'HT') return 'halftime';
-  if (LIVE.has(code)) return 'live';
-  if (INTERRUPTED.has(code)) return 'interrupted';
-  if (FINISHED.has(code)) return 'finished';
-  return server;
+function phaseOf(code: string, home: number | null, away: number | null): Phase {
+  return matchDisplayPhase(code, { home, away });
 }
 
 type T = ReturnType<typeof useTranslations<'matchCentre'>>;
@@ -132,40 +120,32 @@ function Board({
   const n = (v: number) => v.toLocaleString(m.bcp);
   const minute =
     live.minute != null ? `${n(live.minute)}${live.extra ? `+${n(live.extra)}` : ''}′` : '';
+  const presented = presentMatchStatus(live.code, { home: live.h, away: live.a });
   let status: string;
-  if (phase === 'upcoming') status = t('board.kickoff');
-  else if (phase === 'halftime') status = t('board.halfTime');
-  else if (phase === 'live')
+  if (phase === 'halftime') status = t('board.halfTime');
+  else if (presented.kind === 'live')
     status =
       live.code === 'BT'
         ? t('board.breakTime')
         : live.code === 'P'
           ? t('board.penalties')
-          : live.code === 'INT'
-            ? t('board.interrupted')
-            : `${t('board.live')}${minute ? ` ${minute}` : ''}`;
-  else if (phase === 'finished')
+          : `${t('board.live')}${minute ? ` ${minute}` : ''}`;
+  else if (presented.kind === 'scheduled') status = t('board.kickoff');
+  else if (presented.labelKey === 'extraTime') status = t('board.afterExtraTime');
+  else if (presented.labelKey === 'penalties')
     status =
-      live.code === 'AET'
-        ? t('board.afterExtraTime')
-        : live.code === 'PEN' && m.homeScorePen != null && m.awayScorePen != null
-          ? t('board.afterPenalties', { score: `${m.homeScorePen}–${m.awayScorePen}` })
-          : live.code === 'AWD' || live.code === 'WO'
-            ? t('board.awarded')
-            : live.code === 'CANC'
-              ? t('board.cancelled')
-              : live.code === 'ABD'
-                ? t('board.abandoned')
-                : t('board.fullTime');
-  else
-    status =
-      live.code === 'PST'
-        ? t('board.postponed')
-        : live.code === 'CANC'
-          ? t('board.cancelled')
-          : live.code === 'ABD'
-            ? t('board.abandoned')
-            : t('board.suspended');
+      m.homeScorePen != null && m.awayScorePen != null
+        ? t('board.afterPenalties', { score: `${m.homeScorePen}–${m.awayScorePen}` })
+        : t('board.penalties');
+  else if (presented.labelKey === 'fullTime') status = t('board.fullTime');
+  else if (presented.labelKey === 'postponed') status = t('board.postponed');
+  else if (presented.labelKey === 'cancelled') status = t('board.cancelled');
+  else if (presented.labelKey === 'abandoned') status = t('board.abandoned');
+  else if (presented.labelKey === 'suspended') status = t('board.suspended');
+  else if (presented.labelKey === 'interrupted') status = t('board.interrupted');
+  else if (presented.labelKey === 'awarded') status = t('board.awarded');
+  else if (presented.labelKey === 'walkover') status = t('board.walkover');
+  else status = t('board.tbd');
   const hasScore = phase !== 'upcoming' && live.h != null && live.a != null;
   const team = (side: Side) => {
     const tm = side === 0 ? m.home : m.away;
@@ -782,7 +762,6 @@ export function MatchCentre({ match: m, upcoming, table }: MatchCentreProps) {
   const t = useTranslations('matchCentre');
   const liveCtx = useLiveMatch();
   const code = liveCtx?.statusCode ?? m.statusCode;
-  const phase = phaseOf(code, m.phase);
   const live = {
     code,
     minute: liveCtx?.minute ?? m.minute,
@@ -790,6 +769,7 @@ export function MatchCentre({ match: m, upcoming, table }: MatchCentreProps) {
     h: liveCtx ? liveCtx.homeScore : m.homeScore,
     a: liveCtx ? liveCtx.awayScore : m.awayScore,
   };
+  const phase = phaseOf(code, live.h, live.a);
   const started = phase !== 'upcoming';
   const data = useCentreData(String(m.id), m.coverage, started);
   // One id space for both teams, shared by the event list and the pitch.

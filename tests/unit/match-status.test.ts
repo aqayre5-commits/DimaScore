@@ -5,10 +5,16 @@ import {
   getMatchState,
   getMatchStatusLabelKey,
   INTERRUPTED_CODES_ARRAY,
+  isScoredResult,
   LIVE_CODES_ARRAY,
+  matchDisplayPhase,
+  presentMatchStatus,
   TERMINAL_NON_PLAYED_CODES_ARRAY,
   UPCOMING_CODES_ARRAY,
 } from '@/lib/match-status';
+import ar from '@/lib/i18n/messages/ar.json';
+import en from '@/lib/i18n/messages/en.json';
+import fr from '@/lib/i18n/messages/fr.json';
 
 /** Frozen "now" so CANC fixtures with past/future kickoffs don't depend on wall clock. */
 const NOW = new Date('2026-09-07T12:00:00.000Z');
@@ -95,5 +101,146 @@ describe('BUG-014 / DATA-004 Morocco–Eritrea cancelled fixtures', () => {
       counts[bucket(f.statusCode, f.kickoffAt)] += 1;
     }
     expect(counts).toEqual({ upcoming: 6, live: 0, finished: 2 });
+  });
+});
+
+const NONE = { home: null, away: null };
+const SCORED = { home: 2, away: 1 };
+
+describe('presentMatchStatus', () => {
+  it('gives postponed, cancelled, abandoned, suspended, interrupted and TBD their own labels', () => {
+    expect(presentMatchStatus('PST', NONE)).toEqual({
+      kind: 'status',
+      labelKey: 'postponed',
+      showScore: false,
+    });
+    expect(presentMatchStatus('CANC', NONE)).toEqual({
+      kind: 'status',
+      labelKey: 'cancelled',
+      showScore: false,
+    });
+    expect(presentMatchStatus('Canc', NONE)).toEqual({
+      kind: 'status',
+      labelKey: 'cancelled',
+      showScore: false,
+    });
+    expect(presentMatchStatus('ABD', { home: 0, away: 0 })).toEqual({
+      kind: 'status',
+      labelKey: 'abandoned',
+      showScore: true,
+    });
+    expect(presentMatchStatus('SUSP', NONE)).toEqual({
+      kind: 'status',
+      labelKey: 'suspended',
+      showScore: false,
+    });
+    expect(presentMatchStatus('INT', SCORED)).toEqual({
+      kind: 'status',
+      labelKey: 'interrupted',
+      showScore: true,
+    });
+    expect(presentMatchStatus('TBD', NONE)).toEqual({
+      kind: 'status',
+      labelKey: 'tbd',
+      showScore: false,
+    });
+    for (const code of ['PST', 'CANC', 'ABD', 'SUSP', 'INT', 'TBD', 'Canc'] as const) {
+      const label = presentMatchStatus(code, NONE);
+      expect(label.kind === 'status' && label.labelKey === 'fullTime').toBe(false);
+    }
+  });
+
+  it('does not render Raja Casablanca v ASC Kara (fixture 1647724, stored NS, null goals) as FT', () => {
+    const kickoff = new Date('2026-11-28T19:00:00.000Z');
+    const now = new Date('2026-11-28T21:00:00.000Z');
+    // The list bucket still treats a past NS as finished. The label must not.
+    expect(getMatchState('NS', kickoff, now)).toBe('finished');
+    expect(presentMatchStatus('NS', NONE)).toEqual({ kind: 'scheduled' });
+    expect(matchDisplayPhase('NS', NONE)).toBe('upcoming');
+    expect(isScoredResult(presentMatchStatus('NS', NONE))).toBe(false);
+  });
+
+  it('shows FT, AET and PEN only when both goals are stored', () => {
+    expect(presentMatchStatus('FT', SCORED)).toEqual({
+      kind: 'status',
+      labelKey: 'fullTime',
+      showScore: true,
+    });
+    expect(presentMatchStatus('AET', SCORED)).toEqual({
+      kind: 'status',
+      labelKey: 'extraTime',
+      showScore: true,
+    });
+    expect(presentMatchStatus('PEN', SCORED)).toEqual({
+      kind: 'status',
+      labelKey: 'penalties',
+      showScore: true,
+    });
+    expect(isScoredResult(presentMatchStatus('FT', SCORED))).toBe(true);
+    expect(presentMatchStatus('FT', NONE)).toEqual({ kind: 'scheduled' });
+    expect(presentMatchStatus('AET', { home: 1, away: null })).toEqual({ kind: 'scheduled' });
+    expect(presentMatchStatus('PEN', NONE)).toEqual({ kind: 'scheduled' });
+    expect(matchDisplayPhase('FT', NONE)).toBe('upcoming');
+    expect(matchDisplayPhase('FT', SCORED)).toBe('finished');
+    expect(matchDisplayPhase('AET', SCORED)).toBe('finished');
+    expect(matchDisplayPhase('2H', SCORED)).toBe('live');
+    expect(matchDisplayPhase('HT', SCORED)).toBe('halftime');
+  });
+
+  it('shows awarded and walkover with a score, and not as FT when goals are null', () => {
+    expect(presentMatchStatus('AWD', SCORED)).toEqual({
+      kind: 'status',
+      labelKey: 'awarded',
+      showScore: true,
+    });
+    expect(presentMatchStatus('WO', SCORED)).toEqual({
+      kind: 'status',
+      labelKey: 'walkover',
+      showScore: true,
+    });
+    expect(presentMatchStatus('AWD', NONE)).toEqual({
+      kind: 'status',
+      labelKey: 'awarded',
+      showScore: false,
+    });
+    expect(presentMatchStatus('WO', NONE)).toEqual({
+      kind: 'status',
+      labelKey: 'walkover',
+      showScore: false,
+    });
+    expect(matchDisplayPhase('AWD', SCORED)).toBe('finished');
+    expect(matchDisplayPhase('WO', NONE)).toBe('interrupted');
+    expect(matchDisplayPhase('PST', NONE)).toBe('interrupted');
+  });
+
+  it('has en, fr and ar strings for every status label', () => {
+    const keys = [
+      'fullTime',
+      'extraTime',
+      'penalties',
+      'postponed',
+      'cancelled',
+      'abandoned',
+      'suspended',
+      'interrupted',
+      'awarded',
+      'walkover',
+      'tbd',
+    ] as const;
+    for (const messages of [en, fr, ar]) {
+      for (const key of keys) {
+        expect(messages.matchDetail[key].length).toBeGreaterThan(0);
+      }
+      for (const key of ['walkover', 'tbd'] as const) {
+        expect(messages.matchCentre.board[key].length).toBeGreaterThan(0);
+      }
+    }
+    expect(en.matchDetail.fullTime).toBe('FT');
+    expect(en.matchDetail.postponed).toBe('Postponed');
+    expect(fr.matchDetail.fullTime).toBe('FIN');
+    expect(fr.matchDetail.postponed).toBe('Reporté');
+    expect(ar.matchDetail.postponed).toBe('مؤجلة');
+    expect(en.matchCentre.board.fullTime).toBe('Full-time');
+    expect(en.matchCentre.board.kickoff).toBe('Kick-off');
   });
 });
