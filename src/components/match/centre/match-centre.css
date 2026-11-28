@@ -1866,19 +1866,41 @@ html:not([data-theme='light']) .mc dialog::backdrop {
   width: 87%;
   height: 87%;
 }
-.mc .lu-tag.lu-has-count {
-  position: relative;
+.mc .lu-tag.lu-has-count,
+.mc .lu-tag.lu-own,
+.mc .lu-tag.lu-second {
+  width: auto;
+  height: auto;
+  min-height: clamp(15px, 4.6cqw, 18px);
+  border-radius: 999px;
+  padding: 0 3px 0 0;
+  display: inline-flex;
+  align-items: center;
 }
-.mc .lu-tag sup {
-  position: absolute;
-  left: 85%;
-  top: -2px;
-  background: white;
+.mc .lu-tag.lu-has-count svg,
+.mc .lu-tag.lu-own svg,
+.mc .lu-tag.lu-second svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+.mc .lu-tag.lu-second {
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.mc .lu-tag.lu-second svg {
+  width: 18px;
+  height: 16px;
+}
+.mc .lu-count,
+.mc .lu-own-mark {
   font-size: 9px;
-  color: #14251c;
-  border-radius: 5px;
-  padding: 0 2px;
   font-weight: 750;
+  line-height: 1;
+  color: #14251c;
+  letter-spacing: -0.03em;
+  padding-inline-end: 1px;
 }
 .mc .lu-vacant .lu-name {
   color: #641f25;

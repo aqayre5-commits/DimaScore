@@ -28,7 +28,7 @@ export function NavIcon({ name, className }: { name: NavIconName; className?: st
   );
 }
 
-export type EventArt = 'goal' | 'yellow' | 'red' | 'on' | 'off' | 'down';
+export type EventArt = 'goal' | 'yellow' | 'secondYellow' | 'red' | 'on' | 'off' | 'down';
 
 function Art({ kind }: { kind: EventArt }) {
   switch (kind) {
@@ -63,6 +63,35 @@ function Art({ kind }: { kind: EventArt }) {
           />
           <path d="M7 5h5" stroke="#fff7bf" strokeWidth="1.4" strokeLinecap="round" />
         </g>
+      );
+    case 'secondYellow':
+      return (
+        <>
+          <g transform="translate(0.2 1.2) rotate(10 6 9)">
+            <rect
+              x="0.8"
+              y="1.4"
+              width="8.4"
+              height="13.2"
+              rx="1.2"
+              fill="#ffd03b"
+              stroke="#8e6810"
+              strokeWidth="0.9"
+            />
+          </g>
+          <g transform="translate(5.4 0.4) rotate(-8 8 9)">
+            <rect
+              x="3.2"
+              y="1.2"
+              width="8.4"
+              height="13.2"
+              rx="1.2"
+              fill="#d32e40"
+              stroke="#812236"
+              strokeWidth="0.9"
+            />
+          </g>
+        </>
       );
     case 'red':
       return (
