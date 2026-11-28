@@ -2415,3 +2415,80 @@ html:not([data-theme='light']) .mc .mark.fallback {
   margin: 0 0 1rem;
   color: var(--mc-muted, inherit);
 }
+
+/* ── Overview: summary card (two fixed single lines) and desktop Match details ── */
+.mc .mc-sumcard,
+.mc .mc-detailcard {
+  border: 1px solid var(--edge);
+  border-radius: var(--panel-radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+.mc .mc-sumcard {
+  padding: 12px var(--card-inset, 14px);
+}
+/* Exactly two lines, whatever the names or numbers: fixed height, nowrap lines, and only the team
+   name gives way (ellipsis). The clause never shrinks, so the figures stay fully visible. */
+.mc .mc-summary {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 14.5px;
+  line-height: 1.35;
+  height: calc(2 * 1.35em);
+  max-height: calc(2 * 1.35em);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.mc .mc-sum-line {
+  display: flex;
+  align-items: baseline;
+  white-space: nowrap;
+  overflow: hidden;
+  height: 1.35em;
+  min-height: 1.35em;
+  max-height: 1.35em;
+  min-width: 0;
+}
+.mc .mc-sum-team {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+.mc .mc-sum-stat {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.mc .mc-detailcard {
+  margin: 0;
+}
+.mc .mc-detailcard > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px var(--card-inset, 14px);
+}
+.mc .mc-detailcard > div + div {
+  border-top: 1px solid var(--divider);
+}
+.mc .mc-detailcard dt {
+  color: var(--muted);
+  font-size: 13px;
+  flex: none;
+}
+.mc .mc-detailcard dd {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+  text-align: end;
+  min-width: 0;
+}
+/* Phones: no details card (the board already shows the date and venue). */
+@media (max-width: 767px) {
+  .mc .mc-details {
+    display: none;
+  }
+}

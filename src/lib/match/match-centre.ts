@@ -10,7 +10,15 @@ import type {
   MatchTeamStats,
 } from '@/lib/db/queries/match-detail';
 import { coercePlayerId, keyLineups, normPlayerName, withStablePlayerIds } from './player-identity';
-import { eventKind, isShootout, minuteKey, parseFormation, statNumber } from './match-view';
+import {
+  eventKind,
+  isShootout,
+  isVarOverturn,
+  KEY_MOMENT_CAP,
+  minuteKey,
+  parseFormation,
+  statNumber,
+} from './match-view';
 
 export type Side = 0 | 1;
 export type Phase = 'upcoming' | 'live' | 'halftime' | 'finished' | 'interrupted';
@@ -187,6 +195,28 @@ export function buildIncidents(
   return out;
 }
 
+/**
+ * Overview "Key moments" (chronological incidents in, newest first out, at most `cap`): goals,
+ * red cards (a second yellow arrives as a red), missed penalties and VAR overturns. Yellows,
+ * substitutions and VAR confirmations stay on the Events tab.
+ */
+export function keyMomentIncidents(
+  incidents: Incident[],
+  cap: number = KEY_MOMENT_CAP,
+): Incident[] {
+  return incidents
+    .filter(
+      (i) =>
+        isGoal(i.kind) ||
+        i.kind === 'missedPenalty' ||
+        i.kind === 'red' ||
+        i.kind === 'secondYellow' ||
+        (i.kind === 'var' && isVarOverturn(i.detail)),
+    )
+    .reverse()
+    .slice(0, cap);
+}
+
 export const minuteText = (i: Pick<Incident, 'minute' | 'extra'>) =>
   i.extra ? `${i.minute}+${i.extra}′` : `${i.minute}′`;
 
@@ -311,7 +341,7 @@ export const METRIC_GROUPS: Array<{ id: MetricGroup; keys: MetricKey[] }> = [
   { id: 'passing', keys: ['possession', 'passes', 'accurate'] },
   { id: 'discipline', keys: ['yellow', 'reds'] },
 ];
-export const KEY_METRICS: MetricKey[] = ['xg', 'shots', 'possession'];
+export const KEY_METRICS: MetricKey[] = ['xg', 'shots', 'onTarget', 'possession'];
 
 function fmtMetric(key: MetricKey, n: number, numberLocale: string) {
   if (key === 'xg')

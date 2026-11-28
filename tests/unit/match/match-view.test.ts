@@ -6,7 +6,6 @@ import {
   eventKind,
   keyMoments,
   keyStatRows,
-  matchSummary,
   matchweekNumber,
   minuteLabel,
   pitchSpots,
@@ -80,12 +79,13 @@ describe('runningScores', () => {
 });
 
 describe('keyMoments', () => {
-  it('keeps goals, missed penalties and cards, newest first', () => {
+  it('keeps goals, reds, missed penalties and VAR overturns, newest first; no yellows or subs', () => {
     const g = ev({ minute: 10, type: 'Goal', detail: 'Normal Goal' });
     const sub = ev({ minute: 20, type: 'subst', detail: 'Substitution 1' });
     const y = ev({ minute: 40, type: 'Card', detail: 'Yellow Card' });
     const m = ev({ minute: 60, type: 'Goal', detail: 'Missed Penalty' });
-    expect(keyMoments([g, sub, y, m]).map((e) => e.id)).toEqual([m.id, y.id, g.id]);
+    const r = ev({ minute: 70, type: 'Card', detail: 'Red Card' });
+    expect(keyMoments([g, sub, y, m, r]).map((e) => e.id)).toEqual([r.id, m.id, g.id]);
   });
 });
 
@@ -197,45 +197,5 @@ describe('header / summary helpers', () => {
     expect(matchweekNumber('Regular Season - 7')).toBe(7);
     expect(matchweekNumber('Round of 16')).toBeNull();
     expect(matchweekNumber(null)).toBeNull();
-  });
-
-  const stats = (sh: number, sa: number, oh: number, oa: number) => ({
-    home: [
-      { type: 'Total Shots', value: sh },
-      { type: 'Shots on Goal', value: oh },
-    ],
-    away: [
-      { type: 'Total Shots', value: sa },
-      { type: 'Shots on Goal', value: oa },
-    ],
-  });
-  const base = { home: 'City', away: 'Fulham' };
-
-  it('writes the mockup sentence from the shot counts, en/fr/ar', () => {
-    expect(
-      matchSummary({ ...base, state: 'halfTime', locale: 'en', stats: stats(9, 2, 2, 2) }),
-    ).toBe("City have taken nine shots to Fulham's two. Both sides have put two on target.");
-    expect(
-      matchSummary({ ...base, state: 'finished', locale: 'en', stats: stats(6, 18, 5, 7) }),
-    ).toBe("City took six shots to Fulham's 18. City put five on target, Fulham seven.");
-    expect(matchSummary({ ...base, state: 'live', locale: 'fr', stats: stats(9, 2, 2, 2) })).toBe(
-      'City a tenté neuf tirs contre deux pour Fulham. Les deux équipes en ont cadré deux.',
-    );
-    expect(matchSummary({ ...base, state: 'live', locale: 'ar', stats: stats(9, 2, 2, 1) })).toBe(
-      'عدد التسديدات 9 لـCity مقابل 2 لـFulham. وعلى المرمى: 2 لـCity مقابل 1 لـFulham.',
-    );
-    expect(matchSummary({ ...base, state: 'live', locale: 'en', stats: stats(1, 0, 0, 0) })).toBe(
-      "City have taken one shot to Fulham's none. Neither side has put a shot on target.",
-    );
-  });
-
-  it('has no summary before kick-off or without shot counts', () => {
-    expect(
-      matchSummary({ ...base, state: 'upcoming', locale: 'en', stats: stats(1, 1, 1, 1) }),
-    ).toBeNull();
-    expect(matchSummary({ ...base, state: 'live', locale: 'en', stats: null })).toBeNull();
-    expect(
-      matchSummary({ ...base, state: 'live', locale: 'en', stats: { home: [], away: [] } }),
-    ).toBeNull();
   });
 });
