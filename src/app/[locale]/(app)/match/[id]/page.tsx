@@ -340,7 +340,7 @@ export default async function MatchDetailPage({ params }: PageProps) {
     return {
       id: f.id,
       href: `/${typedLocale}/match/${buildMatchSlug(f.home?.slug, f.away?.slug, f.id)}`,
-      iso: typeof f.kickoffAt === 'string' ? f.kickoffAt : f.kickoffAt.toISOString(),
+      iso: new Date(f.kickoffAt).toISOString(),
       home: {
         name: getTeamDisplayName(f.home, typedLocale),
         logo: f.home ? flagImageSrc(f.home) : null,
