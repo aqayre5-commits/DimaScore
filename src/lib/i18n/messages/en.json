@@ -1134,7 +1134,19 @@
       "liveTable": "Live standings",
       "resultTable": "Standings at full-time",
       "table": "Table",
-      "noEvents": "No events yet."
+      "noEvents": "No events yet.",
+      "summaryHalf": "First-half summary",
+      "summaryLive": "Match summary",
+      "summaryFull": "Full-time summary",
+      "totalShots": "Total shots",
+      "noMoments": "No key moments"
+    },
+    "details": {
+      "title": "Match details",
+      "competition": "Competition",
+      "round": "Round",
+      "date": "Date",
+      "venue": "Venue"
     },
     "events": {
       "all": "All",

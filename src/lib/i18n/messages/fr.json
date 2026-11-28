@@ -1134,7 +1134,19 @@
       "liveTable": "Classement en direct",
       "resultTable": "Classement à la fin du match",
       "table": "Classement",
-      "noEvents": "Aucun événement pour le moment."
+      "noEvents": "Aucun événement pour le moment.",
+      "summaryHalf": "Résumé de la première mi-temps",
+      "summaryLive": "Résumé du match",
+      "summaryFull": "Résumé final",
+      "totalShots": "Total des tirs",
+      "noMoments": "Aucun fait marquant"
+    },
+    "details": {
+      "title": "Détails du match",
+      "competition": "Compétition",
+      "round": "Tour",
+      "date": "Date",
+      "venue": "Stade"
     },
     "events": {
       "all": "Tous",

@@ -98,14 +98,36 @@ export function runningScores(
   return out;
 }
 
-/** Goals, missed penalties and cards, newest first. */
-export function keyMoments(events: MatchEvent[]): MatchEvent[] {
+/**
+ * VAR decisions that change what happened on the pitch (the feed's `detail`). Confirmations and
+ * reviews that kept the on-pitch decision ("Goal confirmed", "Penalty confirmed", "Card reviewed",
+ * "Card upgrade confirmed", "Red card confirmed") are noise on the Overview and stay on Events.
+ */
+export function isVarOverturn(detail: string | null | undefined): boolean {
+  const d = (detail ?? '').trim().toLowerCase();
+  if (!d || /confirmed|reviewed/.test(d)) return false;
+  return /cancel|disallow|penalty awarded|card upgrade|original decision/.test(d);
+}
+
+/** Most key moments the Overview lists; "All events" covers the rest. */
+export const KEY_MOMENT_CAP = 8;
+
+/**
+ * Key moments: goals (penalties and own goals included), red cards (a second yellow arrives from
+ * the feed as a red), missed penalties and VAR overturns. No yellows, no substitutions.
+ * Newest first, at most `cap`.
+ */
+export function isKeyMomentKind(kind: EventKind, detail?: string | null): boolean {
+  if (isGoalKind(kind) || kind === 'missedPenalty') return true;
+  if (kind === 'redCard' || kind === 'secondYellow') return true;
+  return kind === 'var' && isVarOverturn(detail);
+}
+
+export function keyMoments(events: MatchEvent[], cap: number = KEY_MOMENT_CAP): MatchEvent[] {
   return chronological(events)
-    .filter((e) => {
-      const k = eventKind(e);
-      return (isGoalKind(k) || k === 'missedPenalty' || isCardKind(k)) && !isShootout(e);
-    })
-    .reverse();
+    .filter((e) => !isShootout(e) && isKeyMomentKind(eventKind(e), e.detail))
+    .reverse()
+    .slice(0, cap);
 }
 
 // ── Stats ───────────────────────────────────────────────────────────────────
@@ -338,51 +360,91 @@ export interface SummaryInput {
   locale: string;
   home: string;
   away: string;
+  /** Official score (penalties and own goals included), not an event tally. */
+  homeGoals: number | null;
+  awayGoals: number | null;
   stats: { home: StatEntry[]; away: StatEntry[] } | null;
 }
 
-const WORDS: Record<string, string[]> = {
-  en: ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'],
-  fr: ['zéro', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix'],
-};
-const word = (n: number, locale: string) => WORDS[locale]?.[n] ?? String(n);
+/** One line of the summary card: the team name and its clause (": 3 goals from 21 shots …"). */
+export interface SummaryLine {
+  team: string;
+  text: string;
+}
 
-/**
- * The mockup's summary: two short plain sentences from the shot counts, e.g. "City have taken
- * nine shots to Fulham's two. Both sides have put two on target." Null before kick-off or when
- * the feed has no shot counts (the card is then hidden).
- */
-export function matchSummary(input: SummaryInput): string | null {
-  const { state, locale, home, away, stats } = input;
-  if (state === 'upcoming' || !stats) return null;
-  const sh = statNumber(stats.home, 'totalShots');
-  const sa = statNumber(stats.away, 'totalShots');
-  const oh = statNumber(stats.home, 'shotsOnTarget');
-  const oa = statNumber(stats.away, 'shotsOnTarget');
-  if (sh == null || sa == null) return null;
-  const past = state === 'finished';
-  const target = oh != null && oa != null;
+/** Card title by state: First-half summary at HT, Match summary in play, Full-time summary at FT. */
+export function summaryTitleKey(
+  state: SummaryState,
+): 'summaryHalf' | 'summaryLive' | 'summaryFull' {
+  return state === 'halfTime'
+    ? 'summaryHalf'
+    : state === 'finished'
+      ? 'summaryFull'
+      : 'summaryLive';
+}
+
+// French puts a no-break space before the colon (a plain one would be collapsed at the start of
+// the clause's flex item).
+const FR_COLON = '\u00a0: ';
+
+/** Arabic counted nouns, with Western digits like the rest of the site. */
+function arGoals(n: number): string {
+  if (n === 1) return 'هدف واحد';
+  if (n === 2) return 'هدفان';
+  return n >= 11 ? `${n} هدفًا` : `${n} أهداف`;
+}
+function arShots(n: number): string {
+  if (n === 1) return '1 تسديدة';
+  if (n === 2) return '2 تسديدتين';
+  return n >= 3 && n <= 10 ? `${n} تسديدات` : n === 0 ? '0 تسديدات' : `${n} تسديدة`;
+}
+
+function clause(
+  locale: string,
+  live: boolean,
+  goals: number,
+  shots: number,
+  onTarget: number | null,
+): string {
   if (locale === 'ar') {
-    const first = `عدد التسديدات ${sh} لـ${home} مقابل ${sa} لـ${away}.`;
-    if (!target) return first;
-    if (oh === 0 && oa === 0) return `${first} ولم يسدّد أي فريق على المرمى.`;
-    return oh === oa
-      ? `${first} وسدّد كل فريق ${oh} على المرمى.`
-      : `${first} وعلى المرمى: ${oh} لـ${home} مقابل ${oa} لـ${away}.`;
+    const ot = onTarget != null ? ` (${onTarget} على المرمى)` : '';
+    return live
+      ? `: ${arGoals(goals)}، ${arShots(shots)}${ot} الآن`
+      : `: ${arGoals(goals)} من ${arShots(shots)}${ot}`;
   }
   if (locale === 'fr') {
-    const first = `${home} a tenté ${word(sh, 'fr')} tir${sh === 1 ? '' : 's'} contre ${word(sa, 'fr')} pour ${away}.`;
-    if (!target) return first;
-    if (oh === 0 && oa === 0) return `${first} Aucune des deux équipes n'a cadré de tir.`;
-    return oh === oa
-      ? `${first} Les deux équipes en ont cadré ${word(oh, 'fr')}.`
-      : `${first} ${home} en a cadré ${word(oh, 'fr')}, ${away} ${word(oa, 'fr')}.`;
+    const ot = onTarget != null ? ` (${onTarget} cadré${onTarget === 1 ? '' : 's'})` : '';
+    const buts = `${goals} but${goals > 1 ? 's' : ''}`;
+    const tirs = `${shots} tir${shots === 1 ? '' : 's'}`;
+    const lead = live ? (goals === 0 ? 'encore ' : 'déjà ') : '';
+    return `${FR_COLON}${lead}${buts} en ${tirs}${ot}`;
   }
-  const first = `${home} ${past ? 'took' : 'have taken'} ${word(sh, 'en')} shot${sh === 1 ? '' : 's'} to ${away}'s ${word(sa, 'en')}.`;
-  if (!target) return first;
-  if (oh === 0 && oa === 0)
-    return `${first} Neither side ${past ? 'put' : 'has put'} a shot on target.`;
-  return oh === oa
-    ? `${first} Both sides ${past ? 'put' : 'have put'} ${word(oh, 'en')} on target.`
-    : `${first} ${home} ${past ? 'put' : 'have put'} ${word(oh, 'en')} on target, ${away} ${word(oa, 'en')}.`;
+  const ot = onTarget != null ? ` (${onTarget} on target)` : '';
+  const g = `${goals} goal${goals === 1 ? '' : 's'}`;
+  const s = `${shots} shot${shots === 1 ? '' : 's'}`;
+  return live ? `: ${g}, ${s} so far${ot}` : `: ${g} from ${s}${ot}`;
+}
+
+/**
+ * The Overview summary card: one line per team that ties its official goals to its shots (and
+ * shots on target). Live and half-time lines say "so far" on each line. Null before kick-off,
+ * without a score, or when either side's shot count is missing (the card is then hidden).
+ * A side whose on-target count is missing while the other side has one counts 0 (the feed omits
+ * zero values, as for the stat rows); when neither has one the parenthetical is dropped.
+ */
+export function matchSummary(input: SummaryInput): [SummaryLine, SummaryLine] | null {
+  const { state, locale, home, away, homeGoals, awayGoals, stats } = input;
+  if (state === 'upcoming' || !stats || homeGoals == null || awayGoals == null) return null;
+  const sh = statNumber(stats.home, 'totalShots');
+  const sa = statNumber(stats.away, 'totalShots');
+  if (sh == null || sa == null) return null;
+  let oh = statNumber(stats.home, 'shotsOnTarget');
+  let oa = statNumber(stats.away, 'shotsOnTarget');
+  if (oh == null && oa != null) oh = 0;
+  if (oa == null && oh != null) oa = 0;
+  const live = state !== 'finished';
+  return [
+    { team: home, text: clause(locale, live, homeGoals, sh, oh) },
+    { team: away, text: clause(locale, live, awayGoals, sa, oa) },
+  ];
 }

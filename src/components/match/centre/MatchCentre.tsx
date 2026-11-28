@@ -15,6 +15,7 @@ import {
   buildIncidents,
   incidentFilter,
   isGoal,
+  keyMomentIncidents,
   KEY_METRICS,
   metric,
   METRIC_GROUPS,
@@ -38,6 +39,7 @@ import type { McMatch, McTable, McTeam, McUpcoming } from './types';
 import { TeamMark } from '@/components/shared/TeamMark';
 import type { LogoStatus } from '@/lib/logos/status';
 import { keyLineups, playerDisplayName } from '@/lib/match/player-identity';
+import { matchSummary, summaryTitleKey, type SummaryState } from '@/lib/match/match-view';
 import { lineupState as computeLineupState } from '@/lib/match/lineup-state';
 
 const LIVE = new Set<string>(LIVE_CODES_ARRAY);
@@ -537,12 +539,12 @@ function Bar({ share }: { share: number }) {
   );
 }
 
-function MetricRow({ row, t }: { row: Metric; t: T }) {
+function MetricRow({ row, t, label }: { row: Metric; t: T; label?: string }) {
   return (
     <div className="mc-metric">
       <div>
         <bdi>{row.homeText}</bdi>
-        <span>{t(`stats.${row.key}`)}</span>
+        <span>{label ?? t(`stats.${row.key}`)}</span>
         <bdi>{row.awayText}</bdi>
       </div>
       {row.share != null && <Bar share={row.share} />}
@@ -594,8 +596,80 @@ function StatCard({
           })
         : KEY_METRICS.map((k) => rows.get(k))
             .filter((r): r is Metric => !!r)
-            .map((r) => <MetricRow key={r.key} row={r} t={t} />)}
+            .map((r) => (
+              <MetricRow
+                key={r.key}
+                row={r}
+                t={t}
+                label={r.key === 'shots' ? t('overview.totalShots') : undefined}
+              />
+            ))}
     </div>
+  );
+}
+
+// ── Overview: summary and match details ──────────────────────────────────────────────────
+
+/**
+ * Two fixed single lines, one per team: goals from shots (and on target). The CSS keeps the card
+ * at exactly two lines (see .mc-summary): the team name ellipsises, the clause never wraps.
+ */
+function Summary({
+  lines,
+  title,
+}: {
+  lines: NonNullable<ReturnType<typeof matchSummary>>;
+  title: string;
+}) {
+  return (
+    <Section title={title}>
+      <div className="mc-sumcard">
+        <ul className="mc-summary">
+          {lines.map((l, i) => (
+            <li key={i} className="mc-sum-line">
+              <span className="mc-sum-team">
+                <bdi>{l.team}</bdi>
+              </span>
+              <span className="mc-sum-stat">{l.text}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </Section>
+  );
+}
+
+/** Desktop-only card in the right-hand column (hidden on phones, where the board has these). */
+function MatchDetails({ m, t }: { m: McMatch; t: T }) {
+  const rows: Array<[string, ReactNode]> = [
+    [t('details.competition'), m.competition.name],
+    ...(m.roundLabel ? ([[t('details.round'), m.roundLabel]] as Array<[string, ReactNode]>) : []),
+    [
+      t('details.date'),
+      <LocalTime
+        key="date"
+        date={m.kickoffIso}
+        locale={m.locale}
+        format="date"
+        dateOptions={{ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }}
+      />,
+    ],
+    ...(m.venue ? ([[t('details.venue'), m.venue]] as Array<[string, ReactNode]>) : []),
+  ];
+  return (
+    <section className="mc-section mc-details">
+      <div className="pl-head">
+        <h2>{t('details.title')}</h2>
+      </div>
+      <dl className="mc-detailcard">
+        {rows.map(([k, v]) => (
+          <div key={k}>
+            <dt>{k}</dt>
+            <dd>{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }
 
@@ -805,11 +879,24 @@ export function MatchCentre({ match: m, upcoming, table }: MatchCentreProps) {
     filter === 'all'
       ? allItems
       : allItems.filter((it) => it.type === 'incident' && incidentFilter(it.inc.kind) === filter);
-  const moments: FeedItem[] = incidents
-    .filter((i) => i.player || i.inName)
-    .slice(-3)
-    .reverse()
-    .map((inc) => ({ type: 'incident', inc }));
+  // Key moments: goals, reds, missed penalties and VAR overturns; newest first, at most 8.
+  const momentIncidents = keyMomentIncidents(incidents);
+  const moments: FeedItem[] = momentIncidents.map((inc) => ({ type: 'incident', inc }));
+  // "All events" whenever the Events tab holds something the block does not list.
+  const hasOtherEvents = incidents.length > momentIncidents.length;
+  const summaryState: SummaryState =
+    phase === 'halftime' ? 'halfTime' : phase === 'finished' ? 'finished' : 'live';
+  const homeStats = statsBy(m.home.id);
+  const awayStats = statsBy(m.away.id);
+  const summaryLines = matchSummary({
+    state: played ? summaryState : 'upcoming',
+    locale: m.locale,
+    home: m.home.name,
+    away: m.away.name,
+    homeGoals: live.h,
+    awayGoals: live.a,
+    stats: homeStats && awayStats ? { home: homeStats.stats, away: awayStats.stats } : null,
+  });
 
   // Live table: the other fixtures in play plus this one with the live score.
   const liveFixtures: LiveFixture[] = table
@@ -853,7 +940,8 @@ export function MatchCentre({ match: m, upcoming, table }: MatchCentreProps) {
       {rail(extra)}
     </div>
   );
-  const keyStats = hasFeedStats ? (
+  const hasKeyRows = KEY_METRICS.some((k) => metrics.has(k));
+  const keyStats = hasKeyRows ? (
     <Section
       title={t('overview.keyStats')}
       link={tabs.includes('stats') ? tabLink('stats', t('overview.allStats')) : undefined}
@@ -910,14 +998,32 @@ export function MatchCentre({ match: m, upcoming, table }: MatchCentreProps) {
         {played
           ? frame(
               <>
+                {summaryLines && (
+                  <Summary
+                    lines={summaryLines}
+                    title={t(`overview.${summaryTitleKey(summaryState)}`)}
+                  />
+                )}
+                {keyStats}
                 <Section
                   title={t('overview.moments')}
-                  link={tabLink('events', t('overview.allEvents'))}
+                  link={
+                    tabs.includes('events') && hasOtherEvents
+                      ? tabLink('events', t('overview.allEvents'))
+                      : undefined
+                  }
                 >
-                  <Feed items={moments} m={m} t={t} empty={t('overview.noEvents')} />
+                  <Feed
+                    items={moments}
+                    m={m}
+                    t={t}
+                    empty={
+                      incidents.length === 0 ? t('overview.noEvents') : t('overview.noMoments')
+                    }
+                  />
                 </Section>
-                {keyStats}
               </>,
+              <MatchDetails m={m} t={t} />,
             )
           : frame(
               <>
