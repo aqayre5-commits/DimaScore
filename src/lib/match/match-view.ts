@@ -9,6 +9,7 @@ import type {
   MatchTeamStats,
   StatEntry,
 } from '@/lib/db/queries/match-detail';
+import type { MatchDisplayPhase } from '@/lib/match-status';
 
 // ── Events ──────────────────────────────────────────────────────────────────
 
@@ -370,6 +371,16 @@ export interface SummaryInput {
 export interface SummaryLine {
   team: string;
   text: string;
+}
+
+/**
+ * Match page gate for the Overview summary card: shown only once the match has a real finished
+ * result (`matchDisplayPhase` 'finished' = scored FT / AET / PEN, or AWD / WO with both scores).
+ * Every other phase (upcoming, live, half-time, interrupted / postponed / cancelled / abandoned)
+ * maps to 'upcoming', for which `matchSummary` returns null, so no card renders.
+ */
+export function summaryStateForPhase(phase: MatchDisplayPhase): SummaryState {
+  return phase === 'finished' ? 'finished' : 'upcoming';
 }
 
 /** Card title by state: First-half summary at HT, Match summary in play, Full-time summary at FT. */

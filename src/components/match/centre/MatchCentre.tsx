@@ -35,7 +35,7 @@ import type { McMatch, McTable, McTeam, McUpcoming } from './types';
 import { TeamMark } from '@/components/shared/TeamMark';
 import type { LogoStatus } from '@/lib/logos/status';
 import { keyLineups, playerDisplayName } from '@/lib/match/player-identity';
-import { matchSummary, summaryTitleKey, type SummaryState } from '@/lib/match/match-view';
+import { matchSummary, summaryStateForPhase, summaryTitleKey } from '@/lib/match/match-view';
 import { lineupState as computeLineupState } from '@/lib/match/lineup-state';
 
 export type TabId = 'overview' | 'events' | 'stats' | 'lineups' | 'table';
@@ -864,12 +864,13 @@ export function MatchCentre({ match: m, upcoming, table }: MatchCentreProps) {
   const moments: FeedItem[] = momentIncidents.map((inc) => ({ type: 'incident', inc }));
   // "All events" whenever the Events tab holds something the block does not list.
   const hasOtherEvents = incidents.length > momentIncidents.length;
-  const summaryState: SummaryState =
-    phase === 'halftime' ? 'halfTime' : phase === 'finished' ? 'finished' : 'live';
+  // Summary card only after a real finished result; hidden while upcoming, live, at HT or
+  // interrupted (PST / SUSP / INT / CANC / ABD), and for a finish code without both scores.
+  const summaryState = summaryStateForPhase(phase);
   const homeStats = statsBy(m.home.id);
   const awayStats = statsBy(m.away.id);
   const summaryLines = matchSummary({
-    state: played ? summaryState : 'upcoming',
+    state: summaryState,
     locale: m.locale,
     home: m.home.name,
     away: m.away.name,
