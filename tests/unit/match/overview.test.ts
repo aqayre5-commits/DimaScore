@@ -5,9 +5,11 @@ import {
   KEY_MOMENT_CAP,
   keyMoments,
   matchSummary,
+  summaryStateForPhase,
   summaryTitleKey,
   type SummaryState,
 } from '@/lib/match/match-view';
+import { matchDisplayPhase } from '@/lib/match-status';
 import { buildIncidents, keyMomentIncidents, KEY_METRICS } from '@/lib/match/match-centre';
 
 const HOME = 10;
@@ -257,5 +259,63 @@ describe('summary card', () => {
     expect(summaryTitleKey('halfTime')).toBe('summaryHalf');
     expect(summaryTitleKey('live')).toBe('summaryLive');
     expect(summaryTitleKey('finished')).toBe('summaryFull');
+  });
+});
+
+describe('Overview summary card gate (match page)', () => {
+  const stats = {
+    home: [
+      { type: 'Total Shots', value: 9 },
+      { type: 'Shots on Goal', value: 4 },
+    ],
+    away: [
+      { type: 'Total Shots', value: 5 },
+      { type: 'Shots on Goal', value: 1 },
+    ],
+  };
+  const card = (code: string, h: number | null, a: number | null) =>
+    matchSummary({
+      state: summaryStateForPhase(matchDisplayPhase(code, { home: h, away: a })),
+      locale: 'en',
+      home: 'Everton',
+      away: 'Liverpool',
+      homeGoals: h,
+      awayGoals: a,
+      stats,
+    });
+
+  it('shows only for a real finished result (FT / AET / PEN, AWD / WO with both scores)', () => {
+    for (const code of ['FT', 'AET', 'PEN', 'AWD', 'WO']) {
+      expect(card(code, 1, 0), code).not.toBeNull();
+      expect(summaryStateForPhase(matchDisplayPhase(code, { home: 1, away: 0 }))).toBe('finished');
+    }
+  });
+
+  it('is hidden while upcoming, live, at half-time or interrupted, even with a score and stats', () => {
+    for (const code of [
+      'NS',
+      'TBD',
+      '1H',
+      'HT',
+      '2H',
+      'ET',
+      'BT',
+      'P',
+      'LIVE',
+      'PST',
+      'SUSP',
+      'INT',
+      'CANC',
+      'ABD',
+    ]) {
+      expect(card(code, 0, 0), code).toBeNull();
+    }
+  });
+
+  it('is hidden for a finish code without both scores', () => {
+    for (const code of ['FT', 'AET', 'PEN', 'AWD', 'WO']) {
+      expect(card(code, null, null), code).toBeNull();
+      expect(card(code, 1, null), code).toBeNull();
+    }
   });
 });
