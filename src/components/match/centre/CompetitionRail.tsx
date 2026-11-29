@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useRef, useState } from 'react';
+import { useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useFollows } from '@/hooks/useFollows';
 import { NavIcon } from './icons';
@@ -30,7 +30,6 @@ export interface RailLabels {
   nav: string;
   overall: string;
   favourites: string;
-  tournaments: string;
   pinned: string;
   popular: string;
   showMore: string;
@@ -50,7 +49,6 @@ export interface CompetitionRailProps {
   popularVisible: number;
   all: RailEntry[];
   groups: RailGroup[];
-  tournaments: RailEntry[];
   labels: RailLabels;
   /** Home is the current page: the Home (Overall) row is highlighted. */
   overallCurrent?: boolean;
@@ -75,7 +73,7 @@ function Row({ e, current, open }: { e: RailEntry; current: boolean; open: strin
 }
 
 /**
- * The template's left rail: Overall, Favourites and Tournament editions; Pinned competitions (the
+ * The template's left rail: Overall and Favourites; Pinned competitions (the
  * competitions the visitor follows); Popular competitions (active ones in editorial order, eight
  * shown, then "Show N more"); Browse competitions (Leagues, Cups, Tournaments, Qualifiers) with search.
  */
@@ -83,8 +81,6 @@ export function CompetitionRail(p: CompetitionRailProps) {
   const { followedComps } = useFollows();
   const [expanded, setExpanded] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
   const L = p.labels;
 
   const pinned = p.all.filter((e) => followedComps.has(e.id));
@@ -108,15 +104,6 @@ export function CompetitionRail(p: CompetitionRailProps) {
         <NavIcon name="star" />
         {L.favourites}
       </IntentLink>
-      <button
-        type="button"
-        className="railrow major tournament-shortcut"
-        aria-haspopup="dialog"
-        onClick={() => dialogRef.current?.showModal()}
-      >
-        <NavIcon name="cup" />
-        <span>{L.tournaments}</span>
-      </button>
 
       {pinned.length > 0 && (
         <section className="rail-pinned">
@@ -191,44 +178,6 @@ export function CompetitionRail(p: CompetitionRailProps) {
         ))}
       </div>
 
-      <dialog
-        ref={dialogRef}
-        aria-labelledby={titleId}
-        onClick={(e) => {
-          if (e.target === e.currentTarget) e.currentTarget.close();
-        }}
-      >
-        <div className="dialogbar">
-          <h2 id={titleId}>{L.tournaments}</h2>
-          <button
-            type="button"
-            className="iconbtn"
-            aria-label={L.close}
-            onClick={() => dialogRef.current?.close()}
-          >
-            <NavIcon name="close" />
-          </button>
-        </div>
-        <div className="dialogbody">
-          <nav className="tournament-list" aria-label={L.tournaments}>
-            {p.tournaments.map((e) => (
-              <IntentLink
-                key={e.id}
-                href={e.href}
-                className="tournament-option"
-                // Client-side navigation keeps this component mounted, so the modal must be
-                // closed here (a full page load used to dismiss it implicitly).
-                onClick={() => dialogRef.current?.close()}
-              >
-                <TeamMark className="mark" src={e.logo} name={e.label} variant="competition" />
-                <bdi>{e.label}</bdi>
-                <span />
-                <NavIcon name="right" />
-              </IntentLink>
-            ))}
-          </nav>
-        </div>
-      </dialog>
       {searchOpen && <SearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />}
     </nav>
   );

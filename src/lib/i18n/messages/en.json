@@ -1030,7 +1030,6 @@
     "rail": {
       "overall": "Home",
       "favourites": "Favourites",
-      "tournaments": "Tournament editions",
       "pinned": "Pinned competitions",
       "popular": "Popular competitions",
       "showMore": "Show {n} more",

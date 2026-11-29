@@ -1030,7 +1030,6 @@
     "rail": {
       "overall": "Accueil",
       "favourites": "Favoris",
-      "tournaments": "Éditions des tournois",
       "pinned": "Compétitions épinglées",
       "popular": "Compétitions populaires",
       "showMore": "Afficher {n} de plus",

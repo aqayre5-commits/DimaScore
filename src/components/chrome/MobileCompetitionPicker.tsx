@@ -20,7 +20,7 @@ const PICKER_PATH = /^\/(?:[a-z]{2}\/?)?$|^\/(?:[a-z]{2}\/)?(?:match|competition
 /**
  * Mobile navbar competition picker (template top bar: "PL ▾"). Below 768px only, where the match
  * page has no left rail. Shows the current competition's short name (full name from 440px, as in
- * the template) and opens the rail — Overall, Favourites, Tournament editions, pinned, popular and
+ * the template) and opens the rail — Overall, Favourites, pinned, popular and
  * the browse tree with search — in a modal sheet. The button box has a fixed width per breakpoint
  * and the label is filled in when the page registers its competition, so nothing around it moves.
  */

@@ -9,7 +9,6 @@ import {
   ALWAYS_POPULAR_IDS,
   POPULAR_ORDER,
   POPULAR_VISIBLE,
-  TOURNAMENT_IDS,
 } from '@/lib/constants/competition-directory';
 import { resolveCompetitionLogo } from '@/lib/constants/competition-logos';
 import type { Locale } from '@/lib/i18n/config';
@@ -32,7 +31,7 @@ export interface RailCurrent {
 
 /**
  * Props for the template's competition rail (desktop left rail and the mobile navbar picker):
- * Overall, Favourites, Tournament editions, Popular (active competitions in editorial order),
+ * Overall, Favourites, Popular (active competitions in editorial order),
  * Browse (Leagues, Cups, Tournaments, Qualifiers). Shared by the match page and competition pages.
  */
 async function buildRailProps(
@@ -89,12 +88,10 @@ async function buildRailProps(
       popularVisible: POPULAR_VISIBLE,
       all: [...byId.values()],
       groups,
-      tournaments: TOURNAMENT_IDS.filter((id) => byId.has(id)).map((id) => byId.get(id)!),
       labels: {
         nav: t('rail.browse'),
         overall: t('rail.overall'),
         favourites: t('rail.favourites'),
-        tournaments: t('rail.tournaments'),
         pinned: t('rail.pinned'),
         popular: t('rail.popular'),
         showMore: t.raw('rail.showMore') as string,

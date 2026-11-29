@@ -16,10 +16,6 @@
   border: 0;
 }
 
-.mc .railpanel .tournament-shortcut {
-  width: 100%;
-  text-align: start;
-}
 .mc .mc-linebody {
   min-width: 0;
 }
@@ -1586,7 +1582,7 @@ html:not([data-theme='light']) .mc .lu-direction {
   margin-inline-start: auto;
   color: var(--muted);
 }
-/* ── Dialogs (Tournament editions) ── */
+/* ── Dialogs (the mobile Competitions sheet) ── */
 .mc dialog {
   margin: auto; /* the site's reset zeroes margins; the template centres its dialogs */
   border: 1px solid var(--border);
@@ -2353,35 +2349,6 @@ html:not([data-theme='light']) .mc .lu-direction {
 }
 html:not([data-theme='light']) .mc .save.on .ic {
   fill: var(--mint);
-}
-.mc .tournament-list {
-  display: grid;
-  gap: 7px;
-}
-.mc .tournament-option {
-  display: grid;
-  grid-template-columns: 32px minmax(0, 1fr) auto 18px;
-  align-items: center;
-  gap: 12px;
-  min-height: 52px;
-  padding: 6px 12px;
-  border: 1px solid var(--border, var(--line));
-  border-radius: 8px;
-  font-weight: 650;
-  color: var(--ink);
-}
-.mc .tournament-option .mark {
-  width: 32px;
-  height: 32px;
-  object-fit: contain;
-}
-.mc .tournament-option .ic {
-  width: 16px;
-  height: 16px;
-}
-.mc .tournament-option:hover,
-.mc .tournament-option:focus-visible {
-  background: var(--hover);
 }
 .mc .mark.fallback,
 html:not([data-theme='light']) .mc .mark.fallback {

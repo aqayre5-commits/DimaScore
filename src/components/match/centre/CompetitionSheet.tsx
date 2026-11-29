@@ -38,7 +38,7 @@ export function CompetitionSheet({ open, onClose, onSearch, rail }: CompetitionS
         className="mc-sheet"
         aria-labelledby={titleId}
         onClose={(e) => {
-          // React propagates the nested Tournament editions dialog's close event; ignore it.
+          // React propagates close events from nested elements; only the sheet's own counts.
           if (e.target === e.currentTarget) onClose();
         }}
         onClick={(e) => {
