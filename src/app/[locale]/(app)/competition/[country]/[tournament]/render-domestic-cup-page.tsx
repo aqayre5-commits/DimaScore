@@ -150,7 +150,9 @@ export async function renderDomesticCupPage(
   // UEFA league-phase cups (CL / EL / ECL) share this template and add the single league-phase table.
   const editionFormat = getCompetitionFormat(competition.id, seasonYear);
   // Group-stage tournaments (World Cup, AFCON, …) show group tables, best thirds and the draw.
-  const groupMode = GROUP_STAGE_TEMPLATE_IDS.has(competition.id);
+  const groupMode =
+    GROUP_STAGE_TEMPLATE_IDS.has(competition.id) ||
+    (competition.id === 2 && editionFormat?.groups != null);
   const phaseFormat = groupMode ? null : (editionFormat?.leaguePhase ?? null);
   const {
     rounds,

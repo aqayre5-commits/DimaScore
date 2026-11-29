@@ -5,9 +5,15 @@ import { KNOCKOUT_PLAYOFFS_SLUG } from '@/lib/competitions/domestic-ties';
 import { canonicalRoundSlug } from '@/lib/competitions/round-labels';
 
 /** Retired / alternate spellings of the play-off stage ('knockout', 'round-of-32', …) for the UEFA cups. */
-export function isPlayoffsAlias(competitionId: number, roundSlug: string): boolean {
+export function isPlayoffsAlias(
+  competitionId: number,
+  roundSlug: string,
+  seasonYear?: number,
+): boolean {
   return (
-    getCompetitionFormat(competitionId)?.leaguePhase != null &&
+    (seasonYear == null
+      ? [2, 3, 848].includes(competitionId)
+      : getCompetitionFormat(competitionId, seasonYear)?.leaguePhase != null) &&
     (PLAYOFFS_ALIAS_SLUGS as readonly string[]).includes(roundSlug)
   );
 }
@@ -16,10 +22,15 @@ export function isPlayoffsAlias(competitionId: number, roundSlug: string): boole
  * Retired "Nth Finals" / "1/N-finals" slugs, then the UEFA play-offs alias.
  * One hop: `/round/16th-finals` on a UEFA cup goes straight to `/round/knockout-play-offs`.
  */
-export function resolveRedirectRoundSlug(competitionId: number, roundSlug: string): string | null {
+export function resolveRedirectRoundSlug(
+  competitionId: number,
+  roundSlug: string,
+  seasonYear?: number,
+): string | null {
   const canonical = canonicalRoundSlug(roundSlug) || roundSlug;
   const target =
-    isPlayoffsAlias(competitionId, canonical) || isPlayoffsAlias(competitionId, roundSlug)
+    isPlayoffsAlias(competitionId, canonical, seasonYear) ||
+    isPlayoffsAlias(competitionId, roundSlug, seasonYear)
       ? KNOCKOUT_PLAYOFFS_SLUG
       : canonical;
   return target !== roundSlug ? target : null;
@@ -32,7 +43,11 @@ export function redirectPlayoffsAlias(
   competitionPath: string,
   season?: string,
 ): void {
-  const target = resolveRedirectRoundSlug(competitionId, roundSlug);
+  const target = resolveRedirectRoundSlug(
+    competitionId,
+    roundSlug,
+    season ? Number(season) : undefined,
+  );
   if (!target) return;
   permanentRedirect(`${competitionPath}${season ? `/${season}` : ''}/round/${target}`);
 }

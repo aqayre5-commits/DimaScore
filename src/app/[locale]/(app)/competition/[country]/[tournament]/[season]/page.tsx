@@ -19,8 +19,10 @@ import {
   botolaProCompetitionMetaDescription,
   botolaProCompetitionPageTitle,
 } from '@/lib/seo/botola-classement';
+import { editionYearLabel, SINGLE_YEAR_EDITION_IDS } from '@/lib/competitions/group-stage';
+import { formatSeasonLabel } from '@/lib/competitions/league-season';
 import { isSeasonSegment } from '@/lib/seo/competition-tab-redirects';
-import { redirectOutOfWindowSeason } from '@/lib/competitions/season-redirect';
+import { requirePublicEdition } from '@/lib/competitions/season-redirect';
 import { CompetitionContent, resolveEntry } from '../competition-content';
 
 interface PageProps {
@@ -45,12 +47,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const entry = resolveEntry(tournament, typedLocale);
   if (!entry) notFound();
 
-  // Outside current + last season: permanent redirect to the current-season URL (blocking phase).
-  await redirectOutOfWindowSeason(
-    entry.competitionId,
-    seasonYear,
-    `/${locale}/competition/${rawCountry}/${rawTournament}`,
-  );
+  // Verify the archive before deriving edition-specific metadata.
+  await requirePublicEdition(entry.competitionId, seasonYear);
 
   const [competition, tMenu] = await Promise.all([
     getCachedCompetition(entry.competitionId),
@@ -62,7 +60,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     tMenu.has(entry.labelKey) ? tMenu(entry.labelKey) : null,
     tournament.replace(/-/g, ' '),
   );
-  const seasonLabel = Number.isFinite(seasonYear) ? `${seasonYear}/${(seasonYear + 1) % 100}` : '';
+  const seasonLabel = SINGLE_YEAR_EDITION_IDS.has(entry.competitionId)
+    ? editionYearLabel(entry.competitionId, seasonYear)
+    : formatSeasonLabel(seasonYear);
   const fullName = seasonLabel ? `${displayName} ${seasonLabel}` : displayName;
   const botola2Title =
     entry.competitionId === BOTOLA_2_COMPETITION_ID

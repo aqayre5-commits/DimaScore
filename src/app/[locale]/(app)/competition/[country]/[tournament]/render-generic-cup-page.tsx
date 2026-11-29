@@ -1,3 +1,4 @@
+import { resolveCompetitionSeason } from '@/lib/competitions/league-season-query';
 import { cacheLife } from 'next/cache';
 import { getTranslations } from 'next-intl/server';
 import type { Locale } from '@/lib/i18n/config';
@@ -27,12 +28,10 @@ import { getKnockoutFixtures, getStandings } from '@/lib/db/queries';
 import {
   getCompetitionById,
   getLeagueCoverage,
-  getCurrentSeasonYear,
   getLeagueFeaturedMatches,
   getLeagueFixtures,
   getResolvedTopScorers,
   getResolvedTopAssists,
-  getAvailableSeasons,
   getCompetitionTeams,
 } from '@/lib/db/queries/league';
 import { getInjuriesForCompetition } from '@/lib/db/queries/injuries';
@@ -85,16 +84,6 @@ async function getCachedGenericCupData(competitionId: number, seasonYear: number
   };
 }
 
-async function getCachedGenericCupSeasonInfo(competitionId: number) {
-  'use cache';
-  cacheLife('minutes');
-  const [availableSeasons, currentSeasonYear] = await Promise.all([
-    getAvailableSeasons(db, competitionId),
-    getCurrentSeasonYear(db, competitionId),
-  ]);
-  return { availableSeasons, currentSeasonYear };
-}
-
 export async function renderGenericCupPage(
   competition: NonNullable<Awaited<ReturnType<typeof getCompetitionById>>>,
   _entry: MegaMenuEntry,
@@ -107,15 +96,11 @@ export async function renderGenericCupPage(
   const tBc = await getTranslations({ locale: rawLocale, namespace: 'breadcrumb' });
   const tL = await getTranslations({ locale: rawLocale, namespace: 'leaguePage' });
 
-  const { availableSeasons, currentSeasonYear } = await getCachedGenericCupSeasonInfo(
-    competition.id,
-  );
-
   const requestedYear = seasonParam ? Number(seasonParam) : null;
-  const seasonYear =
-    requestedYear && availableSeasons.some((s) => s.year === requestedYear)
-      ? requestedYear
-      : currentSeasonYear;
+  const { seasonYear, seasons: availableSeasons } = await resolveCompetitionSeason(
+    competition.id,
+    requestedYear,
+  );
 
   if (!seasonYear) {
     const name =

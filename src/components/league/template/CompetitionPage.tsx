@@ -79,6 +79,7 @@ export interface CompetitionPageProps {
   topMatches?: CompetitionTopMatches;
   rounds: RoundInfo[];
   defaultRound: number;
+  initialTab?: 'overview' | 'fixtures';
   topScorers: TopPlayerRow[];
   topAssists: TopPlayerRow[];
   topCards: TopCardRow[];
@@ -152,6 +153,7 @@ export function CompetitionPage({
   topMatches,
   rounds,
   defaultRound,
+  initialTab = 'overview',
   topScorers,
   topAssists,
   topCards,
@@ -165,7 +167,7 @@ export function CompetitionPage({
   const rootRef = useRef<HTMLDivElement>(null);
   const patched = usePatchedFixtures(fixtures);
   const timeZone = useViewerTimeZone();
-  const [tab, setTab] = useState<TabKey>('overview');
+  const [tab, setTab] = useState<TabKey>(initialTab);
 
   const now = useMemo(() => new Date(todayKey + 'T12:00:00Z'), [todayKey]);
   const featured = useMemo(() => pickFeaturedMatch(patched, now), [patched, now]);

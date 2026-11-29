@@ -3,7 +3,11 @@ import { cacheLife } from 'next/cache';
 import { db } from '@/lib/db/client';
 import { getAvailableSeasons, getCurrentSeasonYear } from '@/lib/db/queries/league';
 import { resolveLeagueSeason, type ResolvedLeagueSeason } from '@/lib/competitions/league-season';
-import { allowedSeasons } from '@/lib/competitions/allowed-seasons';
+import {
+  allowedSeasons,
+  publicEditionYears,
+  seasonRetention,
+} from '@/lib/competitions/allowed-seasons';
 
 /**
  * Cached by competition ID only — every Botola slug alias (AR Unicode, EN, mixed)
@@ -14,7 +18,7 @@ export async function getLeagueSeasonSnapshot(competitionId: number) {
   'use cache';
   cacheLife('season');
   const [availableSeasons, currentSeasonYear] = await Promise.all([
-    getAvailableSeasons(db, competitionId),
+    getAvailableSeasons(db, competitionId, false),
     getCurrentSeasonYear(db, competitionId),
   ]);
   return { availableSeasons, currentSeasonYear };
@@ -39,9 +43,16 @@ async function resolveSeason(
   const { availableSeasons, currentSeasonYear } = await (allEditions
     ? getEditionSeasonSnapshot(competitionId)
     : getLeagueSeasonSnapshot(competitionId));
-  // Tournaments with an edition slug per year (wafcon-2024, afcon-2023) serve every edition that has data.
-  const allowed = allEditions ? undefined : allowedSeasons(competitionId, availableSeasons);
-  return resolveLeagueSeason(availableSeasons, currentSeasonYear, requestedYear, allowed);
+  const current =
+    seasonRetention(competitionId) === 'latest-only'
+      ? (allowedSeasons(competitionId, availableSeasons)[0] ?? null)
+      : currentSeasonYear;
+  const years = new Set(publicEditionYears(competitionId, availableSeasons, current));
+  return resolveLeagueSeason(
+    availableSeasons.filter((row) => years.has(row.year)),
+    current,
+    requestedYear,
+  );
 }
 
 /**

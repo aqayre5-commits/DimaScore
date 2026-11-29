@@ -164,7 +164,7 @@ describe('per-edition format rules', () => {
     expect(getCompetitionFormat(1164, 2026)?.groups).toEqual({ count: 2, size: 4 });
   });
 
-  it('UWCL uses the 18-team league phase from 2026/27 and groups before', () => {
+  it('UWCL uses the 18-team league phase from 2025/26 and groups before', () => {
     const f = getCompetitionFormat(525, 2026)!;
     expect(f.tableRules?.map((r) => [r.from, r.to, r.key])).toEqual([
       [1, 4, 'advance'],
@@ -172,8 +172,9 @@ describe('per-edition format rules', () => {
       [13, 18, 'out'],
     ]);
     expect(getCompetitionFormat(525, 2027)?.tableRules).toBeDefined();
-    expect(getCompetitionFormat(525, 2025)?.tableRules).toBeUndefined();
-    expect(getCompetitionFormat(525, 2025)?.groups?.count).toBe(4);
+    expect(getCompetitionFormat(525, 2025)?.tableRules).toBeDefined();
+    expect(getCompetitionFormat(525, 2024)?.tableRules).toBeUndefined();
+    expect(getCompetitionFormat(525, 2024)?.groups?.count).toBe(4);
   });
 
   it("Women's Europa Cup 2026/27: every round, qualifying and final included, is two legs", () => {

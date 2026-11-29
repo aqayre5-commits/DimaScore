@@ -6,7 +6,7 @@ import { getCountrySlug } from '@/lib/constants/country-slugs';
 import { BASE_URL } from '@/lib/constants/site';
 import { isSeasonSegment } from '@/lib/seo/competition-tab-redirects';
 import { redirectPlayoffsAlias } from '@/lib/competitions/round-redirect';
-import { redirectOutOfWindowSeason } from '@/lib/competitions/season-redirect';
+import { requirePublicEdition } from '@/lib/competitions/season-redirect';
 import { CompetitionContent, resolveEntry } from '../../../competition-content';
 
 interface PageProps {
@@ -32,11 +32,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const round = decodeURIComponent(rawRound);
   const entry = resolveEntry(decodeURIComponent(rawTournament), typedLocale);
   if (entry) {
-    await redirectOutOfWindowSeason(
-      entry.competitionId,
-      Number(season),
-      `/${locale}/competition/${rawCountry}/${rawTournament}`,
-    );
+    await requirePublicEdition(entry.competitionId, Number(season));
     redirectPlayoffsAlias(
       entry.competitionId,
       round,

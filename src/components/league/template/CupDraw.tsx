@@ -1,5 +1,8 @@
 'use client';
 
+import { cupTieWinner, singleMatchWinner } from '@/lib/competitions/domestic-ties';
+import { localizeMatchStatus } from '@/lib/i18n/feed-labels';
+
 import { Fragment, type CSSProperties, type ReactNode } from 'react';
 import { TeamMark } from '@/components/shared/TeamMark';
 import { MatchLink } from '@/components/shared/MatchLink';
@@ -51,12 +54,6 @@ function scoreOf(f: FixtureWithTeams, teamId: number): number | null {
   return null;
 }
 
-function penOf(f: FixtureWithTeams, teamId: number): number | null {
-  if (f.homeTeamId === teamId) return f.homeScorePen;
-  if (f.awayTeamId === teamId) return f.awayScorePen;
-  return null;
-}
-
 function tieSides(tie: CupTie): [number, number] {
   const first = tie.fixtures[0];
   return [first.homeTeamId!, first.awayTeamId!];
@@ -82,19 +79,6 @@ function aggregate(tie: CupTie, teamId: number): number | null {
     }
   }
   return any ? total : null;
-}
-
-function winnerId(tie: CupTie): number | null {
-  if (!tie.fixtures.every((f) => isFinished(f.statusCode))) return null;
-  const [a, b] = tieSides(tie);
-  const last = tie.fixtures[tie.fixtures.length - 1];
-  const penA = penOf(last, a);
-  const penB = penOf(last, b);
-  if (penA != null && penB != null && penA !== penB) return penA > penB ? a : b;
-  const aggA = aggregate(tie, a);
-  const aggB = aggregate(tie, b);
-  if (aggA == null || aggB == null || aggA === aggB) return null;
-  return aggA > aggB ? a : b;
 }
 
 function Mark({ team, locale }: { team: FixtureWithTeams['homeTeam']; locale: Locale }) {
@@ -236,14 +220,9 @@ export function SingleMatchCard({
   const state = getMatchState(fixture.statusCode, asDate(fixture.kickoffAt));
   const finished = state === 'finished';
   const hasScore = fixture.homeScore != null && fixture.awayScore != null;
-  const win =
-    finished && hasScore
-      ? fixture.homeScore! > fixture.awayScore!
-        ? 'home'
-        : fixture.awayScore! > fixture.homeScore!
-          ? 'away'
-          : null
-      : null;
+  const winner = singleMatchWinner(fixture);
+  const win = winner == null ? null : winner === fixture.homeTeamId ? 'home' : 'away';
+  const penalties = penaltyLabel(fixture, locale);
 
   return (
     <figure className="tie-wrap">
@@ -269,7 +248,7 @@ export function SingleMatchCard({
           </div>
         </div>
         <div className="tie-column">
-          <span className="tie-cap">{finished ? labels.fullTime : ''}</span>
+          <span className="tie-cap">{penalties ?? (finished ? labels.fullTime : '')}</span>
           <span className={`tie-num${win === 'home' ? ' is-winner' : ''}`}>
             {hasScore ? fixture.homeScore : '–'}
           </span>
@@ -280,6 +259,12 @@ export function SingleMatchCard({
       </MatchLink>
     </figure>
   );
+}
+
+function penaltyLabel(fixture: FixtureWithTeams, locale: Locale): string | null {
+  if (fixture.statusCode !== 'PEN' || fixture.homeScorePen == null || fixture.awayScorePen == null)
+    return null;
+  return `${localizeMatchStatus('PEN', locale)} ${fixture.homeScorePen}–${fixture.awayScorePen}`;
 }
 
 export function TwoLegTieCard({
@@ -299,7 +284,7 @@ export function TwoLegTieCard({
   const teamB = teamFromTie(tie, idB);
   const leg1 = tie.fixtures[0];
   const leg2 = tie.fixtures[1];
-  const win = winnerId(tie);
+  const win = cupTieWinner(tie);
 
   function col(fixture: FixtureWithTeams | undefined, cap: string) {
     if (!fixture) {
@@ -393,6 +378,11 @@ export function TwoLegTieCard({
           <span className={`tie-num${win === idA ? ' is-winner' : ''}`}>{aggA ?? '–'}</span>
           <span className={`tie-num${win === idB ? ' is-winner' : ''}`}>{aggB ?? '–'}</span>
         </div>
+        {leg2 && penaltyLabel(leg2, locale) && (
+          <p className="tie-note">
+            <bdi>{penaltyLabel(leg2, locale)}</bdi>
+          </p>
+        )}
         {tie.fixtures.slice(2).map((f) => (
           <p key={f.id} className="tie-note">
             <FixtureScore fixture={f} locale={locale} />

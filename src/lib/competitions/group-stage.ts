@@ -10,6 +10,7 @@ import type { CupRound } from '@/lib/competitions/domestic-ties';
 import type { EditionFormat } from '@/lib/competitions/formats';
 import { layoutRounds, type DrawRound } from '@/lib/competitions/bracket';
 import { slugifyRound } from '@/lib/competitions/paths';
+import { computeBestThirdPlaced } from '@/lib/standings/best-third';
 import { dedupeStandingsByTeam } from '@/lib/standings/dedupe';
 
 /** Stage-menu slugs (reference profile order keys). */
@@ -125,18 +126,21 @@ export function buildGroups(standings: StandingRow[]): GroupTable[] {
 }
 
 /** The third-placed team of every group, ranked points → goal difference → goals for. */
-export function rankThirds(groups: GroupTable[], advance: number): ThirdRow[] {
-  const thirds = groups
-    .map((g) => ({ row: g.rows.find((r) => r.rank === 3), group: g.label }))
-    .filter((x): x is { row: StandingRow; group: string } => !!x.row);
-  thirds.sort(
-    (a, b) =>
-      b.row.points - a.row.points ||
-      (b.row.goalDiff ?? 0) - (a.row.goalDiff ?? 0) ||
-      (b.row.goalsFor ?? 0) - (a.row.goalsFor ?? 0) ||
-      a.group.localeCompare(b.group),
+export function rankThirds(
+  groups: GroupTable[],
+  advance: number,
+  expectedGroups = groups.length,
+): ThirdRow[] {
+  const rows = groups.flatMap((group) =>
+    group.rows.map((row) => ({ ...row, groupLabel: group.label })),
   );
-  return thirds.map((t, i) => ({ ...t, rank: i + 1, qualifies: i < advance }));
+  const result = computeBestThirdPlaced(rows);
+  return result.rows.map((ranked) => ({
+    row: rows.find((row) => row.teamId === ranked.teamId && row.groupLabel === ranked.group)!,
+    group: ranked.group,
+    rank: ranked.crossGroupRank,
+    qualifies: result.rows.length === expectedGroups && ranked.rankEnd <= advance,
+  }));
 }
 
 /** Matches of one group: group-round fixtures between two of its teams. */

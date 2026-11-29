@@ -661,6 +661,10 @@ export interface TableResult {
 export interface LiveFixture extends TableResult {
   fixtureId: number;
   pendingFinal?: boolean;
+  round?: string | null;
+  statusCode?: string;
+  standingHomePlayed?: number | null;
+  standingAwayPlayed?: number | null;
 }
 
 export type TableScope = 'overall' | 'home' | 'away';

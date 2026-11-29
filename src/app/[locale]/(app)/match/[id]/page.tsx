@@ -363,6 +363,7 @@ export default async function MatchDetailPage({ params }: PageProps) {
 
   const table: McTable | null = data.table
     ? {
+        standings: data.table.rows,
         base: data.table.rows.map(
           (r): TableBase => ({
             teamId: r.teamId as number,

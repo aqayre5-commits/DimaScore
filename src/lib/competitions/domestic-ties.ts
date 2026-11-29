@@ -7,7 +7,7 @@ import { getCompetitionFormat } from '@/lib/competitions/formats';
 import { slugifyRound } from '@/lib/competitions/paths';
 import { canonicalRoundLabel } from '@/lib/competitions/round-labels';
 import { normalizeTieRound, tieKey } from '@/lib/competitions/tie';
-import { isFinished, isLive } from '@/lib/match-status';
+import { isFinished, isLive, SCORED_STATUSES_ARRAY } from '@/lib/match-status';
 import type { FixtureWithTeams } from '@/lib/db/queries';
 import type { RoundInfo } from '@/lib/db/queries/league';
 
@@ -36,6 +36,7 @@ const NAMED_KNOCKOUT = [
 ];
 
 export interface CupTie {
+  competitionId?: number;
   key: string;
   round: string;
   roundSlug: string;
@@ -259,6 +260,7 @@ function groupTies(
       round: label,
       roundSlug: slug,
       twoLegged,
+      competitionId,
       fixtures: sorted,
       homeTeamId: first.homeTeamId!,
       awayTeamId: first.awayTeamId!,
@@ -304,4 +306,46 @@ export function fixtureLegLabel(
   }
   if (tie.fixtures.length < 2) return null;
   return index > 0 ? 'replay' : null;
+}
+
+const hasResult = (fixture: FixtureWithTeams) =>
+  (SCORED_STATUSES_ARRAY as readonly string[]).includes(fixture.statusCode) &&
+  fixture.homeScore != null &&
+  fixture.awayScore != null;
+
+function shootoutWinner(fixture: FixtureWithTeams): number | null {
+  if (
+    fixture.statusCode !== 'PEN' ||
+    fixture.homeScorePen == null ||
+    fixture.awayScorePen == null ||
+    fixture.homeScorePen === fixture.awayScorePen
+  )
+    return null;
+  return fixture.homeScorePen > fixture.awayScorePen ? fixture.homeTeamId : fixture.awayTeamId;
+}
+
+export function singleMatchWinner(fixture: FixtureWithTeams): number | null {
+  if (!hasResult(fixture)) return null;
+  if (fixture.homeScore === fixture.awayScore) return shootoutWinner(fixture);
+  return fixture.homeScore! > fixture.awayScore! ? fixture.homeTeamId : fixture.awayTeamId;
+}
+
+/** An unresolved or incomplete leg never declares a winner. */
+export function cupTieWinner(tie: CupTie): number | null {
+  const { fixtures, homeTeamId: home, awayTeamId: away } = tie;
+  if (!tie.twoLegged) return fixtures.length === 1 ? singleMatchWinner(fixtures[0]) : null;
+  if (fixtures.length !== 2 || !fixtures.every(hasResult)) return null;
+  const aggregate = (team: number) =>
+    fixtures.reduce((sum, f) => sum + (f.homeTeamId === team ? f.homeScore! : f.awayScore!), 0);
+  const diff = aggregate(home) - aggregate(away);
+  if (diff) return diff > 0 ? home : away;
+
+  if (tie.competitionId === 12 || tie.competitionId === 20) {
+    const road = (team: number) =>
+      fixtures.reduce((sum, f) => sum + (f.awayTeamId === team ? f.awayScore! : 0), 0);
+    const awayDiff = road(home) - road(away);
+    if (awayDiff) return awayDiff > 0 ? home : away;
+  }
+
+  return shootoutWinner(fixtures[1]);
 }

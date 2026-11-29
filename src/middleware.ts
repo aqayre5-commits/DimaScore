@@ -93,8 +93,11 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(url, 301);
   }
 
-  // Seasons outside current + last, and retired play-off round slugs → real 308 before render.
+  // Validate explicit archive editions and resolve retired round aliases before streaming.
   const seasonTarget = await competitionSeasonRedirect(pathname, lookupSeasonSnapshot);
+  if (seasonTarget === false) {
+    return new NextResponse(null, { status: 404, headers: { 'X-Robots-Tag': 'noindex' } });
+  }
   if (seasonTarget) {
     const url = request.nextUrl.clone();
     url.pathname = seasonTarget;

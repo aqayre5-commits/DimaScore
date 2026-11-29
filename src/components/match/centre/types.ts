@@ -1,3 +1,4 @@
+import type { StandingRow } from '@/lib/db/queries';
 import type { LogoStatus } from '@/lib/logos/status';
 import type { Locale } from '@/lib/i18n/config';
 import type { MatchCoverage } from '@/lib/db/queries/match-detail';
@@ -67,6 +68,7 @@ export interface McUpcoming {
 
 export interface McTable {
   base: TableBase[];
+  standings?: StandingRow[];
   /** Finished results between teams of this table (Home / Away scopes). */
   results: TableResult[];
   /** Other fixtures of this table in play (this match is overlaid from the live score). */

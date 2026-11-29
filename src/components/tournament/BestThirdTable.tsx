@@ -75,7 +75,7 @@ export function BestThirdTable({ rows, locale, qualifiedCount }: BestThirdTableP
                 row.team?.code ??
                 '\u2014');
             const isMorocco = !preTournament && row.team?.code === 'MA';
-            const isQualified = !preTournament && row.crossGroupRank <= qualifiedCount;
+            const isQualified = !preTournament && row.rankEnd <= qualifiedCount;
 
             return (
               <tr

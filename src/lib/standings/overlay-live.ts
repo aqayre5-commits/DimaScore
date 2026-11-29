@@ -1,19 +1,14 @@
 import type { StandingRow } from '@/lib/db/queries';
 import { isLive, SCORED_STATUSES_ARRAY } from '@/lib/match-status';
 import { applyResult } from './apply-result';
+import { isStandingsFixture, rankProvisionalStandings, type RankingFixture } from './ranking';
 
 /** Minimal in-progress fixture shape needed to overlay a live result onto a group table. */
-export interface LiveResultFixture {
-  id?: number;
+export interface LiveResultFixture extends RankingFixture {
   standingHomePlayed?: number | null;
   standingAwayPlayed?: number | null;
   competitionId?: number | null;
   seasonYear?: number;
-  homeTeamId: number | null;
-  awayTeamId: number | null;
-  homeScore: number | null;
-  awayScore: number | null;
-  statusCode: string;
 }
 
 export function isPendingFinal(f: LiveResultFixture, homePlayed: number, awayPlayed: number) {
@@ -26,7 +21,7 @@ export function isPendingFinal(f: LiveResultFixture, homePlayed: number, awayPla
 
 /**
  * Overlay in-progress match results onto a clone of a group's standings rows so the table ticks
- * live (points/GF/GA/GD/W-D-L), then re-sort by points → GD → GF and re-rank 1..n so the displayed
+ * live (points/GF/GA/GD/W-D-L), then apply the competition edition’s ranking rules so the displayed
  * order, rank column, and rank-based qualification zones all reflect the live standings.
  *
  * Keep a recent regular-season final provisionally while both official played totals still equal
@@ -38,7 +33,7 @@ export function overlayLiveStandings(
 ): { rows: StandingRow[]; liveTeamIds: Set<number> } {
   const liveTeamIds = new Set<number>();
   const officialPlayed = new Map(rows.map((r) => [r.teamId, r.played]));
-  let applied = false;
+  const applied: LiveResultFixture[] = [];
   const clone = rows.map((r) => ({ ...r }));
   const byTeam = new Map<number, StandingRow>();
   for (const r of clone) if (r.teamId != null) byTeam.set(r.teamId, r);
@@ -50,6 +45,7 @@ export function overlayLiveStandings(
       continue;
     if (seasonYear != null && f.seasonYear !== undefined && f.seasonYear !== seasonYear) continue;
     if (f.id != null && seen.has(f.id)) continue;
+    if (!isStandingsFixture(competitionId, seasonYear, f.round)) continue;
     const live = isLive(f.statusCode);
     if (f.homeTeamId == null || f.awayTeamId == null) continue;
     if (f.homeScore == null || f.awayScore == null) continue;
@@ -65,23 +61,13 @@ export function overlayLiveStandings(
     if (f.id != null) seen.add(f.id);
     applyResult(home, f.homeScore, f.awayScore);
     applyResult(away, f.awayScore, f.homeScore);
-    applied = true;
+    applied.push(f);
     if (live) {
       liveTeamIds.add(f.homeTeamId);
       liveTeamIds.add(f.awayTeamId);
     }
   }
 
-  if (!applied) return { rows, liveTeamIds };
-
-  clone.sort(
-    (a, b) =>
-      (b.points ?? 0) - (a.points ?? 0) ||
-      (b.goalDiff ?? 0) - (a.goalDiff ?? 0) ||
-      (b.goalsFor ?? 0) - (a.goalsFor ?? 0),
-  );
-  clone.forEach((r, i) => {
-    r.rank = i + 1;
-  });
-  return { rows: clone, liveTeamIds };
+  if (!applied.length) return { rows, liveTeamIds };
+  return { rows: rankProvisionalStandings(clone, applied), liveTeamIds };
 }

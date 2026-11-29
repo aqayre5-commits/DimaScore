@@ -647,7 +647,7 @@ export function StandingsTable({
     const items: { color: string; label: string }[] = [];
     for (const row of rows) {
       if (!row.description || seen.has(row.description)) continue;
-      const color = zoneColor(row.description);
+      const color = (row.rankEnd ?? row.rank) === row.rank ? zoneColor(row.description) : null;
       if (!color) continue;
       seen.add(row.description);
       items.push({
@@ -672,6 +672,7 @@ export function StandingsTable({
         </div>
       )}
       <table className="stand-table" aria-label={caption || undefined}>
+        {rows.some((row) => row.provisional) && <caption>{t('provisionalStandings')}</caption>}
         <colgroup>
           <col className="stand-pos" />
           <col className="stand-team" />
@@ -703,7 +704,11 @@ export function StandingsTable({
                 ? liveScoreLabel(row.teamId, fixtures)
                 : null;
             const href = row.team?.slug ? `/${locale}/equipe/${row.team.slug}` : undefined;
-            const color = plain ? null : zoneColor(row.description);
+            const color = plain
+              ? null
+              : (row.rankEnd ?? row.rank) === row.rank
+                ? zoneColor(row.description)
+                : null;
             const team = (
               <>
                 <Crest

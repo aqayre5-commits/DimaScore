@@ -1,5 +1,7 @@
 'use client';
 
+import { useLiveFixtures } from '@/hooks/useLiveFixtures';
+import { overlayLiveStandings } from '@/lib/standings/overlay-live';
 import { useTranslations } from 'next-intl';
 import type { StandingRow } from '@/lib/db/queries';
 import type { ZoneBand } from '@/lib/competitions/formats';
@@ -33,19 +35,24 @@ export function LeaguePhaseTable({
   zones,
   locale,
   caption,
+  observeLive = true,
 }: {
   standings: StandingRow[];
   zones: ZoneBand[];
   locale: Locale;
   caption?: string;
+  observeLive?: boolean;
 }) {
   const t = useTranslations('leaguePage');
-  const rows = dedupeStandingsByTeam(standings)
+  const live = useLiveFixtures(observeLive);
+  const table = observeLive ? overlayLiveStandings(standings, live.values()).rows : standings;
+  const rows = dedupeStandingsByTeam(table)
     .slice()
     .sort((a, b) => a.rank - b.rank);
   if (rows.length === 0) return <p className="pl-empty">{t('comingSoon')}</p>;
   return (
     <table className="cup-table" aria-label={caption || undefined}>
+      {rows.some((row) => row.provisional) && <caption>{t('provisionalStandings')}</caption>}
       <thead>
         <tr>
           <th scope="col">
@@ -65,7 +72,9 @@ export function LeaguePhaseTable({
       </thead>
       <tbody>
         {rows.map((row) => {
-          const band = bandFor(row.rank, zones);
+          const first = bandFor(row.rank, zones);
+          const last = bandFor(row.rankEnd ?? row.rank, zones);
+          const band = first?.key === last?.key ? first : undefined;
           const name = row.team ? getTeamDisplayName(row.team, locale) : '—';
           const crest = (
             <TeamMark

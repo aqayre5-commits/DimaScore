@@ -610,6 +610,7 @@
     "noCareerData": "Career data coming soon"
   },
   "leaguePage": {
+    "provisionalStandings": "Provisional standings. Ties may need further criteria.",
     "standings": "Standings",
     "noStatsData": "Statistics not available for this competition",
     "cleanSheets": "Clean Sheets",

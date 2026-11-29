@@ -610,6 +610,7 @@
     "noCareerData": "Données de carrière à venir"
   },
   "leaguePage": {
+    "provisionalStandings": "Classement provisoire. Certains ex æquo restent à départager.",
     "standings": "Classement",
     "noStatsData": "Statistiques indisponibles pour cette comp\u00e9tition",
     "cleanSheets": "Clean sheets",

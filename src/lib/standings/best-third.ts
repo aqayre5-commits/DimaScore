@@ -2,6 +2,7 @@ import type { StandingRow } from '@/lib/db/queries';
 
 export interface BestThirdRow {
   crossGroupRank: number;
+  rankEnd: number;
   group: string;
   teamId: number | null;
   rank: number;
@@ -24,13 +25,15 @@ export interface BestThirdResult {
 
 /**
  * Derive sorted best-third-placed table from group standings.
- * Sort: points DESC → goalDiff DESC → goalsFor DESC → stable fallback.
+ * Sort: points DESC → goalDiff DESC → goalsFor DESC → shared ranks when the remaining criteria are unavailable.
  * FIFA's full chain (fair-play, world ranking) requires unseeded data.
  */
 export function computeBestThirdPlaced(standings: StandingRow[]): BestThirdResult {
-  const thirdPlaced = standings.filter(
-    (s) => s.rank === 3 && !s.groupLabel.toLowerCase().includes('ranking'),
+  const eligibleGroups = standings.filter(
+    (s) =>
+      s.rank <= 3 && (s.rankEnd ?? s.rank) >= 3 && !s.groupLabel.toLowerCase().includes('ranking'),
   );
+  const thirdPlaced = eligibleGroups.filter((s) => s.rank === 3 && (s.rankEnd ?? 3) === 3);
 
   const sorted = [...thirdPlaced].sort((a, b) => {
     if (b.points !== a.points) return b.points - a.points;
@@ -43,23 +46,18 @@ export function computeBestThirdPlaced(standings: StandingRow[]): BestThirdResul
     return 0;
   });
 
-  // Detect ties that fell through to stable sort (equal through GF)
-  let hasTiesRequiringFallback = false;
-  for (let i = 0; i < sorted.length - 1; i++) {
-    const a = sorted[i];
-    const b = sorted[i + 1];
-    if (
-      a.points === b.points &&
-      (a.goalDiff ?? 0) === (b.goalDiff ?? 0) &&
-      (a.goalsFor ?? 0) === (b.goalsFor ?? 0)
-    ) {
-      hasTiesRequiringFallback = true;
-      break;
-    }
-  }
-
-  const rows: BestThirdRow[] = sorted.map((row, i) => ({
-    crossGroupRank: i + 1,
+  const key = (row: StandingRow) => JSON.stringify([row.points, row.goalDiff, row.goalsFor]);
+  const hasTiesRequiringFallback =
+    eligibleGroups.length > thirdPlaced.length || new Set(sorted.map(key)).size < sorted.length;
+  const positions = new Map<string, { start: number; end: number }>();
+  sorted.forEach((row, i) => {
+    const rank = positions.get(key(row)) ?? { start: i + 1, end: i + 1 };
+    rank.end = i + 1;
+    positions.set(key(row), rank);
+  });
+  const rows: BestThirdRow[] = sorted.map((row) => ({
+    crossGroupRank: positions.get(key(row))!.start,
+    rankEnd: positions.get(key(row))!.end,
     group: row.groupLabel,
     teamId: row.teamId,
     rank: row.rank,

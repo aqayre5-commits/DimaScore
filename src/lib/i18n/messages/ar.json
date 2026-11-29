@@ -610,6 +610,7 @@
     "noCareerData": "بيانات المسيرة قريباً"
   },
   "leaguePage": {
+    "provisionalStandings": "ترتيب مؤقت. قد يتطلب حسم التعادل معايير إضافية.",
     "standings": "الترتيب",
     "noStatsData": "الإحصائيات غير متوفرة لهذه المسابقة",
     "cleanSheets": "شباك نظيفة",

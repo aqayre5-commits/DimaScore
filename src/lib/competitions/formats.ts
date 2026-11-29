@@ -52,6 +52,26 @@ const UCL_UEL_ZONES: ZoneBand[] = [
 
 const FORMATS: EditionFormat[] = [
   // ── Already ingested ──
+  // Historic European editions preceded the 36-team league phase.
+  {
+    competitionId: 2,
+    seasonYear: 'default',
+    kind: 'league-phase-knockout',
+    groups: { count: 8, size: 4 },
+    twoLeggedRounds: ['Round of 16', 'Quarter-finals', 'Semi-finals'],
+  },
+  {
+    competitionId: 3,
+    seasonYear: 'default',
+    kind: 'league-phase-knockout',
+    twoLeggedRounds: ['Round of 32', 'Round of 16', 'Quarter-finals', 'Semi-finals'],
+  },
+  {
+    competitionId: 848,
+    seasonYear: 'default',
+    kind: 'league-phase-knockout',
+    twoLeggedRounds: ['Knockout Round Play-offs', 'Round of 16', 'Quarter-finals', 'Semi-finals'],
+  },
   { competitionId: 39, seasonYear: 'default', kind: 'league' },
   { competitionId: 140, seasonYear: 'default', kind: 'league' },
   { competitionId: 135, seasonYear: 'default', kind: 'league' },
@@ -72,6 +92,7 @@ const FORMATS: EditionFormat[] = [
   {
     competitionId: 2,
     seasonYear: 'default',
+    sinceSeason: 2024,
     kind: 'league-phase-knockout',
     leaguePhase: { teams: 36, matchdays: 8, zones: UCL_UEL_ZONES },
     twoLeggedRounds: [
@@ -86,6 +107,7 @@ const FORMATS: EditionFormat[] = [
   {
     competitionId: 3,
     seasonYear: 'default',
+    sinceSeason: 2024,
     kind: 'league-phase-knockout',
     leaguePhase: { teams: 36, matchdays: 8, zones: UCL_UEL_ZONES },
     twoLeggedRounds: [
@@ -100,6 +122,7 @@ const FORMATS: EditionFormat[] = [
   {
     competitionId: 848,
     seasonYear: 'default',
+    sinceSeason: 2024,
     kind: 'league-phase-knockout',
     leaguePhase: {
       teams: 36,
@@ -128,10 +151,10 @@ const FORMATS: EditionFormat[] = [
     twoLeggedRounds: ['Quarter-finals', 'Semi-finals'],
   },
   {
-    // UWCL from 2026/27: one 18-team league phase; 1–4 → QF, 5–12 → knockout play-offs, 13–18 out.
+    // UWCL from 2025/26: one 18-team league phase; 1–4 → QF, 5–12 → knockout play-offs, 13–18 out.
     competitionId: 525,
     seasonYear: 'default',
-    sinceSeason: 2026,
+    sinceSeason: 2025,
     kind: 'league-phase-knockout',
     tableRules: [
       { from: 1, to: 4, key: 'advance', round: 'quarter-finals' },
@@ -170,6 +193,13 @@ const FORMATS: EditionFormat[] = [
     allRoundsTwoLegged: true,
   },
   { competitionId: 5, seasonYear: 'default', kind: 'tiered-groups' },
+  {
+    competitionId: 1,
+    seasonYear: 2022,
+    kind: 'finals-tournament',
+    groups: { count: 8, size: 4 },
+    thirdPlaceMatch: true,
+  },
   {
     competitionId: 1,
     seasonYear: 2026,
@@ -485,7 +515,19 @@ export function getCompetitionFormat(
       .sort((a, b) => (b.sinceSeason ?? 0) - (a.sinceSeason ?? 0))[0];
     if (since) return since;
   }
-  return list.find((f) => f.seasonYear === 'default' && f.sinceSeason == null) ?? list[0] ?? null;
+  if (seasonYear == null) {
+    const latest = list
+      .filter((f) => f.sinceSeason != null)
+      .sort((a, b) => (b.sinceSeason ?? 0) - (a.sinceSeason ?? 0))[0];
+    if (latest) return latest;
+  }
+  const fallback = list.find((f) => f.seasonYear === 'default' && f.sinceSeason == null);
+  if (fallback) return fallback;
+  if (seasonYear != null) return null;
+  return list.reduce(
+    (latest, format) => (Number(format.seasonYear) > Number(latest.seasonYear) ? format : latest),
+    list[0],
+  );
 }
 
 export function listCompetitionFormats(): EditionFormat[] {

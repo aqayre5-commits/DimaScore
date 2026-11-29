@@ -7,7 +7,7 @@ import { getTranslations } from 'next-intl/server';
 import type { LogoStatus } from '@/lib/logos/status';
 import { db } from '@/lib/db/client';
 import type { Locale } from '@/lib/i18n/config';
-import type { FixtureWithTeams, StandingRow } from '@/lib/db/queries';
+import { getStandings, type FixtureWithTeams, type StandingRow } from '@/lib/db/queries';
 import {
   getTeamBySlug,
   getTeamSquad,
@@ -273,11 +273,13 @@ export async function loadTeamHub(teamSlug: string, locale: Locale): Promise<Tea
         )[0];
   if (standingComp) {
     const key = keyFor(standingComp.id);
-    const rows = key ? pickRows(allStandings.standingsByCompSeason[key] ?? []) : [];
+    const seasonYear = key ? Number(key.split('-').at(-1)) : null;
+    const rows =
+      seasonYear == null ? [] : pickRows(await getStandings(db, standingComp.id, seasonYear));
     if (rows.length)
       standings = {
         competitionId: standingComp.id,
-        seasonYear: Number(key!.split('-').at(-1)),
+        seasonYear: seasonYear!,
         competitionName: compName({ ...standingComp }),
         href: buildCompetitionHubHref(standingComp.id, locale),
         rows,

@@ -130,8 +130,11 @@ export async function renderLeaguePage(
   rawCountry: string,
   rawTournament: string,
   seasonParam?: string,
+  roundSlug?: string,
 ) {
   const requestedYear = seasonParam ? Number(seasonParam) : null;
+  const roundMatch = /^(?:round-|matchday-)?(\d+)$/.exec(roundSlug ?? '');
+  const requestedRound = roundMatch ? Number(roundMatch[1]) : null;
   // Independent reads (translation bundles, season snapshot, rail, today key) run together; only the
   // league data below needs the resolved season year. This used to be six awaits in series.
   const [tBc, tL, tMenu, season, todayKey, railProps] = await Promise.all([
@@ -323,7 +326,8 @@ export async function renderLeaguePage(
               standings={standings}
               topMatches={topMatches}
               rounds={rounds}
-              defaultRound={currentRound ?? 1}
+              defaultRound={requestedRound ?? currentRound ?? 1}
+              initialTab={requestedRound == null ? 'overview' : 'fixtures'}
               topScorers={topScorers}
               topAssists={topAssists}
               topCards={topCards}

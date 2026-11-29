@@ -1,5 +1,8 @@
 'use client';
 
+import { overlayLiveStandings } from '@/lib/standings/overlay-live';
+import { useLiveFixtures } from '@/hooks/useLiveFixtures';
+
 import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import type { FixtureWithTeams, StandingRow } from '@/lib/db/queries';
@@ -75,8 +78,12 @@ function zonesFor(rules: GroupRule[], size: number): ZoneBand[] {
 /** Shared model for the Stages tab and the Overview group table. */
 export function useGroupStage(input: GroupStageInput, rounds: CupRound[], locale: Locale) {
   const tT = useTranslations('cupGroups');
+  const patches = useLiveFixtures();
   return useMemo(() => {
-    const groups = buildGroups(input.standings);
+    const groups = buildGroups(input.standings).map((group) => ({
+      ...group,
+      rows: overlayLiveStandings(group.rows, patches.values()).rows,
+    }));
     const path = knockoutPath(rounds, input.format);
     const roundName = (slug: string, r?: CupRound) => {
       const label = r?.label ?? KNOCKOUT_PATH.find((p) => p.slug === slug)?.label ?? slug;
@@ -96,9 +103,16 @@ export function useGroupStage(input: GroupStageInput, rounds: CupRound[], locale
       return tT('ruleOut');
     };
     const rulesFor = (g: GroupTable | undefined) =>
-      g ? groupRules(input.format, path[0] ?? null, g.division, g.rows.length) : [];
+      g
+        ? groupRules(
+            input.format,
+            path[0] ?? null,
+            g.division,
+            input.format?.groups?.size ?? g.rows.length,
+          )
+        : [];
     return { groups, path, roundName, ruleText, rulesFor };
-  }, [input, rounds, locale, tT]);
+  }, [input, rounds, locale, tT, patches]);
 }
 
 function RulesPanel({
@@ -201,11 +215,12 @@ export function GroupSummary({
   const group = model.groups.find((g) => g.slug === slug) ?? model.groups[0];
   if (!group) return null;
   const single = model.groups.length === 1;
+  const leaguePhase = Boolean(input.format?.leaguePhase || input.format?.tableRules);
   const rules = model.rulesFor(group);
   return (
     <section className="pl-summary">
       <div className="pl-head">
-        <h2>{single ? tCup('leaguePhaseStandings') : tT('groupStandings')}</h2>
+        <h2>{leaguePhase ? tCup('leaguePhaseStandings') : tT('groupStandings')}</h2>
         {single ? null : (
           <GroupPickers
             groups={model.groups}
@@ -217,7 +232,12 @@ export function GroupSummary({
       </div>
       <LeaguePhaseTable
         standings={group.rows}
-        zones={zonesFor(rules, group.rows.length)}
+        observeLive={false}
+        zones={
+          !input.format?.groups || group.rows.length === input.format.groups.size
+            ? zonesFor(rules, group.rows.length)
+            : []
+        }
         locale={locale}
         caption={groupOptionLabel(group, tT)}
       />
@@ -259,7 +279,15 @@ export function TournamentStages({
   const options = [
     ...extra.map((r) => ({ slug: r.slug, label: roundName(r.slug, r) })),
     ...(groups.length
-      ? [{ slug: GROUPS_SLUG, label: groups.length === 1 ? tCup('leaguePhase') : tT('groupStage') }]
+      ? [
+          {
+            slug: GROUPS_SLUG,
+            label:
+              input.format?.leaguePhase || input.format?.tableRules
+                ? tCup('leaguePhase')
+                : tT('groupStage'),
+          },
+        ]
       : []),
     ...(showThirds ? [{ slug: BEST_THIRDS_SLUG, label: tT('bestThirds') }] : []),
     ...path.map((slug) => ({
@@ -340,7 +368,12 @@ export function TournamentStages({
           </div>
           <LeaguePhaseTable
             standings={group.rows}
-            zones={zonesFor(rules, group.rows.length)}
+            observeLive={false}
+            zones={
+              !input.format?.groups || group.rows.length === input.format.groups.size
+                ? zonesFor(rules, group.rows.length)
+                : []
+            }
             locale={locale}
             caption={groupOptionLabel(group, tT)}
           />
@@ -374,12 +407,17 @@ export function TournamentStages({
       </section>
     );
   } else if (stage === BEST_THIRDS_SLUG) {
-    const thirds = rankThirds(groups, thirdsAdvance);
+    const thirds = rankThirds(groups, thirdsAdvance, input.format?.groups?.count);
     main = (
       <section>
         <div className="cup-controls">
           {stagePicker}
           <span className="cup-meta">{tT('topAdvance', { n: thirdsAdvance })}</span>
+          {(thirds.length !== (input.format?.groups?.count ?? groups.length) ||
+            new Set(thirds.map((row) => row.rank)).size !== thirds.length ||
+            thirds.some(({ row }) => row.provisional)) && (
+            <span className="cup-meta">{t('provisionalStandings')}</span>
+          )}
         </div>
         {thirds.length === 0 ? (
           <p className="pl-empty">{t('comingSoon')}</p>
@@ -426,7 +464,9 @@ export function TournamentStages({
                 return (
                   <tr
                     key={`${x.group}-${x.row.teamId}`}
-                    className={x.rank === thirdsAdvance ? 'last-qualifier' : undefined}
+                    className={
+                      x.qualifies && x.rank === thirdsAdvance ? 'last-qualifier' : undefined
+                    }
                   >
                     <td
                       aria-label={`${x.rank} · ${x.qualifies ? tT('qualifies') : tT('eliminated')}`}

@@ -1,3 +1,9 @@
+import {
+  isRecordedStandingResult,
+  isStandingsFixture,
+  rankingPolicy,
+  type RankingFixture,
+} from '@/lib/standings/ranking';
 import { eq, and, asc, inArray } from 'drizzle-orm';
 import { sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
@@ -41,6 +47,11 @@ export interface FixtureWithTeams {
 
 export interface StandingRow {
   competitionId?: number;
+  provisional?: boolean;
+  /** Last position occupied by an unresolved tie, inclusive. */
+  rankEnd?: number;
+  /** Completed table-stage matches hosted by this team. */
+  rankingHistory?: RankingFixture[];
   seasonYear?: number;
   groupLabel: string;
   teamId: number | null;
@@ -130,6 +141,8 @@ export async function getStandings(
   const teamsMap = await getTeamsMap(db, teamIds);
 
   const result: StandingRow[] = filtered.map((r) => ({
+    competitionId,
+    seasonYear,
     groupLabel: r.groupLabel.replace(/^Group\s+/i, ''),
     teamId: r.teamId,
     rank: r.rank,
@@ -150,6 +163,8 @@ export async function getStandings(
   // the fixtures (immune to a stale/empty upstream /standings; populated groups untouched).
   const fixtures = await db
     .select({
+      id: schema.fixtures.id,
+      round: schema.fixtures.round,
       homeTeamId: schema.fixtures.homeTeamId,
       awayTeamId: schema.fixtures.awayTeamId,
       homeScore: schema.fixtures.homeScore,
@@ -166,10 +181,23 @@ export async function getStandings(
     )
     .orderBy(asc(schema.fixtures.kickoffAt));
 
+  const history = new Map<number, RankingFixture[]>();
+  if (rankingPolicy(competitionId, seasonYear)) {
+    for (const fixture of fixtures) {
+      if (
+        fixture.homeTeamId == null ||
+        !isRecordedStandingResult(fixture) ||
+        !isStandingsFixture(competitionId, seasonYear, fixture.round)
+      )
+        continue;
+      const games = history.get(fixture.homeTeamId) ?? [];
+      games.push(fixture);
+      history.set(fixture.homeTeamId, games);
+    }
+  }
   return applyComputedStandings(result, fixtures, seasonYear).map((row) => ({
     ...row,
-    competitionId,
-    seasonYear,
+    rankingHistory: row.teamId == null ? undefined : history.get(row.teamId),
   }));
 }
 

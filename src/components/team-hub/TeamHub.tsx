@@ -161,6 +161,7 @@ export function TeamHub({
   tabPaths?: Partial<Record<HubTab, string>> | null;
 }) {
   const t = useTranslations('teamHub');
+  const tLeague = useTranslations('leaguePage');
   const tMatch = useTranslations('matchDetail');
   const liveFixtures = usePatchedFixtures(data.fixtures);
   const livePatches = useLiveFixtures();
@@ -533,6 +534,7 @@ export function TeamHub({
     ));
     return (
       <div className={full ? 'ars-full-table' : 'ars-table'}>
+        {provisional.some((row) => row.provisional) && <p>{tLeague('provisionalStandings')}</p>}
         {table(
           headers,
           rows,

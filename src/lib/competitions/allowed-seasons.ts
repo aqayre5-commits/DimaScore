@@ -25,10 +25,7 @@ export interface SeasonWindow {
   endDate?: string | Date | null;
 }
 
-const LATEST_ONLY_KINDS = new Set<CompetitionFormatKind>([
-  'finals-tournament',
-  'qualifiers',
-]);
+const LATEST_ONLY_KINDS = new Set<CompetitionFormatKind>(['finals-tournament', 'qualifiers']);
 
 /**
  * Known kick-off / final dates for finals tournaments, used to decide whether
@@ -176,4 +173,23 @@ export function filterSeasonsByPolicy<T extends SeasonWindow>(
 ): T[] {
   const allowed = new Set(allowedSeasons(competitionId, seasons, now));
   return seasons.filter((s) => allowed.has(s.year));
+}
+
+/** Public archives are independent of the navigation and ingestion retention window above. */
+export function publicEditionYears(
+  competitionId: number,
+  seasons: (SeasonWindow & { fixtureCount: number })[],
+  currentYear: number | null,
+  now = new Date(),
+): number[] {
+  const finals = seasonRetention(competitionId) === 'latest-only';
+  return seasons
+    .filter(
+      (season) =>
+        (season.fixtureCount > 0 || season.year === currentYear) &&
+        (finals
+          ? editionHasStartedOrHeldFor(competitionId, season, now)
+          : season.year <= (currentYear ?? now.getUTCFullYear())),
+    )
+    .map((season) => season.year);
 }

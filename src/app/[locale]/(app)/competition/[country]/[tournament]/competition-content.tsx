@@ -171,6 +171,7 @@ async function CompetitionBody({
       rawCountry,
       rawTournament,
       seasonParam,
+      roundSlug,
     );
   }
 

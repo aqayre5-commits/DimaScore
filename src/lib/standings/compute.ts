@@ -1,25 +1,21 @@
 import type { StandingRow } from '@/lib/db/queries';
 import { applyResult } from './apply-result';
+import { isStandingsFixture, rankProvisionalStandings, type RankingFixture } from './ranking';
 
 /** Minimal fixture shape needed to aggregate a group table. */
-export interface ComputeFixture {
-  homeTeamId: number | null;
-  awayTeamId: number | null;
-  homeScore: number | null;
-  awayScore: number | null;
-  statusCode: string;
+export interface ComputeFixture extends RankingFixture {
   /** Edition the fixture belongs to. Required so a past edition can't be attributed
    *  to the current season's group table (both share teams + competition id). */
   seasonYear: number | null;
 }
 
-const FINISHED = new Set(['FT', 'AET', 'PEN']);
+const FINISHED = new Set(['FT', 'AET', 'PEN', 'WO', 'AWD']);
 
 /**
  * Fallback group-standings computation. When a group's API standings don't yet reflect all of its
  * finished fixtures — `sum(played) < 2 × finishedFixtures`, i.e. the feed is empty, stale, or only
  * partially synced — rebuild the whole group from those results: aggregate P/W/D/L/GF/GA/GD/Pts
- * (+ a W/D/L form string) and re-rank by points → GD → GF. Groups whose API table already accounts
+ * (+ a W/D/L form string) and apply the edition ranking policy. Groups whose API table already accounts
  * for every finished fixture, or that have no finished fixtures, are returned unchanged — so
  * competitions with a working `/standings` feed keep their official tables (and correct tiebreakers).
  *
@@ -46,23 +42,27 @@ export function applyComputedStandings(
     byGroup.set(r.groupLabel, arr);
   }
 
-  const finished = fixtures.filter(
+  const finished = [...new Map(fixtures.map((f, i) => [f.id ?? -(i + 1), f])).values()].filter(
     (f) =>
       f.seasonYear === seasonYear &&
       FINISHED.has(f.statusCode) &&
       f.homeTeamId != null &&
       f.awayTeamId != null &&
+      f.awayTeamId !== f.homeTeamId &&
       f.homeScore != null &&
       f.awayScore != null,
   );
 
-  for (const groupRows of byGroup.values()) {
+  for (const [group, groupRows] of byGroup) {
     const byTeam = new Map<number, StandingRow>();
     for (const r of groupRows) if (r.teamId != null) byTeam.set(r.teamId, r);
 
     // The group's finished fixtures (both teams belong to this group).
     const groupFinished = finished.filter(
-      (f) => byTeam.has(f.homeTeamId!) && byTeam.has(f.awayTeamId!),
+      (f) =>
+        byTeam.has(f.homeTeamId!) &&
+        byTeam.has(f.awayTeamId!) &&
+        isStandingsFixture(groupRows[0]?.competitionId, seasonYear, f.round),
     );
     if (groupFinished.length === 0) continue;
 
@@ -74,6 +74,18 @@ export function applyComputedStandings(
     const apiPlayed = groupRows.reduce((sum, r) => sum + (r.played ?? 0), 0);
     if (apiPlayed >= groupFinished.length * 2) continue;
 
+    const counts = new Map<number, number>();
+    for (const f of groupFinished) {
+      for (const id of [f.homeTeamId!, f.awayTeamId!]) counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+    // Never replace a provider baseline with a smaller per-team fixture sample.
+    if (groupRows.some((r) => r.played > (counts.get(r.teamId ?? -1) ?? 0))) continue;
+    const adjustments = new Map(
+      groupRows.map((r) => [
+        r.teamId,
+        r.won != null && r.drawn != null ? r.points - 3 * r.won - r.drawn : 0,
+      ]),
+    );
     // Reset before recompute so partial API data is replaced, not double-counted.
     for (const r of groupRows) {
       r.played = 0;
@@ -83,7 +95,7 @@ export function applyComputedStandings(
       r.goalsFor = 0;
       r.goalsAgainst = 0;
       r.goalDiff = 0;
-      r.points = 0;
+      r.points = adjustments.get(r.teamId) ?? 0;
       r.form = null;
     }
 
@@ -102,18 +114,8 @@ export function applyComputedStandings(
     for (const r of groupRows) {
       if (r.teamId != null && form.has(r.teamId)) r.form = form.get(r.teamId)!.join('');
     }
-    groupRows.sort(
-      (a, b) =>
-        b.points - a.points ||
-        (b.goalDiff ?? 0) - (a.goalDiff ?? 0) ||
-        (b.goalsFor ?? 0) - (a.goalsFor ?? 0),
-    );
-    groupRows.forEach((r, i) => {
-      r.rank = i + 1;
-    });
+    byGroup.set(group, rankProvisionalStandings(groupRows, groupFinished));
   }
 
-  // Re-order the flat array by group + (possibly recomputed) rank so consumers render correctly.
-  result.sort((a, b) => a.groupLabel.localeCompare(b.groupLabel) || a.rank - b.rank);
-  return result;
+  return [...byGroup].sort(([a], [b]) => a.localeCompare(b)).flatMap(([, rows]) => rows);
 }

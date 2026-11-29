@@ -41,7 +41,11 @@ export function BestThirdTab({
         )}
       </p>
 
-      <BestThirdTable rows={rows} locale={locale} qualifiedCount={qualifiedCount} />
+      <BestThirdTable
+        rows={rows}
+        locale={locale}
+        qualifiedCount={hasTiesRequiringFallback ? 0 : qualifiedCount}
+      />
     </div>
   );
 }

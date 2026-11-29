@@ -3,6 +3,7 @@ export interface LiveFixturePatch {
   id: number;
   competitionId?: number | null;
   seasonYear?: number;
+  round?: string | null;
   liveRevision?: number;
   scoreRevision?: number;
   eventsRevision?: number;

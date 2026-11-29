@@ -11,7 +11,7 @@ export async function lookupSeasonSnapshot(competitionId: number): Promise<Seaso
   const hit = cache.get(competitionId);
   if (hit && Date.now() - hit.at < TTL_MS) return hit.value;
   const [availableSeasons, currentSeasonYear] = await Promise.all([
-    getAvailableSeasons(db, competitionId),
+    getAvailableSeasons(db, competitionId, false),
     getCurrentSeasonYear(db, competitionId),
   ]);
   const value = { availableSeasons, currentSeasonYear };

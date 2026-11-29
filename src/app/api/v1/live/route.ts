@@ -22,6 +22,7 @@ export async function GET(request: Request) {
       id: schema.fixtures.id,
       competitionId: schema.fixtures.competitionId,
       seasonYear: schema.fixtures.seasonYear,
+      round: schema.fixtures.round,
       liveRevision: schema.fixtures.liveRevision,
       scoreRevision: schema.fixtures.scoreRevision,
       eventsRevision: schema.fixtures.eventsRevision,

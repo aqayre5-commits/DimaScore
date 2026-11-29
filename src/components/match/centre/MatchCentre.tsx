@@ -7,7 +7,8 @@ import { useLiveFixtures } from '@/hooks/useLiveFixtures';
 import { useLiveMatch } from '@/components/match/MatchLiveUpdater';
 import { LocalTime } from '@/components/shared/LocalTime';
 import { useFollows } from '@/hooks/useFollows';
-import { isPendingFinal } from '@/lib/standings/overlay-live';
+import { isStandingsFixture } from '@/lib/standings/ranking';
+import { isPendingFinal, overlayLiveStandings } from '@/lib/standings/overlay-live';
 import {
   formatLiveMinute,
   isLive,
@@ -680,7 +681,41 @@ function Standings({
   scope: TableScope;
   t: T;
 }) {
-  const rows = tableRows(table.base, table.results, live, scope);
+  const tLeague = useTranslations('leaguePage');
+  const provisional =
+    scope === 'overall' && table.standings
+      ? overlayLiveStandings(
+          table.standings,
+          live.map((f) => ({
+            ...f,
+            id: f.fixtureId,
+            statusCode: f.statusCode ?? 'LIVE',
+          })),
+        ).rows
+      : null;
+  const byTeam = new Map(table.base.map((team) => [team.teamId, team]));
+  const liveScores = new Map<number, [number, number]>();
+  for (const f of live) {
+    if (f.pendingFinal) continue;
+    liveScores.set(f.homeTeamId, [f.homeScore, f.awayScore]);
+    liveScores.set(f.awayTeamId, [f.awayScore, f.homeScore]);
+  }
+  const rows = provisional
+    ? provisional.flatMap((row) => {
+        const team = row.teamId == null ? undefined : byTeam.get(row.teamId);
+        return team
+          ? [
+              {
+                ...team,
+                ...row,
+                teamId: team.teamId,
+                goalDiff: row.goalDiff ?? 0,
+                live: liveScores.get(team.teamId) ?? null,
+              },
+            ]
+          : [];
+      })
+    : tableRows(table.base, table.results, live, scope).map((row, i) => ({ ...row, rank: i + 1 }));
   const sign = (n: number) => (n > 0 ? `+${n}` : String(n));
   return (
     <div className="standings">
@@ -688,6 +723,9 @@ function Standings({
         className="stand-table"
         aria-label={`${t('table.standings')} · ${t(`table.${scope}`)}`}
       >
+        {provisional?.some((row) => row.provisional) && (
+          <caption>{tLeague('provisionalStandings')}</caption>
+        )}
         <colgroup>
           <col className="rank-col" />
           <col />
@@ -711,12 +749,12 @@ function Standings({
           </tr>
         </thead>
         <tbody>
-          {rows.map((r, i) => (
+          {rows.map((r) => (
             <tr
               key={r.teamId}
               aria-current={r.teamId === m.home.id || r.teamId === m.away.id ? 'true' : undefined}
             >
-              <td>{i + 1}</td>
+              <td>{r.rank}</td>
               <th scope="row">
                 <span className="standing-team">
                   <Mark src={r.logo} name={r.name} />
@@ -906,7 +944,8 @@ export function MatchCentre({ match: m, upcoming, table }: MatchCentreProps) {
       patch.homeTeamId == null ||
       patch.awayTeamId == null ||
       !tablePlayed.has(patch.homeTeamId) ||
-      !tablePlayed.has(patch.awayTeamId)
+      !tablePlayed.has(patch.awayTeamId) ||
+      !isStandingsFixture(m.competitionId, m.seasonYear, patch.round)
     )
       continue;
     const pendingFinal = isPendingFinal(
@@ -926,6 +965,10 @@ export function MatchCentre({ match: m, upcoming, table }: MatchCentreProps) {
         homeScore: patch.homeScore,
         awayScore: patch.awayScore,
         pendingFinal,
+        round: patch.round,
+        statusCode: patch.statusCode,
+        standingHomePlayed: patch.standingHomePlayed,
+        standingAwayPlayed: patch.standingAwayPlayed,
       });
     } else {
       liveById.delete(patch.id);

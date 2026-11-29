@@ -1,21 +1,12 @@
-/**
- * Real HTTP 308s for competition URLs that are not pages, decided in the middleware so the
- * status is on the wire (a redirect thrown inside a Cache Components page is only a meta refresh).
- *
- *  - `/…/{tournament}/{year}[/round/{slug}]` where `year` is outside the allowed window
- *    (current + last season, see `allowedSeasons`) → the competition's current-season URL.
- *    One rule for every competition, league or cup. No data is deleted.
- *  - `/…/{tournament}/[{year}/]round/{knockout|knockout-round-play-offs|round-of-32}` on the UEFA
- *    league-phase cups → `/round/knockout-play-offs`.
- *  - Retired cup slugs (`16th-finals`, `8th-finals`, `1-128-finals`, …) → the canonical
- *    `/round/round-of-32` (or `/round/knockout-play-offs` on a UEFA cup, in one hop).
- */
+// Resolve archive availability and retired round aliases before streaming starts.
 import { locales, type Locale } from '@/lib/i18n/config';
 import { resolveCompetitionEntry } from '@/lib/competitions/resolve-competition';
-import { resolveLeagueSeason } from '@/lib/competitions/league-season';
-import { allowedSeasons } from '@/lib/competitions/allowed-seasons';
+import {
+  allowedSeasons,
+  publicEditionYears,
+  seasonRetention,
+} from '@/lib/competitions/allowed-seasons';
 import { resolveRedirectRoundSlug } from '@/lib/competitions/round-redirect';
-import { getMetadataForCompetition } from '@/lib/constants/tournament-metadata';
 
 export interface SeasonSnapshot {
   availableSeasons: { year: number; isCurrent: boolean; fixtureCount: number }[];
@@ -25,11 +16,11 @@ export interface SeasonSnapshot {
 const PATH_RE =
   /^\/(fr|en|ar)\/competition\/([^/]+)\/([^/]+)(?:\/(\d{4}))?(?:\/round\/([^/]+))?\/?$/;
 
-/** Target pathname for a 308, or null when the request is fine (or cannot be judged). */
+/** Redirect path, false for a missing edition, or null when no action is needed. */
 export async function competitionSeasonRedirect(
   pathname: string,
   loadSeasons: (competitionId: number) => Promise<SeasonSnapshot>,
-): Promise<string | null> {
+): Promise<string | false | null> {
   const match = PATH_RE.exec(pathname);
   if (!match) return null;
   const [, locale, rawCountry, rawTournament, season, rawRound] = match;
@@ -46,29 +37,29 @@ export async function competitionSeasonRedirect(
   }
   const entry = resolveCompetitionEntry(tournament);
   if (!entry) return null;
-  // Constants-driven tournaments (World Cup, AFCON, WAFCON) resolve editions their own way.
-  if (getMetadataForCompetition(entry.competitionId)?.type === 'cup') return null;
 
   const base = `/${locale}/competition/${rawCountry}/${rawTournament}`;
 
   if (season) {
     try {
       const snapshot = await loadSeasons(entry.competitionId);
-      const allowed = allowedSeasons(entry.competitionId, snapshot.availableSeasons);
-      const resolved = resolveLeagueSeason(
-        snapshot.availableSeasons,
-        snapshot.currentSeasonYear,
-        Number(season),
-        allowed,
-      );
-      if (resolved.requestedOutOfWindow) return base;
+      const current =
+        seasonRetention(entry.competitionId) === 'latest-only'
+          ? (allowedSeasons(entry.competitionId, snapshot.availableSeasons)[0] ?? null)
+          : snapshot.currentSeasonYear;
+      const years = publicEditionYears(entry.competitionId, snapshot.availableSeasons, current);
+      if (!years.includes(Number(season))) return false;
     } catch {
       // Fail open: a database error must not turn real pages into redirects.
     }
   }
 
   if (round) {
-    const target = resolveRedirectRoundSlug(entry.competitionId, round);
+    const target = resolveRedirectRoundSlug(
+      entry.competitionId,
+      round,
+      season ? Number(season) : undefined,
+    );
     if (target) return `${base}${season ? `/${season}` : ''}/round/${target}`;
   }
   return null;

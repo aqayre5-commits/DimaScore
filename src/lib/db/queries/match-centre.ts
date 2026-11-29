@@ -1,3 +1,4 @@
+import { isStandingsFixture } from '@/lib/standings/ranking';
 import { sql } from 'drizzle-orm';
 import type { NeonHttpDatabase } from 'drizzle-orm/neon-http';
 import type * as schema from '../schema';
@@ -70,6 +71,8 @@ export interface CompetitionResult {
   homeScore: number;
   awayScore: number;
   live: boolean;
+  round: string | null;
+  statusCode: string;
 }
 
 /**
@@ -82,7 +85,7 @@ export async function getCompetitionResults(
   seasonYear: number,
 ): Promise<CompetitionResult[]> {
   const res = await db.execute(sql`
-    SELECT f.id, f.home_team_id, f.away_team_id, f.home_score, f.away_score, f.status_code
+    SELECT f.id, f.home_team_id, f.away_team_id, f.home_score, f.away_score, f.status_code, f.round
     FROM fixtures f
     WHERE f.competition_id = ${competitionId}
       AND f.season_year = ${seasonYear}
@@ -96,14 +99,16 @@ export async function getCompetitionResults(
     const isLive = live.has(String(r.status_code));
     const hs = num(r.home_score);
     const as = num(r.away_score);
-    // A live fixture with no score yet counts as 0–0 (it is being played).
-    if (!isLive && (hs == null || as == null)) continue;
+    const round = typeof r.round === 'string' ? r.round : null;
+    if (!isStandingsFixture(competitionId, seasonYear, round) || hs == null || as == null) continue;
     out.push({
       fixtureId: Number(r.id),
       homeTeamId: Number(r.home_team_id),
       awayTeamId: Number(r.away_team_id),
-      homeScore: hs ?? 0,
-      awayScore: as ?? 0,
+      homeScore: hs,
+      awayScore: as,
+      round,
+      statusCode: String(r.status_code),
       live: isLive,
     });
   }
