@@ -579,10 +579,13 @@ export function UpcomingRail({
   fixtures,
   locale,
   heading,
+  kinds,
 }: {
   fixtures: FixtureWithTeams[];
   locale: Locale;
   heading: string;
+  /** Competition line per fixture id: only the cards from another competition have one. */
+  kinds?: Record<number, string>;
 }) {
   if (fixtures.length === 0) return null;
   return (
@@ -590,7 +593,7 @@ export function UpcomingRail({
       <h2>{heading}</h2>
       <div className="upgrid">
         {fixtures.map((f) => (
-          <UpcomingCard key={f.id} fixture={f} locale={locale} />
+          <UpcomingCard key={f.id} fixture={f} locale={locale} kind={kinds?.[f.id]} />
         ))}
       </div>
     </section>

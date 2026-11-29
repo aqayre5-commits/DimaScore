@@ -147,3 +147,14 @@ export async function getLionsAbroadHubData(locale = 'en'): Promise<LionsAbroadH
 export function isLiveLionsFixture(statusCode: string): boolean {
   return (LIVE_CODES_ARRAY as readonly string[]).includes(statusCode);
 }
+
+/**
+ * Moroccan players at either club, per fixture id (the Lions Abroad window, 8 days). Used by the
+ * Top matches score; the same cached read as the Lions Abroad hub, no extra query shape.
+ */
+export async function getLionsAbroadFixtureCounts(): Promise<Record<number, number>> {
+  'use cache';
+  cacheLife('minutes');
+  const fixtures = await loadLionsAbroadFixtures('en');
+  return Object.fromEntries(fixtures.map((f) => [f.id, f.players.length]));
+}

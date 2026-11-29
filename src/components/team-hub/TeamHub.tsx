@@ -333,11 +333,27 @@ export function TeamHub({
     );
   };
 
+  // The team's own next game, then the 2 best-ranked matches (its league first, then anywhere),
+  // then the team's later games when fewer than 2 top matches qualify.
+  const nextList = useMemo(() => {
+    const own = upcoming[0];
+    if (!own) return [];
+    const top = (data.topMatches ?? []).filter(
+      (f) => f.id !== own.id && getMatchState(f.statusCode, new Date(f.kickoffAt)) === 'upcoming',
+    );
+    const picked = [own, ...top.slice(0, 2)];
+    for (const f of upcoming.slice(1)) {
+      if (picked.length >= 3) break;
+      if (!picked.some((p) => p.id === f.id)) picked.push(f);
+    }
+    return picked;
+  }, [upcoming, data.topMatches]);
+
   const nextCards = () =>
-    upcoming.length ? (
+    nextList.length ? (
       <section className="pl-coming nt-upcoming" aria-label={t('next')}>
         <div className="upgrid">
-          {upcoming.slice(0, 3).map((f) => (
+          {nextList.map((f) => (
             <IntentLink key={f.id} href={hrefOf(f)} className="sooncard">
               <div className="nt-fixture-date">
                 <b>

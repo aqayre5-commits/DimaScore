@@ -5,6 +5,7 @@
 import type { FixtureWithTeams } from '@/lib/db/queries';
 import { getMatchState, isLive } from '@/lib/match-status';
 import { toSiteDateKey, SITE_TZ } from '@/lib/utils/date';
+import { pickHomeTop, type RankedItem } from '@/lib/top-matches/select';
 
 export interface HomeFixture extends FixtureWithTeams {
   competitionId: number;
@@ -135,6 +136,51 @@ export function pickComingUp(
     if (!picked.includes(f)) picked.push(f);
   }
   return picked.slice(0, limit).sort((a, b) => time(a) - time(b));
+}
+
+/** One ranked candidate for the Home "Upcoming" box (see src/lib/top-matches). */
+export interface HomeTopCandidate {
+  fixture: HomeFixture;
+  item: RankedItem;
+}
+
+/**
+ * The Home "Upcoming" box. The server ranks the next 7 days by importance (club size, derby, table,
+ * Moroccan interest, competition and stage, time); this takes the best 3 that are still upcoming,
+ * not the hero, at most one per competition (two only to reach two strong cards). The cards are in
+ * rank order. With fewer than 2 strong matches it tops up by kick-off, like `pickComingUp`.
+ * Without a ranking at all it is `pickComingUp`.
+ */
+export function pickTopComingUp(
+  candidates: readonly HomeTopCandidate[] | undefined,
+  fixtures: HomeFixture[],
+  day: string,
+  heroId: number | null,
+  now: Date,
+): HomeFixture[] {
+  if (!candidates || candidates.length === 0) return pickComingUp(fixtures, day, heroId, now);
+  const live = new Map(fixtures.map((f) => [f.id, f]));
+  const current = (c: HomeTopCandidate) => live.get(c.fixture.id) ?? c.fixture;
+  const usable = (c: HomeTopCandidate) => {
+    const f = current(c);
+    return f.id !== heroId && !SKIP.has(f.statusCode) && homeState(f, now) === 'upcoming';
+  };
+  const byId = new Map(candidates.map((c) => [c.item.id, c]));
+  const picked = pickHomeTop(
+    candidates.map((c) => c.item),
+    (i) => {
+      const c = byId.get(i.id);
+      return !!c && usable(c);
+    },
+  );
+  const cards = picked.map((i) => current(byId.get(i.id)!));
+  if (cards.length < 2) {
+    for (const f of pickComingUp(fixtures, day, heroId, now, 3)) {
+      if (cards.length >= 2) break;
+      if (!cards.some((c) => c.id === f.id)) cards.push(f);
+    }
+  }
+  return cards;
 }
 
 export function filterHome(fixtures: HomeFixture[], filter: HomeFilter, now: Date): HomeFixture[] {
