@@ -209,12 +209,11 @@ export default async function HomePage({ params }: PageProps) {
   });
 
   const dayKeys = [-1, 0, 1].map((n) => shiftDayKey(win.todayKey, n));
-  const overall = nav.rail.labels.overall;
-  const rail = { ...nav.rail, overallCurrent: true };
+  const rail = nav.rail;
 
   return (
     <>
-      <NavCompetitionRegister current={{ id: -1, label: overall, short: overall }} rail={rail} />
+      <NavCompetitionRegister current={null} rail={rail} />
       <div className={`mc ${mcFont.variable}`}>
         <div className="shell">
           <aside className="rail">

@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { useTranslations } from 'next-intl';
 import { CompetitionRail, type CompetitionRailProps } from './CompetitionRail';
 import { NavIcon } from './icons';
 import { mcFont } from './font';
@@ -10,19 +11,19 @@ import './match-centre.css';
 export interface CompetitionSheetProps {
   open: boolean;
   onClose: () => void;
-  onSearch: () => void;
   rail: CompetitionRailProps;
 }
 
 /**
- * The mobile navbar picker's sheet (template: the "PL ▾" button opens the rail in the dialog).
+ * The mobile Competitions sheet (the navbar's Competitions button opens the rail in this dialog).
  * A native modal <dialog>: the rest of the page is inert while it is open (focus stays inside),
  * Escape and the backdrop close it, and focus returns to the picker button. Loaded on demand so
  * pages without the picker never ship the rail styles.
  */
-export function CompetitionSheet({ open, onClose, onSearch, rail }: CompetitionSheetProps) {
+export function CompetitionSheet({ open, onClose, rail }: CompetitionSheetProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const t = useTranslations('matchCentre.rail');
 
   useEffect(() => {
     const d = ref.current;
@@ -46,11 +47,11 @@ export function CompetitionSheet({ open, onClose, onSearch, rail }: CompetitionS
         }}
       >
         <div className="dialogbar">
-          <h2 id={titleId}>{rail.labels.browse}</h2>
+          <h2 id={titleId}>{t('competitions')}</h2>
           <button
             type="button"
             className="iconbtn"
-            aria-label={rail.labels.close}
+            aria-label={t('close')}
             onClick={() => ref.current?.close()}
           >
             <NavIcon name="close" />
@@ -64,7 +65,7 @@ export function CompetitionSheet({ open, onClose, onSearch, rail }: CompetitionS
             if ((e.target as HTMLElement).closest('a')) ref.current?.close();
           }}
         >
-          <CompetitionRail {...rail} onSearch={onSearch} />
+          <CompetitionRail {...rail} />
         </div>
       </dialog>
     </div>,

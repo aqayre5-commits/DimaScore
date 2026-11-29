@@ -10,9 +10,6 @@ import { useNavCompetition } from './nav-competition-store';
 const loadSheet = () =>
   import('@/components/match/centre/CompetitionSheet').then((m) => m.CompetitionSheet);
 const CompetitionSheet = dynamic(loadSheet, { ssr: false });
-const SearchModal = dynamic(() => import('./SearchModal').then((m) => m.SearchModal), {
-  ssr: false,
-});
 
 /** Pages that register a competition context (Home, plus match and competition pages). */
 const PICKER_PATH = /^\/(?:[a-z]{2}\/?)?$|^\/(?:[a-z]{2}\/)?(?:match|competition)\//;
@@ -20,8 +17,8 @@ const PICKER_PATH = /^\/(?:[a-z]{2}\/?)?$|^\/(?:[a-z]{2}\/)?(?:match|competition
 /**
  * Mobile navbar competition picker (template top bar: "PL ▾"). Below 768px only, where the match
  * page has no left rail. Shows the current competition's short name (full name from 440px, as in
- * the template) and opens the rail — Overall, Favourites, Tournament editions, pinned, popular and
- * the browse tree with search — in a modal sheet. The button box has a fixed width per breakpoint
+ * the template) and opens the rail (Favourites, Leagues, Cups, National teams, with its filter
+ * box) in a modal sheet. The button box has a fixed width per breakpoint
  * and the label is filled in when the page registers its competition, so nothing around it moves.
  */
 export function MobileCompetitionPicker() {
@@ -31,7 +28,6 @@ export function MobileCompetitionPicker() {
   const nav = useNavCompetition();
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
 
   // Rail links navigate client-side (the Topbar, and so this sheet, stays mounted), so dismiss the
   // sheet when the route changes; a full page load used to do this implicitly.
@@ -55,8 +51,8 @@ export function MobileCompetitionPicker() {
   const name = !full
     ? t('picker')
     : short && short !== full
-      ? `${short} (${full}) · ${t('browse')}`
-      : `${full} · ${t('browse')}`;
+      ? `${short} (${full}) · ${t('competitions')}`
+      : `${full} · ${t('competitions')}`;
 
   return (
     <div className="flex md:hidden">
@@ -88,17 +84,8 @@ export function MobileCompetitionPicker() {
         )}
       </button>
       {nav && mounted && (
-        <CompetitionSheet
-          open={open}
-          rail={nav.rail}
-          onClose={() => setOpen(false)}
-          onSearch={() => {
-            setOpen(false);
-            setSearchOpen(true);
-          }}
-        />
+        <CompetitionSheet open={open} rail={nav.rail} onClose={() => setOpen(false)} />
       )}
-      {searchOpen && <SearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />}
     </div>
   );
 }
