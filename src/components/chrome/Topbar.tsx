@@ -138,6 +138,14 @@ export function Topbar() {
             <ChevronDown className={cn('size-3 transition-transform', moreOpen && 'rotate-180')} />
           </button>
 
+          <Link
+            href={`/${locale}/countries`}
+            prefetch={false}
+            className="rounded-md px-2 py-1.5 text-xs font-medium text-text-secondary transition-colors hover:text-accent-azure-ink"
+          >
+            {t('countries')}
+          </Link>
+
           {/* Following — personalized matches (Your matches group on the homepage). */}
           <Link
             href={`/${locale}#matches`}

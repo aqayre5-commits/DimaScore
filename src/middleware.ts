@@ -20,6 +20,8 @@ import {
 import { lookupEntity } from '@/lib/seo/entity-lookup';
 import { parseTeamRequest } from '@/lib/team/hub-paths';
 import { resolveTeamRequest } from '@/lib/team/team-request';
+import { directoryCountryExists } from '@/lib/directory/country';
+import { countryDirectoryPath, normalizeCountryDirectoryCode } from '@/lib/seo/country-directory-url';
 
 export const runtime = 'nodejs';
 
@@ -44,6 +46,23 @@ export async function middleware(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = `/${routing.defaultLocale}`;
     return NextResponse.redirect(url, 308);
+  }
+
+  const countryRoute = /^\/(en|fr|ar)\/country\/([^/]+)$/.exec(pathname);
+  if (countryRoute) {
+    const locale = countryRoute[1] as Locale;
+    const code = normalizeCountryDirectoryCode(countryRoute[2]);
+    if (!code) return routeError(locale, 'missing');
+    const canonical = countryDirectoryPath(locale, code);
+    if (canonical !== pathname) {
+      const url = request.nextUrl.clone();
+      url.pathname = canonical;
+      return NextResponse.redirect(url, 308);
+    }
+    const existence = await resolveExistence(`directory-country:${code}`, async () =>
+      await directoryCountryExists(code) ? 'found' : 'missing',
+    );
+    if (existence !== 'found') return routeError(locale, existence);
   }
 
   const team = parseTeamRequest(pathname);

@@ -32,14 +32,18 @@ const COMPETITION_PREFIX = /^\/(fr|en|ar)\/competition(?:\/|$)/;
 const LEAF = /^(?:\/(\d{4}))?(?:\/(bracket|round\/([^/]+)))?$/;
 const OPEN_GRAPH_IMAGE = /^\/opengraph-image(?:\/[^/]+)?$/;
 
-export function competitionPublicSeasons(competitionId: number, snapshot: SeasonSnapshot) {
+export function competitionPublicSeasons(
+  competitionId: number,
+  snapshot: SeasonSnapshot,
+  now = new Date(),
+) {
   const currentYear =
     seasonRetention(competitionId) === 'latest-only'
-      ? (allowedSeasons(competitionId, snapshot.availableSeasons)[0] ?? null)
+      ? (allowedSeasons(competitionId, snapshot.availableSeasons, now)[0] ?? null)
       : snapshot.currentSeasonYear;
   return {
     currentYear,
-    years: publicEditionYears(competitionId, snapshot.availableSeasons, currentYear),
+    years: publicEditionYears(competitionId, snapshot.availableSeasons, currentYear, now),
   };
 }
 

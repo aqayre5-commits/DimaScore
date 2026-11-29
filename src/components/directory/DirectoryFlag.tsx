@@ -1,0 +1,29 @@
+import { TeamMark } from '@/components/shared/TeamMark';
+import { flagImageSrc } from '@/lib/logos/flag-src';
+
+export function DirectoryFlag({
+  country,
+  className,
+  width,
+  height,
+}: {
+  country: { code: string; name: string; flagUrl: string | null };
+  className: string;
+  width: number;
+  height: number;
+}) {
+  if (country.code === 'MA') {
+    // eslint-disable-next-line @next/next/no-img-element -- small same-origin SVG
+    return <img alt="" className={className} src="/flags/ma.svg" width={width} height={height} />;
+  }
+
+  return (
+    <TeamMark
+      alt=""
+      className={className}
+      src={country.flagUrl || flagImageSrc({ countryCode: country.code, isNational: true })}
+      size={width}
+      name={country.name}
+    />
+  );
+}

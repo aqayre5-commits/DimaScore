@@ -15,6 +15,8 @@ import { competitionPublicSeasons } from '@/lib/seo/competition-http';
 import { competitionRoundSlugs, supportsCompetitionBracket } from '@/lib/seo/competition-rounds';
 import { pathSlot } from '@/lib/competitions/group-stage';
 import { BASE_URL } from '@/lib/constants/site';
+import { getDirectoryCountries } from '@/lib/directory/country';
+import { countryDirectoryPath } from '@/lib/seo/country-directory-url';
 import { teamHref } from '@/lib/team/hub-paths';
 import { botolaSeasonOpenerPath } from '@/lib/seo/botola-season-opener';
 import { botolaClassementPath } from '@/lib/seo/botola-classement';
@@ -54,6 +56,7 @@ const FEATURED_TEAM_ID = 31;
 const STATIC_ROUTES: { path: string; priority: number; changeFrequency: ChangeFreq }[] = [
   { path: 'lions-abroad', priority: 0.85, changeFrequency: 'hourly' },
   { path: 'edition/maroc', priority: 0.8, changeFrequency: 'daily' },
+  { path: 'countries', priority: 0.8, changeFrequency: 'weekly' },
   { path: 'about', priority: 0.5, changeFrequency: 'monthly' },
   { path: 'faq', priority: 0.5, changeFrequency: 'monthly' },
   { path: 'contact', priority: 0.4, changeFrequency: 'yearly' },
@@ -307,6 +310,15 @@ async function staticEntries(): Promise<Entry[]> {
         );
       }
     }
+  }
+
+  const directoryCountries = await getDirectoryCountries('en');
+  for (const country of directoryCountries) {
+    if (country.code === 'MA') continue;
+    out.push(...entry((locale) => countryDirectoryPath(locale, country.code), {
+      priority: 0.75,
+      changeFrequency: 'daily',
+    }));
   }
 
   for (const r of STATIC_ROUTES) {

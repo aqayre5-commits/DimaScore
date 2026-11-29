@@ -72,6 +72,15 @@ export function MobileDrawer() {
             {t('home')}
           </Link>
 
+          <Link
+            href={`/${locale}/countries`}
+            prefetch={false}
+            onClick={() => setOpen(false)}
+            className="block rounded-lg px-3 py-2.5 text-sm font-medium text-text-secondary hover:bg-bg-surface-2 hover:text-text-primary"
+          >
+            {t('countries')}
+          </Link>
+
           {/* The full competitions rail. Tapping any competition/team link closes the drawer —
               the click bubbles from the rail's <a> elements; the "View all" toggle is a <button>,
               so expanding it leaves the drawer open. */}

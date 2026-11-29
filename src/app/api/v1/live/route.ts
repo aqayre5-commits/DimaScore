@@ -6,7 +6,7 @@ import {
   LIVE_CODES_ARRAY,
   FINISHED_CODES_ARRAY,
   INTERRUPTED_CODES_ARRAY,
-  isAtEndOfPlay,
+  isLiveObservationStale,
 } from '@/lib/match-status';
 import type { LiveFixturePatch } from '@/lib/realtime/live-types';
 import { BUILD_ID } from '@/lib/constants/build';
@@ -56,10 +56,7 @@ export async function GET(request: Request) {
   const now = Date.now();
   const fixtures: LiveFixturePatch[] = rows.map(({ updatedAt, ...row }) => ({
     ...row,
-    awaitingUpdate:
-      ['1H', '2H', 'ET', 'LIVE'].includes(row.statusCode) &&
-      now - (updatedAt?.getTime() ?? 0) >=
-        (isAtEndOfPlay(row.statusCode, row.minute) ? 90_000 : 240_000),
+    awaitingUpdate: isLiveObservationStale(row.statusCode, row.minute, updatedAt, now),
   }));
 
   // buildId rides the body so a new deployment flips the ETag (forcing one 200 that delivers the

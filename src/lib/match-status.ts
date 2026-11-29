@@ -209,3 +209,16 @@ export function isAtEndOfPlay(statusCode: string, minute: number | null) {
     (statusCode === 'ET' && (minute ?? 0) >= 120)
   );
 }
+
+/** The provider owns the phase. Old in-play observations need a freshness label. */
+export function isLiveObservationStale(
+  statusCode: string,
+  minute: number | null,
+  updatedAt: Date | null,
+  now: number,
+): boolean {
+  return (
+    ['1H', '2H', 'ET', 'LIVE'].includes(statusCode) &&
+    now - (updatedAt?.getTime() ?? 0) >= (isAtEndOfPlay(statusCode, minute) ? 90_000 : 240_000)
+  );
+}
