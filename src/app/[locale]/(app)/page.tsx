@@ -9,6 +9,7 @@ import { db } from '@/lib/db/client';
 import { getStandings } from '@/lib/db/queries';
 import { getCurrentSeasonYear } from '@/lib/db/queries/league';
 import { getHomeWindowFixtures } from '@/lib/db/queries/home-page';
+import { getHomeTopPool } from '@/lib/top-matches/cached';
 import { directoryEntries, POPULAR_ORDER } from '@/lib/constants/competition-directory';
 import { getLeagueCountryName } from '@/lib/constants/league-content';
 import { competitionDisplayName } from '@/lib/competitions/display-name';
@@ -148,8 +149,9 @@ export default async function HomePage({ params }: PageProps) {
   const locale = requireLocale((await params).locale);
   setRequestLocale(locale);
   const typedLocale: Locale = locale;
-  const [win, nav, t, tHome, tMenu, tMatch] = await Promise.all([
+  const [win, top, nav, t, tHome, tMenu, tMatch] = await Promise.all([
     getCachedHomeWindow(),
+    getHomeTopPool(),
     getRailProps(typedLocale, -1),
     getTranslations({ locale, namespace: 'homepage' }),
     getTranslations({ locale, namespace: 'home' }),
@@ -160,7 +162,9 @@ export default async function HomePage({ params }: PageProps) {
   const directory = new Map(directoryEntries(typedLocale).map((e) => [e.competitionId, e]));
   const compRows = new Map(win.competitions.map((c) => [c.id, c]));
   const competitions: Record<number, HomeCompetitionMeta> = {};
-  for (const c of win.competitions) {
+  // The "Upcoming" box can reach 7 days ahead, past the window: those competitions need a name too.
+  const metaSource = [...win.competitions, ...top.competitions.filter((c) => !compRows.has(c.id))];
+  for (const c of metaSource) {
     const entry = directory.get(c.id);
     const menu = entry && tMenu.has(entry.labelKey) ? tMenu(entry.labelKey) : null;
     competitions[c.id] = {
@@ -177,6 +181,19 @@ export default async function HomePage({ params }: PageProps) {
     homeTeam: slimTeam(f.homeTeam, typedLocale),
     awayTeam: slimTeam(f.awayTeam, typedLocale),
   }));
+
+  const topPool = top.items.map(({ fixture, item }) => {
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { isFeatured: _pin, ...rest } = fixture;
+    return {
+      item,
+      fixture: {
+        ...rest,
+        homeTeam: slimTeam(fixture.homeTeam, typedLocale),
+        awayTeam: slimTeam(fixture.awayTeam, typedLocale),
+      } satisfies HomeFixture,
+    };
+  });
 
   // Live standings: the popular leagues, then every other league playing in the window.
   const seasons: Record<number, number> = {};
@@ -229,6 +246,7 @@ export default async function HomePage({ params }: PageProps) {
               competitions={competitions}
               editorialOrder={[...POPULAR_ORDER]}
               standings={standings}
+              topPool={topPool}
               labels={{
                 heading: t('pageHeading'),
                 comingUp: tHome('comingUp'),

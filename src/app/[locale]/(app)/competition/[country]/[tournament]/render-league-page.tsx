@@ -1,7 +1,10 @@
 import { cacheLife } from 'next/cache';
 import { getTranslations } from 'next-intl/server';
 import type { Locale } from '@/lib/i18n/config';
-import { CompetitionPage } from '@/components/league/template/CompetitionPage';
+import {
+  CompetitionPage,
+  type CompetitionTopMatches,
+} from '@/components/league/template/CompetitionPage';
 import { DARK_LOGOS, countryFlag } from '@/lib/competitions/artwork';
 import { resolveCompetitionHeaderLogo } from '@/lib/constants/competition-logos';
 import { JsonLd } from '@/components/seo/JsonLd';
@@ -30,6 +33,10 @@ import { resolveCompetitionSeason } from '@/lib/competitions/league-season-query
 import { cacheCompetitionData } from '@/lib/competitions/cache-life';
 import { formatSeasonLabel } from '@/lib/competitions/league-season';
 import { toSiteDateKey, INTL_LOCALE, SITE_TZ } from '@/lib/utils/date';
+import { getCompetitionTopMatches } from '@/lib/top-matches/cached';
+import { toCardFixture } from '@/lib/top-matches/load';
+import { pickFeaturedMatch } from '@/lib/competitions/template-model';
+import { directoryEntries } from '@/lib/constants/competition-directory';
 import { competitionDisplayName, competitionHeading } from '@/lib/competitions/display-name';
 import { getLeagueIntro, getLeagueCountryName } from '@/lib/constants/league-content';
 import { teamLabel } from '@/lib/i18n/localized-names';
@@ -207,6 +214,40 @@ export async function renderLeaguePage(
     { label: competitionName },
   ];
 
+  // "Upcoming" box: the best matches by importance, running season only (a past season keeps the
+  // template's own pick). The hero is the same featured match the page computes.
+  let topMatches: CompetitionTopMatches | undefined;
+  if (currentSeasonYear != null && seasonYear === currentSeasonYear) {
+    const hero = pickFeaturedMatch(fixtures, new Date(todayKey + 'T12:00:00Z'));
+    const top = await getCompetitionTopMatches({
+      competition: { id: competition.id, type: competition.type },
+      seasonYear,
+      fixtures,
+      standings,
+      heroId: hero?.id ?? null,
+    });
+    if (top.order.length > 0) {
+      const directory = new Map(directoryEntries(locale).map((e) => [e.competitionId, e]));
+      const kinds: Record<number, string> = {};
+      for (const c of top.elsewhere) {
+        const comp = c.competition;
+        if (!comp) continue;
+        const entry = directory.get(comp.id);
+        kinds[c.fixture.id] = competitionDisplayName(
+          comp.name,
+          locale,
+          entry && tMenu.has(entry.labelKey) ? tMenu(entry.labelKey) : null,
+          comp.slug,
+        );
+      }
+      topMatches = {
+        order: top.order,
+        elsewhere: top.elsewhere.map((c) => toCardFixture(c.fixture)),
+        kinds,
+      };
+    }
+  }
+
   const hashes = LEAGUE_TAB_HASHES[locale];
   const logoSrc = resolveCompetitionHeaderLogo(
     competition.id,
@@ -280,6 +321,7 @@ export async function renderLeaguePage(
               hashes={hashes}
               fixtures={fixtures}
               standings={standings}
+              topMatches={topMatches}
               rounds={rounds}
               defaultRound={currentRound ?? 1}
               topScorers={topScorers}

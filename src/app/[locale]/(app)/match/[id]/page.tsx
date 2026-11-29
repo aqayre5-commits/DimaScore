@@ -17,6 +17,7 @@ import {
   getUpcomingCompetitionFixtures,
 } from '@/lib/db/queries/match-centre';
 import { getStandings } from '@/lib/db/queries';
+import { getMatchRelated } from '@/lib/top-matches/cached';
 import { getMatchState, LIVE_CODES_ARRAY, matchDisplayPhase } from '@/lib/match-status';
 import { buildMatchMeta, buildMatchH1 } from '@/lib/seo/match-metadata';
 import { isMatchIndexable } from '@/lib/seo/indexable';
@@ -103,7 +104,9 @@ async function getCachedMatchData(fixtureId: number) {
       started ? getMatchStatistics(db, fixtureId) : null,
       started ? getMatchPlayerStats(db, fixtureId) : null,
       hasTeams ? getStandings(db, match.competition.id, match.seasonYear) : [],
-      getUpcomingCompetitionFixtures(db, match.competition.id, fixtureId),
+      hasTeams
+        ? getMatchRelated(fixtureId, match.competition.id, homeTeamId, awayTeamId)
+        : getUpcomingCompetitionFixtures(db, match.competition.id, fixtureId),
       hasTeams ? getCompetitionResults(db, match.competition.id, match.seasonYear) : [],
     ],
   );

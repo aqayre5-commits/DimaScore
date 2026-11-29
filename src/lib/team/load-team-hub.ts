@@ -29,6 +29,8 @@ import { arabicCompetitionName, teamLabel } from '@/lib/i18n/localized-names';
 import { buildCompetitionHubHref } from '@/lib/competitions/paths';
 import { localizeRound } from '@/lib/i18n/feed-labels';
 import { formatSeason } from '@/lib/utils/date';
+import { getTeamTopMatches } from '@/lib/top-matches/cached';
+import { toCardFixture } from '@/lib/top-matches/load';
 import {
   buildTallies,
   currentSeasonOf,
@@ -88,6 +90,8 @@ export interface TeamHubData {
   seasonYear: number;
   asOf: string;
   fixtures: HubFixture[];
+  /** Up to 2 top matches besides the team's own game (see src/lib/top-matches), best first. */
+  topMatches: HubFixture[];
   competitions: { id: number; name: string; href: string | null }[];
   standings: { competitionName: string; href: string | null; rows: StandingRow[] } | null;
   squad: HubSquadPlayer[];
@@ -211,6 +215,21 @@ export async function loadTeamHub(teamSlug: string, locale: Locale): Promise<Tea
     competitionName: compName(competition),
     roundLabel: f.round ? localizeRound(f.round, locale) : null,
   }));
+
+  // Top matches for the "next" box: the team's league first, then anywhere (never its own games).
+  const topCards = await getTeamTopMatches(team.id, primaryComp?.id ?? null);
+  const topMatches: HubFixture[] = topCards.map(({ fixture, competition }) => {
+    const f = toCardFixture(fixture);
+    return {
+      ...f,
+      competitionId: fixture.competitionId,
+      competitionName: competition
+        ? (arabicCompetitionName({ id: competition.id, name: competition.name }, locale) ??
+          competitionDisplayName(competition.name, locale))
+        : '',
+      roundLabel: f.round ? localizeRound(f.round, locale) : null,
+    };
+  });
 
   // Competitions, league first, then by number of matches.
   const counts = new Map<number, number>();
@@ -407,6 +426,7 @@ export async function loadTeamHub(teamSlug: string, locale: Locale): Promise<Tea
     seasonYear: season,
     asOf: (latest ? new Date(latest.kickoffAt) : new Date(now)).toISOString(),
     fixtures: hubFixtures,
+    topMatches,
     competitions,
     standings,
     squad,

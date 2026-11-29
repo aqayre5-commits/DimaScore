@@ -17,6 +17,8 @@ interface TeamLike {
   id: number;
   countryCode: string | null;
   isNational: boolean | null;
+  /** Youth national side (U15 to U23). Optional: callers that do not pass it keep the old result. */
+  isYouth?: boolean;
 }
 export interface MagnitudeInput {
   homeTeam: TeamLike | null;
@@ -128,9 +130,27 @@ const DERBIES: ReadonlyArray<readonly [number, number]> = [
   [194, 209], // De Klassieker (Ajax–Feyenoord)
   [211, 212], // O Clássico (Benfica–Porto)
   [211, 228], // Lisbon derby (Benfica–Sporting)
+  // Proposed in top-matches-2026-11/PROPOSAL.md sec. 3, each from a Wikipedia article. For the
+  // editor to confirm; not newly researched.
+  [45, 40], // Merseyside derby (Everton–Liverpool): en.wikipedia.org/wiki/Merseyside_derby
+  [549, 645], // Beşiktaş–Galatasaray: en.wikipedia.org/wiki/Be%C5%9Fikta%C5%9F%E2%80%93Galatasaray_rivalry
+  [549, 611], // Beşiktaş–Fenerbahçe: en.wikipedia.org/wiki/Be%C5%9Fikta%C5%9F%E2%80%93Fenerbah%C3%A7e_rivalry_%28football%29
+];
+
+/**
+ * Pairs that are a national or historic rivalry rather than a same-city derby (top matches: 14
+ * points instead of 20). Every other pair in DERBIES is a derby.
+ */
+const RIVALRY_PAIRS: ReadonlyArray<readonly [number, number]> = [
+  [40, 33], // Liverpool–Man United
+  [541, 529], // El Clásico
+  [157, 165], // Der Klassiker
+  [85, 81], // Le Classique
+  [1577, 1040], // Cairo (default level, see PROPOSAL.md open choice 10)
 ];
 const pairKey = (a: number, b: number) => (a < b ? `${a}:${b}` : `${b}:${a}`);
 const DERBY_KEYS = new Set(DERBIES.map(([a, b]) => pairKey(a, b)));
+const RIVALRY_KEYS = new Set(RIVALRY_PAIRS.map(([a, b]) => pairKey(a, b)));
 
 // ── Competition prestige (competition-id → weight). Unlisted → 1 (a covered top division). ──
 const DEFAULT_COMPETITION_PRESTIGE = 1;
@@ -215,6 +235,8 @@ const ISO2_TO_FIFA_RANK: Record<string, number> = (() => {
 
 function nationPrestige(team: TeamLike | null): number {
   if (!team?.isNational || !team.countryCode) return 0;
+  // A youth side is not the senior team: it gets no FIFA-rank weight.
+  if (team.isYouth) return 0;
   const rank = ISO2_TO_FIFA_RANK[team.countryCode.toLowerCase()];
   if (!rank) return 0;
   if (rank <= 10) return 8; // top-10 (incl. Morocco #6) — international "big teams"
@@ -256,3 +278,29 @@ export function computeMagnitude(f: MagnitudeInput): number {
     knockoutBoost(f.round)
   );
 }
+
+/** Top matches: 'derby' (same city or area), 'rivalry' (national or historic), or null. */
+export function derbyLevel(homeId: number, awayId: number): 'derby' | 'rivalry' | null {
+  const key = pairKey(homeId, awayId);
+  if (!DERBY_KEYS.has(key)) return null;
+  return RIVALRY_KEYS.has(key) ? 'rivalry' : 'derby';
+}
+
+/**
+ * Top matches: club tier from the existing weights (8 = S, 5 = A, 2 = B). null when the club is
+ * not listed; unlisted clubs score 0, they are never guessed.
+ */
+export function clubTier(teamId: number): 'S' | 'A' | 'B' | null {
+  const w = CLUB_PRESTIGE[teamId];
+  return w === S ? 'S' : w === A ? 'A' : w === B ? 'B' : null;
+}
+
+/** Top matches: a national team's tier from its FIFA rank (top 10 S, 11–20 A, 21–50 B). */
+export function nationTier(countryCode: string | null): 'S' | 'A' | 'B' | null {
+  if (!countryCode) return null;
+  const rank = ISO2_TO_FIFA_RANK[countryCode.toLowerCase()];
+  if (!rank) return null;
+  return rank <= 10 ? 'S' : rank <= 20 ? 'A' : rank <= 50 ? 'B' : null;
+}
+
+export const COMPETITION_PRESTIGE_DEFAULT = DEFAULT_COMPETITION_PRESTIGE;

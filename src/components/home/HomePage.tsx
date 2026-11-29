@@ -25,12 +25,13 @@ import {
   filterHome,
   groupByCompetition,
   homeDayKey,
-  pickComingUp,
   pickHero,
+  pickTopComingUp,
   pickStandingsLeague,
   rankFrom,
   type HomeFilter,
   type HomeFixture,
+  type HomeTopCandidate,
 } from '@/lib/home/model';
 import '@/components/league/competition-page.css';
 import '@/components/league/cup-page.css';
@@ -87,6 +88,8 @@ export interface HomePageProps {
   competitions: Record<number, HomeCompetitionMeta>;
   editorialOrder: number[];
   standings: HomeStandingsOption[];
+  /** The best-ranked upcoming matches for the "Upcoming" box (see src/lib/top-matches). */
+  topPool?: HomeTopCandidate[];
   labels: HomeLabels;
 }
 
@@ -253,6 +256,7 @@ export function HomePage({
   competitions,
   editorialOrder,
   standings,
+  topPool,
   labels,
 }: HomePageProps) {
   const { followedMatches, followedComps } = useFollows();
@@ -306,8 +310,8 @@ export function HomePage({
     [dayFixtures, now, prefs, rank],
   );
   const coming = useMemo(
-    () => pickComingUp(patched, day, hero?.id ?? null, now),
-    [patched, day, hero, now],
+    () => pickTopComingUp(topPool, patched, day, hero?.id ?? null, now),
+    [topPool, patched, day, hero, now],
   );
   const groups = useMemo(
     () => groupByCompetition(filterHome(dayFixtures, filter, now), followedComps, rank, priority),

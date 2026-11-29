@@ -18,6 +18,8 @@ import {
   filterFixtures,
   groupFixturesByDay,
   fixtureDayKey,
+  isFinishedStatus,
+  isListedFixture,
   type FixtureFilter,
   type TableSplit,
 } from '@/lib/competitions/template-model';
@@ -45,6 +47,18 @@ export interface CompetitionTabHashes {
   teams: string;
 }
 
+/**
+ * The "Upcoming" box chosen on the server (see src/lib/top-matches): fixture ids in display order,
+ * the cards that belong to other competitions, and the competition line for those cards.
+ */
+export interface CompetitionTopMatches {
+  order: number[];
+  elsewhere: FixtureWithTeams[];
+  kinds: Record<number, string>;
+}
+
+const NO_FIXTURES: FixtureWithTeams[] = [];
+
 export interface CompetitionPageProps {
   locale: Locale;
   competitionId: number;
@@ -62,6 +76,7 @@ export interface CompetitionPageProps {
   hashes: CompetitionTabHashes;
   fixtures: FixtureWithTeams[];
   standings: StandingRow[];
+  topMatches?: CompetitionTopMatches;
   rounds: RoundInfo[];
   defaultRound: number;
   topScorers: TopPlayerRow[];
@@ -134,6 +149,7 @@ export function CompetitionPage({
   hashes,
   fixtures,
   standings,
+  topMatches,
   rounds,
   defaultRound,
   topScorers,
@@ -153,13 +169,31 @@ export function CompetitionPage({
 
   const now = useMemo(() => new Date(todayKey + 'T12:00:00Z'), [todayKey]);
   const featured = useMemo(() => pickFeaturedMatch(patched, now), [patched, now]);
+  const patchedElsewhere = usePatchedFixtures(topMatches?.elsewhere ?? NO_FIXTURES);
   const keyMatches = useMemo(() => {
     const keys = pickKeyMatches(patched, 3, now);
-    if (!featured) return keys;
-    const rest = keys.filter((f) => f.id !== featured.id);
-    const filled = rest.length >= 2 ? rest : keys;
-    return filled.slice(0, 3);
-  }, [patched, featured, now]);
+    const legacy = (() => {
+      if (!featured) return keys;
+      const rest = keys.filter((f) => f.id !== featured.id);
+      const filled = rest.length >= 2 ? rest : keys;
+      return filled.slice(0, 3);
+    })();
+    if (!topMatches) return legacy;
+    // Server order (best first); drop the hero and anything that has finished since.
+    const byId = new Map([...patched, ...patchedElsewhere].map((f) => [f.id, f]));
+    const ranked = topMatches.order
+      .map((id) => byId.get(id))
+      .filter(
+        (f): f is FixtureWithTeams =>
+          !!f &&
+          f.id !== featured?.id &&
+          isListedFixture(f.statusCode) &&
+          !isFinishedStatus(f.statusCode),
+      );
+    if (ranked.length >= 2) return ranked.slice(0, 3);
+    const seen = new Set(ranked.map((f) => f.id));
+    return [...ranked, ...legacy.filter((f) => !seen.has(f.id))].slice(0, 3);
+  }, [patched, patchedElsewhere, topMatches, featured, now]);
 
   const days = useMemo(() => uniqueDayKeys(patched, timeZone), [patched, timeZone]);
   const [day, setDay] = useState(() => defaultDayKey(patched, now));
@@ -251,7 +285,14 @@ export function CompetitionPage({
 
   const todayLabel = t('today');
   const upcomingHeading = t('upcoming');
-  const rail = <UpcomingRail fixtures={keyMatches} locale={locale} heading={upcomingHeading} />;
+  const rail = (
+    <UpcomingRail
+      fixtures={keyMatches}
+      locale={locale}
+      heading={upcomingHeading}
+      kinds={topMatches?.kinds}
+    />
+  );
 
   return (
     <div className={`pl pl-page ${mcFont.variable}`} data-pl-root data-season={seasonLabel}>

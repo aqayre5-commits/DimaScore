@@ -1,0 +1,2316 @@
+{
+  "now": "2026-11-28T22:29:00.000Z",
+  "fixtures": [
+    {
+      "id": 1584477,
+      "competitionId": 203,
+      "competitionType": "League",
+      "seasonYear": 2026,
+      "round": "Regular Season - 13",
+      "kickoffAt": "2026-11-29T10:30:00Z",
+      "statusCode": "NS",
+      "home": { "id": 6343, "countryCode": "TR", "isNational": false, "nameEn": "Çorum FK" },
+      "away": { "id": 7411, "countryCode": "TR", "isNational": false, "nameEn": "Kocaelispor" }
+    },
+    {
+      "id": 1550215,
+      "competitionId": 135,
+      "competitionType": "League",
+      "seasonYear": 2026,
+      "round": "Regular Season - 13",
+      "kickoffAt": "2026-11-29T11:30:00Z",
+      "statusCode": "NS",
+      "home": { "id": 494, "countryCode": "IT", "isNational": false, "nameEn": "Udinese" },
+      "away": { "id": 502, "countryCode": "IT", "isNational": false, "nameEn": "Fiorentina" }
+    },
+    {
+      "id": 1557480,
+      "competitionId": 39,
+      "competitionType": "League",
+      "seasonYear": 2026,
+      "round": "Regular Season - 12",
+      "kickoffAt": "2026-11-29T12:00:00Z",
+      "statusCode": "NS",
+      "home": { "id": 45, "countryCode": "GB-ENG", "isNational": false, "nameEn": "Everton" },
+      "away": { "id": 40, "countryCode": "GB-ENG", "isNational": false, "nameEn": "Liverpool" }
+    },
+    {
+      "id": 1570472,
+      "competitionId": 140,
+      "competitionType": "League",
+      "seasonYear": 2026,
+      "round": "Regular Season - 14",
+      "kickoffAt": "2026-11-29T13:00:00Z",
+      "statusCode": "NS",
+      "home": { "id": 532, "countryCode": "ES", "isNational": false, "nameEn": "Valencia" },
+      "away": { "id": 727, "countryCode": "ES", "isNational": false, "nameEn": "Osasuna" }
+    },
+    {
+      "id": 1584478,
+      "competitionId": 203,
+      "competitionType": "League",
+      "seasonYear": 2026,
+      "round": "Regular Season - 13",
+      "kickoffAt": "2026-11-29T13:00:00Z",
+      "statusCode": "NS",
+      "home": { "id": 3588, "countryCode": "TR", "isNational": false, "nameEn": "Eyüpspor" },
+      "away": { "id": 564, "countryCode": "TR", "isNational": false, "nameEn": "Başakşehir" }
+    },
+    {
+      "id": 1607479,
+      "competitionId": 202,
+      "competitionType": "Cup",
+      "seasonYear": 2026,
+      "round": "Regular Season - 9",
+      "kickoffAt": "2026-11-29T13:00:00Z",
+      "statusCode": "NS",
+      "home": { "id": 1191, "countryCode": "TN", "isNational": false, "nameEn": "CS Hammam-Lif" },
+      "away": { "id": 10625, "countryCode": "TN", "isNational": false, "nameEn": "Olympique Béja" }
+    },
+    {
+      "id": 1607480,
+      "competitionId": 202,
+      "competitionType": "Cup",
+      "seasonYear": 2026,
+      "round": "Regular Season - 9",
+      "kickoffAt": "2026-11-29T13:00:00Z",
+      "statusCode": "NS",
+      "home": {
+        "id": 18284,
+        "countryCode": "TN",
+        "isNational": false,
+        "nameEn": "Jeunesse Sportive Omrane"
+      },
+      "away": { "id": 992, "countryCode": "TN", "isNational": false, "nameEn": "US Monastirienne" }
+    },
+    {
+      "id": 1647676,
+      "competitionId": 12,
+      "competitionType": "Cup",
+      "seasonYear": 2026,
+      "round": "Regular season - 1",
+      "kickoffAt": "2026-11-29T13:00:00Z",
+      "statusCode": "NS",
+      "home": { "id": 6432, "countryCode": "TZ", "isNational": false, "nameEn": "Simba" },
+      "away": { "id": 2700, "countryCode": "ZA", "isNational": false, "nameEn": "Orlando Pirates" }
+    },
+    {
+      "id": 1647723,
+      "competitionId": 20,
+      "competitionType": "Cup",
+      "seasonYear": 2026,
+      "round": "Caf Confederation Cup - 1",
+      "kickoffAt": "2026-11-29T13:00:00Z",
+      "statusCode": "NS",
+      "home": { "id": 8064, "countryCode": "CD", "isNational": false, "nameEn": "Maniema Union" },
+      "away": {
+        "id": 24353,
+        "countryCode": "TZ",
+        "isNational": false,
+        "nameEn": "Singida Black Stars"
+      }
+    },
+    {
+      "id": 1550213,
+      "competitionId": 135,
+      "competitionType": "League",
+      "seasonYear": 2026,
+      "round": "Regular Season - 13",
+      "kickoffAt": "2026-11-29T14:00:00Z",
+      "statusCode": "NS",
+      "home": { "id": 488, "countryCode": "IT", "isNational": false, "nameEn": "Sassuolo" },
+      "away": { "id": 492, "countryCode": "IT", "isNational": false, "nameEn": "Napoli" }
+    },
+    {
+      "id": 1552829,
+      "competitionId": 61,
+      "competitionType": "League",
+      "seasonYear": 2026,
+      "round": "Regular Season - 12",
+      "kickoffAt": "2026-11-29T14:00:00Z",
+      "statusCode": "NS",
+      "home": { "id": 108, "countryCode": "FR", "isNational": false, "nameEn": "Auxerre" },
+      "away": { "id": 81, "countryCode": "FR", "isNational": false, "nameEn": "Marseille" }
+    },
+    {
+      "id": 1557478,
+      "competitionId": 39,
+      "competitionType": "League",
+      "seasonYear": 2026,
+      "round": "Regular Season - 12",
+      "kickoffAt": "2026-11-29T14:05:00Z",
+      "statusCode": "NS",
+      "home": { "id": 51, "countryCode": "GB-ENG", "isNational": false, "nameEn": "Brighton" },
+      "away": { "id": 34, "countryCode": "GB-ENG", "isNational": false, "nameEn": "Newcastle" }
+    },
+    {
+      "id": 1557479,
+      "competitionId": 39,
+      "competitionType": "League",
+      "seasonYear": 2026,
+      "round": "Regular Season - 12",
+      "kickoffAt": "2026-11-29T14:05:00Z",
+      "statusCode": "NS",
+      "home": {
+        "id": 52,
+        "countryCode": "GB-ENG",
+        "isNational": false,
+        "nameEn": "Crystal Palace"
+      },
+      "away": { "id": 64, "countryCode": "GB-ENG", "isNational": false, "nameEn": "Hull City" }
+    },
+    {
+      "id": 1557481,
+      "competitionId": 39,
+      "competitionType": "League",
+      "seasonYear": 2026,
+      "round": "Regular Season - 12",
+      "kickoffAt": "2026-11-29T14:05:00Z",
+      "statusCode": "NS",
+      "home": { "id": 36, "countryCode": "GB-ENG", "isNational": false, "nameEn": "Fulham" },
+      "away": { "id": 35, "countryCode": "GB-ENG", "isNational": false, "nameEn": "Bournemouth" }
+    },
+    {
+      "id": 1557486,
+      "competitionId": 39,
+      "competitionType": "League",
+      "seasonYear": 2026,
+      "round": "Regular Season - 12",
+      "kickoffAt": "2026-11-29T14:05:00Z",
+      "statusCode": "NS",
+      "home": { "id": 746, "countryCode": "GB-ENG", "isNational": false, "nameEn": "Sunderland" },
+      "away": { "id": 47, "countryCode": "GB-ENG", "isNational": false, "nameEn": "Tottenham" }
+    },
+    {
+      "id": 1575233,
+      "competitionId": 78,
+      "competitionType": "League",
+      "seasonYear": 2026,
+      "round": "Regular Season - 11",
+      "kickoffAt": "2026-11-29T14:30:00Z",
+      "statusCode": "NS",
+      "home": { "id": 160, "countryCode": "DE", "isNational": false, "nameEn": "SC Freiburg" },
+      "away": { "id": 173, "countryCode": "DE", "isNational": false, "nameEn": "RB Leipzig" }
+    },
+    {
+      "id": 1641228,
+      "competitionId": 201,
+      "competitionType": "Cup",
+      "seasonYear": 2026,
+      "round": "Regular Season - 10",
+      "kickoffAt": "2026-11-29T15:00:00Z",
+      "statusCode": "NS",
+      "home": { "id": 3451, "countryCode": "MA", "isNational": false, "nameEn": "El Massira" },
+      "away": {
+        "id": 3450,
+        "countryCode": "MA",
+        "isNational": false,
+        "nameEn": "Chabab Ben Guerir"
+      }
+    },
+    {
+      "id": 1641229,
+      "competitionId": 201,
+      "competitionType": "Cup",
+      "seasonYear": 2026,
+      "round": "Regular Season - 10",
+      "kickoffAt": "2026-11-29T15:00:00Z",
+      "statusCode": "NS",
+      "home": { "id": 3456, "countryCode": "MA", "isNational": false, "nameEn": "Riadi Salmi" },
+      "away": {
+        "id": 6387,
+        "countryCode": "MA",
+        "isNational": false,
+        "nameEn": "Chabab Mohammédia"
+      }
+    },
+    {
+      "id": 1570465,
+      "competitionId": 140,
+      "competitionType": "League",
+      "seasonYear": 2026,
+      "round": "Regular Season - 14",
+      "kickoffAt": "2026-11-29T15:15:00Z",
+      "statusCode": "NS",
+      "home": {
+        "id": 544,
+        "countryCode": "ES",
+        "isNational": false,
+        "nameEn": "Deportivo La Coruna"
+      },
+      "away": { "id": 529, "countryCode": "ES", "isNational": false, "nameEn": "Barcelona" }
+    },
+    {
+      "id": 1584479,
+      "competitionId": 203,
+      "competitionType": "League",
+      "seasonYear": 2026,
+      "round": "Regular Season - 13",
+      "kickoffAt": "2026-11-29T16:00:00Z",
+      "statusCode": "NS",
+      "home": { "id": 611, "countryCode": "TR", "isNational": false, "nameEn": "Fenerbahçe" },
+      "away": { "id": 1009, "countryCode": "TR", "isNational": false, "nameEn": "Erzurumspor FK" }
+    },
+    {
+      "id": 1647674,
+      "competitionId": 12,
+      "competitionType": "Cup",
+      "seasonYear": 2026,
+      "round": "Regular season - 1",
+      "kickoffAt": "2026-11-29T16:00:00Z",
+      "statusCode": "NS",
+      "home": { "id": 4922, "countryCode": "AO", "isNational": false, "nameEn": "Petro de Luanda" },
+      "away": { "id": 6427, "countryCode": "MR", "isNational": false, "nameEn": "Nouadhibou" }
+    },
+    {
+      "id": 1647719,
+      "competitionId": 20,
+      "competitionType": "Cup",
+      "seasonYear": 2026,
+      "round": "Caf Confederation Cup - 1",
+      "kickoffAt": "2026-11-29T16:00:00Z",
+      "statusCode": "NS",
+      "home": { "id": 1577, "countryCode": "EG", "isNational": false, "nameEn": "Al Ahly" },
+      "away": { "id": 4913, "countryCode": "AO", "isNational": false, "nameEn": "1º de Agosto" }
+    },
+    {
+      "id": 1647721,
+      "competitionId": 20,
+      "competitionType": "Cup",
+      "seasonYear": 2026,
+      "round": "Caf Confederation Cup - 1",
+      "kickoffAt": "2026-11-29T16:00:00Z",
+      "statusCode": "NS",
+      "home": { "id": 983, "countryCode": "TN", "isNational": false, "nameEn": "CS Sfaxien" },
+      "away": {
+        "id": 19859,
+        "countryCode": "MZ",
+        "isNational": false,
+        "nameEn": "Black Bulls Maputo"
+      }
+    },
+    {
+      "id": 1552836,
+      "competitionId": 61,
+      "competitionType": "League",
+      "seasonYear": 2026,
+      "round": "Regular Season - 12",
+      "kickoffAt": "2026-11-29T16:15:00Z",
+      "statusCode": "NS",
+      "home": { "id": 96, "countryCode": "FR", "isNational": false, "nameEn": "Toulouse" },
+      "away": { "id": 94, "countryCode": "FR", "isNational": false, "nameEn": "Rennes" }
+    },
+    {
+      "id": 1557477,
+      "competitionId": 39,
+      "competitionType": "League",
+      "seasonYear": 2026,
+      "round": "Regular Season - 12",
+      "kickoffAt": "2026-11-29T16:30:00Z",
+      "statusCode": "NS",
+      "home": { "id": 42, "countryCode": "GB-ENG", "isNational": false, "nameEn": "Arsenal" },
+      "away": {
+        "id": 50,
+        "countryCode": "GB-ENG",
+        "isNational": false,
+        "nameEn": "Manchester City"
+      }
+    },
+    {
+      "id": 1575232,
+      "competitionId": 78,
+      "competitionType": "League",
+      "seasonYear": 2026,
+      "round": "Regular Season - 11",
+      "kickoffAt": "2026-11-29T16:30:00Z",
+      "statusCode": "NS",
+      "home": { "id": 167, "countryCode": "DE", "isNational": false, "nameEn": "1899 Hoffenheim" },
+      "away": { "id": 170, "countryCode": "DE", "isNational": false, "nameEn": "FC Augsburg" }
+    },
+    {
+      "id": 1550207,
+      "competitionId": 135,
+      "competitionType": "League",
+      "seasonYear": 2026,
+      "round": "Regular Season - 13",
+      "kickoffAt": "2026-11-29T17:00:00Z",
+      "statusCode": "NS",
+      "home": { "id": 497, "countryCode": "IT", "isNational": false, "nameEn": "AS Roma" },
+      "away": { "id": 1579, "countryCode": "IT", "isNational": false, "nameEn": "Monza" }
+    },
+    {
+      "id": 1570464,
+      "competitionId": 140,
+      "competitionType": "League",
+      "seasonYear": 2026,
+      "round": "Regular Season - 14",
+      "kickoffAt": "2026-11-29T17:30:00Z",
+      "statusCode": "NS",
+      "home": { "id": 538, "countryCode": "ES", "isNational": false, "nameEn": "Celta Vigo" },
+      "away": { "id": 533, "countryCode": "ES", "isNational": false, "nameEn": "Villarreal" }
+    },
+    {
+      "id": 1641231,
+      "competitionId": 201,
+      "competitionType": "Cup",
+      "seasonYear": 2026,
+      "round": "Regular Season - 10",
+      "kickoffAt": "2026-11-29T18:00:00Z",
+      "statusCode": "NS",
+      "home": { "id": 1075, "countryCode": "MA", "isNational": false, "nameEn": "Mouloudia Oujda" },
+      "away": { "id": 975, "countryCode": "MA", "isNational": false, "nameEn": "Olympique Safi" }
+    },
+    {
+      "id": 1641234,
+      "competitionId": 201,
+      "competitionType": "Cup",
+      "seasonYear": 2026,
+      "round": "Regular Season - 10",
+      "kickoffAt": "2026-11-29T18:00:00Z",
+      "statusCode": "NS",
+      "home": {
+        "id": 25058,
+        "countryCode": "MA",
+        "isNational": false,
+        "nameEn": "Yacoub El Mansour"
+      },
+      "away": {
+        "id": 3452,
+        "countryCode": "MA",
+        "isNational": false,
+        "nameEn": "Ittihad Khemisset"
+      }
+    },
+    {
+      "id": 1575230,
+      "competitionId": 78,
+      "competitionType": "League",
+      "seasonYear": 2026,
+      "round": "Regular Season - 11",
+      "kickoffAt": "2026-11-29T18:30:00Z",
+      "statusCode": "NS",
+      "home": {
+        "id": 165,
+        "countryCode": "DE",
+        "isNational": false,
+        "nameEn": "Borussia Dortmund"
+      },
+      "away": { "id": 168, "countryCode": "DE", "isNational": false, "nameEn": "Bayer Leverkusen" }
+    },
+    {
+      "id": 1647671,
+      "competitionId": 12,
+      "competitionType": "Cup",
+      "seasonYear": 2026,
+      "round": "Regular season - 1",
+      "kickoffAt": "2026-11-29T19:00:00Z",
+      "statusCode": "NS",
+      "home": {
+        "id": 5237,
+        "countryCode": "SD",
+        "isNational": false,
+        "nameEn": "Al Hilal Omdurman"
+      },
+      "away": { "id": 4417, "countryCode": "GN", "isNational": false, "nameEn": "Horoya" }
+    },
+    {
+      "id": 1647725,
+      "competitionId": 20,
+      "competitionType": "Cup",
+      "seasonYear": 2026,
+      "round": "Caf Confederation Cup - 1",
+      "kickoffAt": "2026-11-29T19:00:00Z",
+      "statusCode": "NS",
+      "home": { "id": 910, "countryCode": "DZ", "isNational": false, "nameEn": "USM Alger" },
+      "away": { "id": 12677, "countryCode": "ML", "isNational": false, "nameEn": "Réal Bamako" }
+    },
+    {
+      "id": 1550209,
+      "competitionId": 135,
+      "competitionType": "League",
+      "seasonYear": 2026,
+      "round": "Regular Season - 13",
+      "kickoffAt": "2026-11-29T19:45:00Z",
+      "statusCode": "NS",
+      "home": { "id": 895, "countryCode": "IT", "isNational": false, "nameEn": "Como" },
+      "away": { "id": 496, "countryCode": "IT", "isNational": false, "nameEn": "Juventus" }
+    },
+    {
+      "id": 1552833,
+      "competitionId": 61,
+      "competitionType": "League",
+      "seasonYear": 2026,
+      "round": "Regular Season - 12",
+      "kickoffAt": "2026-11-29T19:45:00Z",
+      "statusCode": "NS",
+      "home": { "id": 80, "countryCode": "FR", "isNational": false, "nameEn": "Lyon" },
+      "away": { "id": 91, "countryCode": "FR", "isNational": false, "nameEn": "Monaco" }
+    },
+    {
+      "id": 1570471,
+      "competitionId": 140,
+      "competitionType": "League",
+      "seasonYear": 2026,
+      "round": "Regular Season - 14",
+      "kickoffAt": "2026-11-29T20:00:00Z",
+      "statusCode": "NS",
+      "home": { "id": 548, "countryCode": "ES", "isNational": false, "nameEn": "Real Sociedad" },
+      "away": { "id": 536, "countryCode": "ES", "isNational": false, "nameEn": "Sevilla" }
+    },
+    {
+      "id": 1651747,
+      "competitionId": 200,
+      "competitionType": "League",
+      "seasonYear": 2026,
+      "round": "Regular Season - 8",
+      "kickoffAt": "2026-11-29T20:00:00Z",
+      "statusCode": "NS",
+      "home": { "id": 14806, "countryCode": "MA", "isNational": false, "nameEn": "UTS Rabat" },
+      "away": { "id": 971, "countryCode": "MA", "isNational": false, "nameEn": "Kawkab Marrakech" }
+    },
+    {
+      "id": 1653241,
+      "competitionId": 587,
+      "competitionType": "Cup",
+      "seasonYear": 2026,
+      "round": "Round of 32",
+      "kickoffAt": "2026-11-30T12:30:00Z",
+      "statusCode": "NS",
+      "home": { "id": 17945, "countryCode": "HR", "isNational": true, "nameEn": "Croatia U17" },
+      "away": { "id": 21212, "countryCode": "UY", "isNational": true, "nameEn": "Uruguay U17" }
+    },
+    {
+      "id": 1653242,
+      "competitionId": 587,
+      "competitionType": "Cup",
+      "seasonYear": 2026,
+      "round": "Round of 32",
+      "kickoffAt": "2026-11-30T12:30:00Z",
+      "statusCode": "NS",
+      "home": { "id": 12510, "countryCode": "IT", "isNational": true, "nameEn": "Italy U17" },
+      "away": { "id": 12521, "countryCode": "TJ", "isNational": true, "nameEn": "Tajikistan U17" }
+    },
+    {
+      "id": 1611460,
+      "competitionId": 186,
+      "competitionType": "Cup",
+      "seasonYear": 2026,
+      "round": "Regular Season - 11",
+      "kickoffAt": "2026-11-30T13:00:00Z",
+      "statusCode": "NS",
+      "home": { "id": 909, "countryCode": "DZ", "isNational": false, "nameEn": "US Biskra" },
+      "away": { "id": 10777, "countryCode": "DZ", "isNational": false, "nameEn": "MB Rouisset" }
+    },
+    {
+      "id": 1611462,
+      "competitionId": 186,
+      "competitionType": "Cup",
+      "seasonYear": 2026,
+      "round": "Regular Season - 11",
+      "kickoffAt": "2026-11-30T13:00:00Z",
+      "statusCode": "NS",
+      "home": { "id": 20699, "countryCode": "DZ", "isNational": false, "nameEn": "JS El Biar" },
+      "away": { "id": 931, "countryCode": "DZ", "isNational": false, "nameEn": "ASO Chlef" }
+    },
+    {
+      "id": 1611463,
+      "competitionId": 186,
+      "competitionType": "Cup",
+      "seasonYear": 2026,
+      "round": "Regular Season - 11",
+      "kickoffAt": "2026-11-30T13:00:00Z",
+      "statusCode": "NS",
+      "home": { "id": 10752, "countryCode": "DZ", "isNational": false, "nameEn": "Khenchela" },
+      "away": { "id": 905, "countryCode": "DZ", "isNational": false, "nameEn": "ES Setif" }
+    },
+    {
+      "id": 1653243,
+      "competitionId": 587,
+      "competitionType": "Cup",
+      "seasonYear": 2026,
+      "round": "Round of 32",
+      "kickoffAt": "2026-11-30T13:00:00Z",
+      "statusCode": "NS",
+      "home": { "id": 12502, "countryCode": "BR", "isNational": true, "nameEn": "Brazil U17" },
+      "away": { "id": 27742, "countryCode": "MZ", "isNational": false, "nameEn": "Mozambique U17" }
+    },
+    {
+      "id": 1653244,
+      "competitionId": 587,
+      "competitionType": "Cup",
+      "seasonYear": 2026,
+      "round": "Round of 32",
+      "kickoffAt": "2026-11-30T13:30:00Z",
+      "statusCode": "NS",
+      "home": { "id": 17942, "countryCode": "BE", "isNational": true, "nameEn": "Belgium U17" },
+      "away": { "id": 21444, "countryCode": "SA", "isNational": true, "nameEn": "Saudi Arabia U17" }
+    },
+    {
+      "id": 1653245,
+      "competitionId": 587,
+      "competitionType": "Cup",
+      "seasonYear": 2026,
+      "round": "Round of 32",
+      "kickoffAt": "2026-11-30T14:30:00Z",
+      "statusCode": "NS",
+      "home": {
+        "id": 17972,
+        "countryCode": "IE",
+        "isNational": true,
+        "nameEn": "Republic of Ireland U17"
+      },
+      "away": {
+        "id": 25818,
+        "countryCode": "CI",
+        "isNational": true,
+        "nameEn": "Côte d'Ivoire U17"
+      }
+    },
+    {
+      "id": 1653246,
+      "competitionId": 587,
+      "competitionType": "Cup",
+      "seasonYear": 2026,
+      "round": "Round of 32",
+      "kickoffAt": "2026-11-30T15:00:00Z",
+      "statusCode": "NS",
+      "home": { "id": 25551, "countryCode": "MX", "isNational": true, "nameEn": "Mexico U17" },
+      "away": { "id": 12500, "countryCode": "AR", "isNational": true, "nameEn": "Argentina U17" }
+    },
+    {
+      "id": 1653247,
+      "competitionId": 587,
+      "competitionType": "Cup",
+      "seasonYear": 2026,
+      "round": "Round of 32",
+      "kickoffAt": "2026-11-30T15:30:00Z",
+      "statusCode": "NS",
+      "home": { "id": 12505, "countryCode": "CL", "isNational": true, "nameEn": "Chile U17" },
+      "away": { "id": 21302, "countryCode": "MA", "isNational": true, "nameEn": "Morocco U17" }
+    },
+    {
+      "id": 1653248,
+      "competitionId": 587,
+      "competitionType": "Cup",
+      "seasonYear": 2026,
+      "round": "Round of 32",
+      "kickoffAt": "2026-11-30T15:30:00Z",
+      "statusCode": "NS",
+      "home": { "id": 12520, "countryCode": "ES", "isNational": true, "nameEn": "Spain U17" },
+      "away": { "id": 21446, "countryCode": "UZ", "isNational": true, "nameEn": "Uzbekistan U17" }
+    },
+    {
+      "id": 1584481,
+      "competitionId": 203,
+      "competitionType": "League",
+      "seasonYear": 2026,
+      "round": "Regular Season - 13",
+      "kickoffAt": "2026-11-30T16:00:00Z",
+      "statusCode": "NS",
+      "home": { "id": 994, "countryCode": "TR", "isNational": false, "nameEn": "Göztepe" },
+      "away": { "id": 998, "countryCode": "TR", "isNational": false, "nameEn": "Trabzonspor" }
+    },
+    {
+      "id": 1550212,
+      "competitionId": 135,
+      "competitionType": "League",
+      "seasonYear": 2026,
+      "round": "Regular Season - 13",
+      "kickoffAt": "2026-11-30T17:30:00Z",
+      "statusCode": "NS",
+      "home": { "id": 867, "countryCode": "IT", "isNational": false, "nameEn": "Lecce" },
+      "away": { "id": 499, "countryCode": "IT", "isNational": false, "nameEn": "Atalanta" }
+    },
+    {
+      "id": 1584476,
+      "competitionId": 203,
+      "competitionType": "League",
+      "seasonYear": 2026,
+      "round": "Regular Season - 13",
+      "kickoffAt": "2026-11-30T18:00:00Z",
+      "statusCode": "NS",
+      "home": { "id": 549, "countryCode": "TR", "isNational": false, "nameEn": "Beşiktaş" },
+      "away": { "id": 645, "countryCode": "TR", "isNational": false, "nameEn": "Galatasaray" }
+    },
+    {
+      "id": 1550208,
+      "competitionId": 135,
+      "competitionType": "League",
+      "seasonYear": 2026,
+      "round": "Regular Season - 13",
+      "kickoffAt": "2026-11-30T19:45:00Z",
+      "statusCode": "NS",
+      "home": { "id": 490, "countryCode": "IT", "isNational": false, "nameEn": "Cagliari" },
+      "away": { "id": 489, "countryCode": "IT", "isNational": false, "nameEn": "AC Milan" }
+    },
+    {
+      "id": 1570467,
+      "competitionId": 140,
+      "competitionType": "League",
+      "seasonYear": 2026,
+      "round": "Regular Season - 14",
+      "kickoffAt": "2026-11-30T20:00:00Z",
+      "statusCode": "NS",
+      "home": { "id": 540, "countryCode": "ES", "isNational": false, "nameEn": "Espanyol" },
+      "away": { "id": 546, "countryCode": "ES", "isNational": false, "nameEn": "Getafe" }
+    },
+    {
+      "id": 1651748,
+      "competitionId": 200,
+      "competitionType": "League",
+      "seasonYear": 2026,
+      "round": "Regular Season - 8",
+      "kickoffAt": "2026-11-30T20:00:00Z",
+      "statusCode": "NS",
+      "home": { "id": 974, "countryCode": "MA", "isNational": false, "nameEn": "Ittihad Tanger" },
+      "away": { "id": 973, "countryCode": "MA", "isNational": false, "nameEn": "Hassania Agadir" }
+    },
+    {
+      "id": 1653249,
+      "competitionId": 587,
+      "competitionType": "Cup",
+      "seasonYear": 2026,
+      "round": "Round of 32",
+      "kickoffAt": "2026-12-01T12:30:00Z",
+      "statusCode": "NS",
+      "home": { "id": 12501, "countryCode": "AU", "isNational": true, "nameEn": "Australia U17" },
+      "away": { "id": 12518, "countryCode": "SN", "isNational": true, "nameEn": "Senegal U17" }
+    },
+    {
+      "id": 1653250,
+      "competitionId": 587,
+      "competitionType": "Cup",
+      "seasonYear": 2026,
+      "round": "Round of 32",
+      "kickoffAt": "2026-12-01T12:30:00Z",
+      "statusCode": "NS",
+      "home": { "id": 21298, "countryCode": "ML", "isNational": true, "nameEn": "Mali U17" },
+      "away": {
+        "id": 20993,
+        "countryCode": "DO",
+        "isNational": false,
+        "nameEn": "Dominican Republic U17"
+      }
+    },
+    {
+      "id": 1611464,
+      "competitionId": 186,
+      "competitionType": "Cup",
+      "seasonYear": 2026,
+      "round": "Regular Season - 11",
+      "kickoffAt": "2026-12-01T13:00:00Z",
+      "statusCode": "NS",
+      "home": {
+        "id": 10780,
+        "countryCode": "DZ",
+        "isNational": false,
+        "nameEn": "Olympique Akbou"
+      },
+      "away": { "id": 10715, "countryCode": "DZ", "isNational": false, "nameEn": "Témouchent" }
+    },
+    {
+      "id": 1653251,
+      "competitionId": 587,
+      "competitionType": "Cup",
+      "seasonYear": 2026,
+      "round": "Round of 32",
+      "kickoffAt": "2026-12-01T13:00:00Z",
+      "statusCode": "NS",
+      "home": {
+        "id": 12512,
+        "countryCode": "KR",
+        "isNational": true,
+        "nameEn": "Korea Republic U17"
+      },
+      "away": { "id": 12511, "countryCode": "JP", "isNational": true, "nameEn": "Japan U17" }
+    },
+    {
+      "id": 1653252,
+      "competitionId": 587,
+      "competitionType": "Cup",
+      "seasonYear": 2026,
+      "round": "Round of 32",
+      "kickoffAt": "2026-12-01T13:30:00Z",
+      "statusCode": "NS",
+      "home": { "id": 17977, "countryCode": "RS", "isNational": false, "nameEn": "Serbia U17" },
+      "away": { "id": 21449, "countryCode": "CN", "isNational": true, "nameEn": "China PR U17" }
+    },
+    {
+      "id": 1653253,
+      "competitionId": 587,
+      "competitionType": "Cup",
+      "seasonYear": 2026,
+      "round": "Round of 32",
+      "kickoffAt": "2026-12-01T14:30:00Z",
+      "statusCode": "NS",
+      "home": { "id": 17956, "countryCode": "GR", "isNational": false, "nameEn": "Greece U17" },
+      "away": { "id": 12506, "countryCode": "EC", "isNational": true, "nameEn": "Ecuador U17" }
+    },
+    {
+      "id": 1653254,
+      "competitionId": 587,
+      "competitionType": "Cup",
+      "seasonYear": 2026,
+      "round": "Round of 32",
+      "kickoffAt": "2026-12-01T15:00:00Z",
+      "statusCode": "NS",
+      "home": { "id": 25819, "countryCode": "EG", "isNational": true, "nameEn": "Egypt U17" },
+      "away": { "id": 20527, "countryCode": "CO", "isNational": true, "nameEn": "Colombia U17" }
+    },
+    {
+      "id": 1653255,
+      "competitionId": 587,
+      "competitionType": "Cup",
+      "seasonYear": 2026,
+      "round": "Round of 32",
+      "kickoffAt": "2026-12-01T15:30:00Z",
+      "statusCode": "NS",
+      "home": { "id": 12507, "countryCode": "FR", "isNational": true, "nameEn": "France U17" },
+      "away": { "id": 25821, "countryCode": "UG", "isNational": true, "nameEn": "Uganda U17" }
+    },
+    {
+      "id": 1653256,
+      "competitionId": 587,
+      "competitionType": "Cup",
+      "seasonYear": 2026,
+      "round": "Round of 32",
+      "kickoffAt": "2026-12-01T15:30:00Z",
+      "statusCode": "NS",
+      "home": { "id": 21213, "countryCode": "VE", "isNational": true, "nameEn": "Venezuela U17" },
+      "away": { "id": 21295, "countryCode": "DZ", "isNational": true, "nameEn": "Algeria U17" }
+    },
+    {
+      "id": 1611459,
+      "competitionId": 186,
+      "competitionType": "Cup",
+      "seasonYear": 2026,
+      "round": "Regular Season - 11",
+      "kickoffAt": "2026-12-01T16:00:00Z",
+      "statusCode": "NS",
+      "home": { "id": 10792, "countryCode": "DZ", "isNational": false, "nameEn": "Ben Aknoun" },
+      "away": { "id": 907, "countryCode": "DZ", "isNational": false, "nameEn": "MC Oran" }
+    },
+    {
+      "id": 1611465,
+      "competitionId": 186,
+      "competitionType": "Cup",
+      "seasonYear": 2026,
+      "round": "Regular Season - 11",
+      "kickoffAt": "2026-12-01T16:00:00Z",
+      "statusCode": "NS",
+      "home": { "id": 914, "countryCode": "DZ", "isNational": false, "nameEn": "JS Saoura" },
+      "away": { "id": 918, "countryCode": "DZ", "isNational": false, "nameEn": "JS Kabylie" }
+    },
+    {
+      "id": 1651659,
+      "competitionId": 143,
+      "competitionType": "Cup",
+      "seasonYear": 2026,
+      "round": "Round of 64",
+      "kickoffAt": "2026-12-01T18:00:00Z",
+      "statusCode": "NS",
+      "home": { "id": 9742, "countryCode": null, "isNational": false, "nameEn": "Antequera" },
+      "away": { "id": 539, "countryCode": "ES", "isNational": false, "nameEn": "Levante" }
+    },
+    {
+      "id": 1651677,
+      "competitionId": 143,
+      "competitionType": "Cup",
+      "seasonYear": 2026,
+      "round": "Round of 64",
+      "kickoffAt": "2026-12-01T18:00:00Z",
+      "statusCode": "NS",
+      "home": { "id": 22136, "countryCode": null, "isNational": false, "nameEn": "Reddis" },
+      "away": { "id": 4665, "countryCode": "ES", "isNational": false, "nameEn": "Racing Santander" }
+    },
+    {
+      "id": 1651669,
+      "competitionId": 143,
+      "competitionType": "Cup",
+      "seasonYear": 2026,
+      "round": "Round of 64",
+      "kickoffAt": "2026-12-01T18:30:00Z",
+      "statusCode": "NS",
+      "home": { "id": 726, "countryCode": null, "isNational": false, "nameEn": "Huesca" },
+      "away": { "id": 547, "countryCode": "ES", "isNational": false, "nameEn": "Girona" }
+    },
+    {
+      "id": 1651656,
+      "competitionId": 143,
+      "competitionType": "Cup",
+      "seasonYear": 2026,
+      "round": "Round of 64",
+      "kickoffAt": "2026-12-01T19:00:00Z",
+      "statusCode": "NS",
+      "home": { "id": 722, "countryCode": null, "isNational": false, "nameEn": "Albacete" },
+      "away": { "id": 534, "countryCode": null, "isNational": false, "nameEn": "Las Palmas" }
+    },
+    {
+      "id": 1651673,
+      "competitionId": 143,
+      "competitionType": "Cup",
+      "seasonYear": 2026,
+      "round": "Round of 64",
+      "kickoffAt": "2026-12-01T19:00:00Z",
+      "statusCode": "NS",
+      "home": { "id": 4907, "countryCode": null, "isNational": false, "nameEn": "Ponferradina" },
+      "away": { "id": 8157, "countryCode": null, "isNational": false, "nameEn": "FC Andorra" }
+    },
+    {
+      "id": 1557491,
+      "competitionId": 39,
+      "competitionType": "League",
+      "seasonYear": 2026,
+      "round": "Regular Season - 13",
+      "kickoffAt": "2026-12-01T20:00:00Z",
+      "statusCode": "NS",
+      "home": { "id": 1346, "countryCode": "GB-ENG", "isNational": false, "nameEn": "Coventry" },
+      "away": { "id": 57, "countryCode": "GB-ENG", "isNational": false, "nameEn": "Ipswich" }
+    },
+    {
+      "id": 1651663,
+      "competitionId": 143,
+      "competitionType": "Cup",
+      "seasonYear": 2026,
+      "round": "Round of 64",
+      "kickoffAt": "2026-12-01T20:00:00Z",
+      "statusCode": "NS",
+      "home": {
+        "id": 24612,
+        "countryCode": null,
+        "isNational": false,
+        "nameEn": "Extremadura 1924"
+      },
+      "away": { "id": 543, "countryCode": "ES", "isNational": false, "nameEn": "Real Betis" }
+    },
+    {
+      "id": 1651664,
+      "competitionId": 143,
+      "competitionType": "Cup",
+      "seasonYear": 2026,
+      "round": "Round of 64",
+      "kickoffAt": "2026-12-01T20:00:00Z",
+      "statusCode": "NS",
+      "home": { "id": 593, "countryCode": null, "isNational": false, "nameEn": "Europa Fc" },
+      "away": { "id": 728, "countryCode": "ES", "isNational": false, "nameEn": "Rayo Vallecano" }
+    },
+    {
+      "id": 1651668,
+      "competitionId": 143,
+      "competitionType": "Cup",
+      "seasonYear": 2026,
+      "round": "Round of 64",
+      "kickoffAt": "2026-12-01T20:00:00Z",
+      "statusCode": "NS",
+      "home": { "id": 5262, "countryCode": null, "isNational": false, "nameEn": "FC Cartagena" },
+      "away": { "id": 797, "countryCode": "ES", "isNational": false, "nameEn": "Elche" }
+    },
+    {
+      "id": 1651672,
+      "competitionId": 143,
+      "competitionType": "Cup",
+      "seasonYear": 2026,
+      "round": "Round of 64",
+      "kickoffAt": "2026-12-01T20:00:00Z",
+      "statusCode": "NS",
+      "home": { "id": 717, "countryCode": null, "isNational": false, "nameEn": "Numancia" },
+      "away": { "id": 531, "countryCode": "ES", "isNational": false, "nameEn": "Athletic Club" }
+    },
+    {
+      "id": 1651681,
+      "competitionId": 143,
+      "competitionType": "Cup",
+      "seasonYear": 2026,
+      "round": "Round of 64",
+      "kickoffAt": "2026-12-01T20:00:00Z",
+      "statusCode": "NS",
+      "home": {
+        "id": 5264,
+        "countryCode": null,
+        "isNational": false,
+        "nameEn": "Gimnástica Torrelavega"
+      },
+      "away": { "id": 542, "countryCode": "ES", "isNational": false, "nameEn": "Alaves" }
+    }
+  ],
+  "standings": {
+    "39:2026": [
+      {
+        "teamId": 42,
+        "groupLabel": "Premier League",
+        "rank": 1,
+        "points": 28,
+        "played": 11,
+        "description": "Promotion - Champions League (League phase)"
+      },
+      {
+        "teamId": 51,
+        "groupLabel": "Premier League",
+        "rank": 2,
+        "points": 22,
+        "played": 11,
+        "description": "Promotion - Champions League (League phase)"
+      },
+      {
+        "teamId": 50,
+        "groupLabel": "Premier League",
+        "rank": 3,
+        "points": 22,
+        "played": 11,
+        "description": "Promotion - Champions League (League phase)"
+      },
+      {
+        "teamId": 40,
+        "groupLabel": "Premier League",
+        "rank": 4,
+        "points": 21,
+        "played": 11,
+        "description": "Promotion - Champions League (League phase)"
+      },
+      {
+        "teamId": 55,
+        "groupLabel": "Premier League",
+        "rank": 5,
+        "points": 20,
+        "played": 12,
+        "description": null
+      },
+      {
+        "teamId": 63,
+        "groupLabel": "Premier League",
+        "rank": 6,
+        "points": 20,
+        "played": 12,
+        "description": null
+      },
+      {
+        "teamId": 35,
+        "groupLabel": "Premier League",
+        "rank": 7,
+        "points": 18,
+        "played": 11,
+        "description": "Promotion - Europa League (League phase)"
+      },
+      {
+        "teamId": 49,
+        "groupLabel": "Premier League",
+        "rank": 8,
+        "points": 16,
+        "played": 12,
+        "description": null
+      },
+      {
+        "teamId": 45,
+        "groupLabel": "Premier League",
+        "rank": 9,
+        "points": 16,
+        "played": 11,
+        "description": null
+      },
+      {
+        "teamId": 47,
+        "groupLabel": "Premier League",
+        "rank": 10,
+        "points": 15,
+        "played": 11,
+        "description": null
+      },
+      {
+        "teamId": 66,
+        "groupLabel": "Premier League",
+        "rank": 11,
+        "points": 15,
+        "played": 12,
+        "description": null
+      },
+      {
+        "teamId": 64,
+        "groupLabel": "Premier League",
+        "rank": 12,
+        "points": 14,
+        "played": 11,
+        "description": null
+      },
+      {
+        "teamId": 34,
+        "groupLabel": "Premier League",
+        "rank": 13,
+        "points": 13,
+        "played": 11,
+        "description": null
+      },
+      {
+        "teamId": 65,
+        "groupLabel": "Premier League",
+        "rank": 14,
+        "points": 12,
+        "played": 12,
+        "description": null
+      },
+      {
+        "teamId": 57,
+        "groupLabel": "Premier League",
+        "rank": 15,
+        "points": 12,
+        "played": 12,
+        "description": null
+      },
+      {
+        "teamId": 1346,
+        "groupLabel": "Premier League",
+        "rank": 16,
+        "points": 12,
+        "played": 12,
+        "description": null
+      },
+      {
+        "teamId": 36,
+        "groupLabel": "Premier League",
+        "rank": 17,
+        "points": 11,
+        "played": 11,
+        "description": null
+      },
+      {
+        "teamId": 746,
+        "groupLabel": "Premier League",
+        "rank": 18,
+        "points": 9,
+        "played": 11,
+        "description": "Relegation - Championship"
+      },
+      {
+        "teamId": 33,
+        "groupLabel": "Premier League",
+        "rank": 19,
+        "points": 8,
+        "played": 12,
+        "description": "Relegation - Championship"
+      },
+      {
+        "teamId": 52,
+        "groupLabel": "Premier League",
+        "rank": 20,
+        "points": 7,
+        "played": 11,
+        "description": "Relegation - Championship"
+      }
+    ],
+    "140:2026": [
+      {
+        "teamId": 529,
+        "groupLabel": "Primera División",
+        "rank": 1,
+        "points": 36,
+        "played": 13,
+        "description": "Promotion - Champions League (League phase)"
+      },
+      {
+        "teamId": 530,
+        "groupLabel": "Primera División",
+        "rank": 2,
+        "points": 34,
+        "played": 14,
+        "description": "Promotion - Champions League (League phase)"
+      },
+      {
+        "teamId": 541,
+        "groupLabel": "Primera División",
+        "rank": 3,
+        "points": 33,
+        "played": 14,
+        "description": "Promotion - Champions League (League phase)"
+      },
+      {
+        "teamId": 543,
+        "groupLabel": "Primera División",
+        "rank": 4,
+        "points": 27,
+        "played": 14,
+        "description": "Promotion - Champions League (League phase)"
+      },
+      {
+        "teamId": 548,
+        "groupLabel": "Primera División",
+        "rank": 5,
+        "points": 22,
+        "played": 13,
+        "description": "Promotion - Europa League (League phase)"
+      },
+      {
+        "teamId": 4665,
+        "groupLabel": "Primera División",
+        "rank": 6,
+        "points": 20,
+        "played": 14,
+        "description": "Promotion - Conference League (Qualification)"
+      },
+      {
+        "teamId": 531,
+        "groupLabel": "Primera División",
+        "rank": 7,
+        "points": 19,
+        "played": 13,
+        "description": null
+      },
+      {
+        "teamId": 542,
+        "groupLabel": "Primera División",
+        "rank": 8,
+        "points": 19,
+        "played": 14,
+        "description": null
+      },
+      {
+        "teamId": 536,
+        "groupLabel": "Primera División",
+        "rank": 9,
+        "points": 19,
+        "played": 13,
+        "description": null
+      },
+      {
+        "teamId": 533,
+        "groupLabel": "Primera División",
+        "rank": 10,
+        "points": 15,
+        "played": 13,
+        "description": null
+      },
+      {
+        "teamId": 540,
+        "groupLabel": "Primera División",
+        "rank": 11,
+        "points": 15,
+        "played": 13,
+        "description": null
+      },
+      {
+        "teamId": 544,
+        "groupLabel": "Primera División",
+        "rank": 12,
+        "points": 15,
+        "played": 13,
+        "description": null
+      },
+      {
+        "teamId": 728,
+        "groupLabel": "Primera División",
+        "rank": 13,
+        "points": 15,
+        "played": 13,
+        "description": null
+      },
+      {
+        "teamId": 727,
+        "groupLabel": "Primera División",
+        "rank": 14,
+        "points": 15,
+        "played": 13,
+        "description": null
+      },
+      {
+        "teamId": 538,
+        "groupLabel": "Primera División",
+        "rank": 15,
+        "points": 13,
+        "played": 13,
+        "description": null
+      },
+      {
+        "teamId": 539,
+        "groupLabel": "Primera División",
+        "rank": 16,
+        "points": 12,
+        "played": 14,
+        "description": null
+      },
+      {
+        "teamId": 532,
+        "groupLabel": "Primera División",
+        "rank": 17,
+        "points": 12,
+        "played": 13,
+        "description": null
+      },
+      {
+        "teamId": 546,
+        "groupLabel": "Primera División",
+        "rank": 18,
+        "points": 12,
+        "played": 13,
+        "description": "Relegation - LaLiga2"
+      },
+      {
+        "teamId": 797,
+        "groupLabel": "Primera División",
+        "rank": 19,
+        "points": 11,
+        "played": 14,
+        "description": "Relegation - LaLiga2"
+      },
+      {
+        "teamId": 535,
+        "groupLabel": "Primera División",
+        "rank": 20,
+        "points": 5,
+        "played": 14,
+        "description": "Relegation - LaLiga2"
+      }
+    ],
+    "78:2026": [
+      {
+        "teamId": 165,
+        "groupLabel": "Bundesliga",
+        "rank": 1,
+        "points": 24,
+        "played": 10,
+        "description": "Champions League league stage"
+      },
+      {
+        "teamId": 157,
+        "groupLabel": "Bundesliga",
+        "rank": 2,
+        "points": 23,
+        "played": 11,
+        "description": "Champions League league stage"
+      },
+      {
+        "teamId": 160,
+        "groupLabel": "Bundesliga",
+        "rank": 3,
+        "points": 22,
+        "played": 10,
+        "description": "Champions League league stage"
+      },
+      {
+        "teamId": 173,
+        "groupLabel": "Bundesliga",
+        "rank": 4,
+        "points": 21,
+        "played": 10,
+        "description": "Champions League league stage"
+      },
+      {
+        "teamId": 168,
+        "groupLabel": "Bundesliga",
+        "rank": 5,
+        "points": 19,
+        "played": 10,
+        "description": "Europa League league stage"
+      },
+      {
+        "teamId": 162,
+        "groupLabel": "Bundesliga",
+        "rank": 6,
+        "points": 19,
+        "played": 11,
+        "description": "Qualifying"
+      },
+      {
+        "teamId": 169,
+        "groupLabel": "Bundesliga",
+        "rank": 7,
+        "points": 16,
+        "played": 11,
+        "description": null
+      },
+      {
+        "teamId": 172,
+        "groupLabel": "Bundesliga",
+        "rank": 8,
+        "points": 14,
+        "played": 11,
+        "description": null
+      },
+      {
+        "teamId": 192,
+        "groupLabel": "Bundesliga",
+        "rank": 9,
+        "points": 13,
+        "played": 11,
+        "description": null
+      },
+      {
+        "teamId": 185,
+        "groupLabel": "Bundesliga",
+        "rank": 10,
+        "points": 13,
+        "played": 11,
+        "description": null
+      },
+      {
+        "teamId": 164,
+        "groupLabel": "Bundesliga",
+        "rank": 11,
+        "points": 13,
+        "played": 11,
+        "description": null
+      },
+      {
+        "teamId": 1660,
+        "groupLabel": "Bundesliga",
+        "rank": 12,
+        "points": 13,
+        "played": 11,
+        "description": null
+      },
+      {
+        "teamId": 175,
+        "groupLabel": "Bundesliga",
+        "rank": 13,
+        "points": 13,
+        "played": 11,
+        "description": null
+      },
+      {
+        "teamId": 170,
+        "groupLabel": "Bundesliga",
+        "rank": 14,
+        "points": 12,
+        "played": 10,
+        "description": null
+      },
+      {
+        "teamId": 167,
+        "groupLabel": "Bundesliga",
+        "rank": 15,
+        "points": 12,
+        "played": 10,
+        "description": null
+      },
+      {
+        "teamId": 174,
+        "groupLabel": "Bundesliga",
+        "rank": 16,
+        "points": 7,
+        "played": 11,
+        "description": "Relegation Playoffs"
+      },
+      {
+        "teamId": 182,
+        "groupLabel": "Bundesliga",
+        "rank": 17,
+        "points": 7,
+        "played": 11,
+        "description": "Relegation"
+      },
+      {
+        "teamId": 163,
+        "groupLabel": "Bundesliga",
+        "rank": 18,
+        "points": 5,
+        "played": 11,
+        "description": "Relegation"
+      }
+    ],
+    "135:2026": [
+      {
+        "teamId": 487,
+        "groupLabel": "Serie A",
+        "rank": 1,
+        "points": 35,
+        "played": 13,
+        "description": "Champions League league stage"
+      },
+      {
+        "teamId": 505,
+        "groupLabel": "Serie A",
+        "rank": 2,
+        "points": 32,
+        "played": 13,
+        "description": "Champions League league stage"
+      },
+      {
+        "teamId": 497,
+        "groupLabel": "Serie A",
+        "rank": 3,
+        "points": 30,
+        "played": 12,
+        "description": "Champions League league stage"
+      },
+      {
+        "teamId": 489,
+        "groupLabel": "Serie A",
+        "rank": 4,
+        "points": 27,
+        "played": 12,
+        "description": "Champions League league stage"
+      },
+      {
+        "teamId": 895,
+        "groupLabel": "Serie A",
+        "rank": 5,
+        "points": 26,
+        "played": 12,
+        "description": "Europa League league stage"
+      },
+      {
+        "teamId": 512,
+        "groupLabel": "Serie A",
+        "rank": 6,
+        "points": 23,
+        "played": 13,
+        "description": "Play-offs"
+      },
+      {
+        "teamId": 496,
+        "groupLabel": "Serie A",
+        "rank": 7,
+        "points": 21,
+        "played": 12,
+        "description": null
+      },
+      {
+        "teamId": 500,
+        "groupLabel": "Serie A",
+        "rank": 8,
+        "points": 19,
+        "played": 13,
+        "description": null
+      },
+      {
+        "teamId": 492,
+        "groupLabel": "Serie A",
+        "rank": 9,
+        "points": 18,
+        "played": 12,
+        "description": null
+      },
+      {
+        "teamId": 495,
+        "groupLabel": "Serie A",
+        "rank": 10,
+        "points": 16,
+        "played": 13,
+        "description": null
+      },
+      {
+        "teamId": 490,
+        "groupLabel": "Serie A",
+        "rank": 11,
+        "points": 16,
+        "played": 12,
+        "description": null
+      },
+      {
+        "teamId": 499,
+        "groupLabel": "Serie A",
+        "rank": 12,
+        "points": 15,
+        "played": 12,
+        "description": null
+      },
+      {
+        "teamId": 503,
+        "groupLabel": "Serie A",
+        "rank": 13,
+        "points": 14,
+        "played": 13,
+        "description": null
+      },
+      {
+        "teamId": 1579,
+        "groupLabel": "Serie A",
+        "rank": 14,
+        "points": 10,
+        "played": 12,
+        "description": null
+      },
+      {
+        "teamId": 867,
+        "groupLabel": "Serie A",
+        "rank": 15,
+        "points": 10,
+        "played": 12,
+        "description": null
+      },
+      {
+        "teamId": 502,
+        "groupLabel": "Serie A",
+        "rank": 16,
+        "points": 9,
+        "played": 12,
+        "description": null
+      },
+      {
+        "teamId": 488,
+        "groupLabel": "Serie A",
+        "rank": 17,
+        "points": 8,
+        "played": 12,
+        "description": null
+      },
+      {
+        "teamId": 523,
+        "groupLabel": "Serie A",
+        "rank": 18,
+        "points": 8,
+        "played": 13,
+        "description": "Relegation"
+      },
+      {
+        "teamId": 517,
+        "groupLabel": "Serie A",
+        "rank": 19,
+        "points": 7,
+        "played": 13,
+        "description": "Relegation"
+      },
+      {
+        "teamId": 494,
+        "groupLabel": "Serie A",
+        "rank": 20,
+        "points": 6,
+        "played": 12,
+        "description": "Relegation"
+      }
+    ],
+    "61:2026": [
+      {
+        "teamId": 85,
+        "groupLabel": "Ligue 1",
+        "rank": 1,
+        "points": 29,
+        "played": 12,
+        "description": "Champions League league stage"
+      },
+      {
+        "teamId": 114,
+        "groupLabel": "Ligue 1",
+        "rank": 2,
+        "points": 23,
+        "played": 12,
+        "description": "Champions League league stage"
+      },
+      {
+        "teamId": 106,
+        "groupLabel": "Ligue 1",
+        "rank": 3,
+        "points": 21,
+        "played": 12,
+        "description": "Champions League league stage"
+      },
+      {
+        "teamId": 79,
+        "groupLabel": "Ligue 1",
+        "rank": 4,
+        "points": 21,
+        "played": 12,
+        "description": " Qualifying"
+      },
+      {
+        "teamId": 80,
+        "groupLabel": "Ligue 1",
+        "rank": 5,
+        "points": 20,
+        "played": 11,
+        "description": "Europa League league stage"
+      },
+      {
+        "teamId": 84,
+        "groupLabel": "Ligue 1",
+        "rank": 6,
+        "points": 20,
+        "played": 12,
+        "description": "Play-offs"
+      },
+      {
+        "teamId": 81,
+        "groupLabel": "Ligue 1",
+        "rank": 7,
+        "points": 18,
+        "played": 11,
+        "description": null
+      },
+      {
+        "teamId": 116,
+        "groupLabel": "Ligue 1",
+        "rank": 8,
+        "points": 17,
+        "played": 12,
+        "description": null
+      },
+      {
+        "teamId": 91,
+        "groupLabel": "Ligue 1",
+        "rank": 9,
+        "points": 17,
+        "played": 11,
+        "description": null
+      },
+      {
+        "teamId": 94,
+        "groupLabel": "Ligue 1",
+        "rank": 10,
+        "points": 17,
+        "played": 11,
+        "description": null
+      },
+      {
+        "teamId": 97,
+        "groupLabel": "Ligue 1",
+        "rank": 11,
+        "points": 16,
+        "played": 12,
+        "description": null
+      },
+      {
+        "teamId": 96,
+        "groupLabel": "Ligue 1",
+        "rank": 12,
+        "points": 14,
+        "played": 11,
+        "description": null
+      },
+      {
+        "teamId": 1298,
+        "groupLabel": "Ligue 1",
+        "rank": 13,
+        "points": 14,
+        "played": 12,
+        "description": null
+      },
+      {
+        "teamId": 95,
+        "groupLabel": "Ligue 1",
+        "rank": 14,
+        "points": 13,
+        "played": 12,
+        "description": null
+      },
+      {
+        "teamId": 108,
+        "groupLabel": "Ligue 1",
+        "rank": 15,
+        "points": 11,
+        "played": 11,
+        "description": null
+      },
+      {
+        "teamId": 110,
+        "groupLabel": "Ligue 1",
+        "rank": 16,
+        "points": 11,
+        "played": 12,
+        "description": "Relegation Playoffs"
+      },
+      {
+        "teamId": 77,
+        "groupLabel": "Ligue 1",
+        "rank": 17,
+        "points": 8,
+        "played": 12,
+        "description": "Relegation"
+      },
+      {
+        "teamId": 111,
+        "groupLabel": "Ligue 1",
+        "rank": 18,
+        "points": 2,
+        "played": 12,
+        "description": "Relegation"
+      }
+    ],
+    "203:2026": [
+      {
+        "teamId": 645,
+        "groupLabel": "Süper Lig",
+        "rank": 1,
+        "points": 31,
+        "played": 12,
+        "description": "Promotion - Champions League (League phase)"
+      },
+      {
+        "teamId": 998,
+        "groupLabel": "Süper Lig",
+        "rank": 2,
+        "points": 28,
+        "played": 12,
+        "description": "Promotion - Champions League (Qualification)"
+      },
+      {
+        "teamId": 3579,
+        "groupLabel": "Süper Lig",
+        "rank": 3,
+        "points": 26,
+        "played": 13,
+        "description": "Promotion - Europa League (Qualification)"
+      },
+      {
+        "teamId": 549,
+        "groupLabel": "Süper Lig",
+        "rank": 4,
+        "points": 25,
+        "played": 12,
+        "description": "Promotion - Conference League (Qualification)"
+      },
+      {
+        "teamId": 1004,
+        "groupLabel": "Süper Lig",
+        "rank": 5,
+        "points": 23,
+        "played": 13,
+        "description": null
+      },
+      {
+        "teamId": 611,
+        "groupLabel": "Süper Lig",
+        "rank": 6,
+        "points": 20,
+        "played": 12,
+        "description": null
+      },
+      {
+        "teamId": 564,
+        "groupLabel": "Süper Lig",
+        "rank": 7,
+        "points": 20,
+        "played": 12,
+        "description": null
+      },
+      {
+        "teamId": 7411,
+        "groupLabel": "Süper Lig",
+        "rank": 8,
+        "points": 20,
+        "played": 12,
+        "description": null
+      },
+      {
+        "teamId": 1007,
+        "groupLabel": "Süper Lig",
+        "rank": 9,
+        "points": 20,
+        "played": 13,
+        "description": null
+      },
+      {
+        "teamId": 994,
+        "groupLabel": "Süper Lig",
+        "rank": 10,
+        "points": 18,
+        "played": 12,
+        "description": null
+      },
+      {
+        "teamId": 6343,
+        "groupLabel": "Süper Lig",
+        "rank": 11,
+        "points": 16,
+        "played": 12,
+        "description": null
+      },
+      {
+        "teamId": 1009,
+        "groupLabel": "Süper Lig",
+        "rank": 12,
+        "points": 14,
+        "played": 12,
+        "description": null
+      },
+      {
+        "teamId": 997,
+        "groupLabel": "Süper Lig",
+        "rank": 13,
+        "points": 14,
+        "played": 13,
+        "description": null
+      },
+      {
+        "teamId": 996,
+        "groupLabel": "Süper Lig",
+        "rank": 14,
+        "points": 12,
+        "played": 13,
+        "description": null
+      },
+      {
+        "teamId": 607,
+        "groupLabel": "Süper Lig",
+        "rank": 15,
+        "points": 11,
+        "played": 13,
+        "description": null
+      },
+      {
+        "teamId": 3603,
+        "groupLabel": "Süper Lig",
+        "rank": 16,
+        "points": 10,
+        "played": 13,
+        "description": "Relegation - 1. Lig"
+      },
+      {
+        "teamId": 3573,
+        "groupLabel": "Süper Lig",
+        "rank": 17,
+        "points": 8,
+        "played": 13,
+        "description": "Relegation - 1. Lig"
+      },
+      {
+        "teamId": 3588,
+        "groupLabel": "Süper Lig",
+        "rank": 18,
+        "points": 3,
+        "played": 12,
+        "description": "Relegation - 1. Lig"
+      }
+    ],
+    "200:2026": [
+      {
+        "teamId": 22218,
+        "groupLabel": "GNEF 1",
+        "rank": 1,
+        "points": 17,
+        "played": 8,
+        "description": "Promotion - CAF Champions League (Qualification)"
+      },
+      {
+        "teamId": 971,
+        "groupLabel": "GNEF 1",
+        "rank": 2,
+        "points": 16,
+        "played": 7,
+        "description": "Promotion - CAF Champions League (Qualification)"
+      },
+      {
+        "teamId": 976,
+        "groupLabel": "GNEF 1",
+        "rank": 3,
+        "points": 12,
+        "played": 7,
+        "description": "Promotion - CAF Confederation Cup (Qualification)"
+      },
+      {
+        "teamId": 969,
+        "groupLabel": "GNEF 1",
+        "rank": 4,
+        "points": 11,
+        "played": 6,
+        "description": null
+      },
+      {
+        "teamId": 968,
+        "groupLabel": "GNEF 1",
+        "rank": 5,
+        "points": 11,
+        "played": 7,
+        "description": null
+      },
+      {
+        "teamId": 3453,
+        "groupLabel": "GNEF 1",
+        "rank": 6,
+        "points": 11,
+        "played": 7,
+        "description": null
+      },
+      {
+        "teamId": 3458,
+        "groupLabel": "GNEF 1",
+        "rank": 7,
+        "points": 10,
+        "played": 7,
+        "description": null
+      },
+      {
+        "teamId": 974,
+        "groupLabel": "GNEF 1",
+        "rank": 8,
+        "points": 10,
+        "played": 7,
+        "description": null
+      },
+      {
+        "teamId": 973,
+        "groupLabel": "GNEF 1",
+        "rank": 9,
+        "points": 9,
+        "played": 7,
+        "description": null
+      },
+      {
+        "teamId": 962,
+        "groupLabel": "GNEF 1",
+        "rank": 10,
+        "points": 8,
+        "played": 6,
+        "description": null
+      },
+      {
+        "teamId": 977,
+        "groupLabel": "GNEF 1",
+        "rank": 11,
+        "points": 8,
+        "played": 7,
+        "description": null
+      },
+      {
+        "teamId": 964,
+        "groupLabel": "GNEF 1",
+        "rank": 12,
+        "points": 8,
+        "played": 7,
+        "description": null
+      },
+      {
+        "teamId": 14806,
+        "groupLabel": "GNEF 1",
+        "rank": 13,
+        "points": 8,
+        "played": 7,
+        "description": "Botola Pro (Relegation)"
+      },
+      {
+        "teamId": 18753,
+        "groupLabel": "GNEF 1",
+        "rank": 14,
+        "points": 8,
+        "played": 8,
+        "description": "Botola Pro (Relegation)"
+      },
+      {
+        "teamId": 965,
+        "groupLabel": "GNEF 1",
+        "rank": 15,
+        "points": 4,
+        "played": 8,
+        "description": "Relegation - Botola 2"
+      },
+      {
+        "teamId": 3449,
+        "groupLabel": "GNEF 1",
+        "rank": 16,
+        "points": 2,
+        "played": 8,
+        "description": "Relegation - Botola 2"
+      }
+    ]
+  },
+  "lions": {
+    "1584478": 1,
+    "1552829": 2,
+    "1557481": 1,
+    "1557479": 1,
+    "1647719": 1,
+    "1552836": 1,
+    "1570464": 2,
+    "1550212": 2,
+    "1550208": 1,
+    "1570467": 4,
+    "1651677": 1,
+    "1651663": 1,
+    "1651668": 1,
+    "1651681": 1
+  },
+  "expected": {
+    "1584477": {
+      "total": 10,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 0, "comp": 6, "prox": 4 }
+    },
+    "1550215": {
+      "total": 12,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 0, "comp": 8, "prox": 4 }
+    },
+    "1557480": {
+      "total": 44,
+      "parts": { "club": 12, "derby": 20, "table": 0, "morocco": 0, "comp": 8, "prox": 4 }
+    },
+    "1570472": {
+      "total": 12,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 0, "comp": 8, "prox": 4 }
+    },
+    "1584478": {
+      "total": 12,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 2, "comp": 6, "prox": 4 }
+    },
+    "1607479": {
+      "total": 7,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 0, "comp": 3, "prox": 4 }
+    },
+    "1607480": {
+      "total": 7,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 0, "comp": 3, "prox": 4 }
+    },
+    "1647676": {
+      "total": 10,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 0, "comp": 6, "prox": 4 }
+    },
+    "1647723": {
+      "total": 10,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 0, "comp": 6, "prox": 4 }
+    },
+    "1550213": {
+      "total": 20,
+      "parts": { "club": 8, "derby": 0, "table": 0, "morocco": 0, "comp": 8, "prox": 4 }
+    },
+    "1552829": {
+      "total": 20,
+      "parts": { "club": 4, "derby": 0, "table": 0, "morocco": 4, "comp": 8, "prox": 4 }
+    },
+    "1557478": {
+      "total": 16,
+      "parts": { "club": 4, "derby": 0, "table": 0, "morocco": 0, "comp": 8, "prox": 4 }
+    },
+    "1557479": {
+      "total": 14,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 2, "comp": 8, "prox": 4 }
+    },
+    "1557481": {
+      "total": 14,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 2, "comp": 8, "prox": 4 }
+    },
+    "1557486": {
+      "total": 20,
+      "parts": { "club": 8, "derby": 0, "table": 0, "morocco": 0, "comp": 8, "prox": 4 }
+    },
+    "1575233": {
+      "total": 18,
+      "parts": { "club": 0, "derby": 0, "table": 6, "morocco": 0, "comp": 8, "prox": 4 }
+    },
+    "1641228": {
+      "total": 11,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 4, "comp": 3, "prox": 4 }
+    },
+    "1641229": {
+      "total": 11,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 4, "comp": 3, "prox": 4 }
+    },
+    "1570465": {
+      "total": 24,
+      "parts": { "club": 12, "derby": 0, "table": 0, "morocco": 0, "comp": 8, "prox": 4 }
+    },
+    "1584479": {
+      "total": 22,
+      "parts": { "club": 12, "derby": 0, "table": 0, "morocco": 0, "comp": 6, "prox": 4 }
+    },
+    "1647674": {
+      "total": 10,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 0, "comp": 6, "prox": 4 }
+    },
+    "1647719": {
+      "total": 24,
+      "parts": { "club": 12, "derby": 0, "table": 0, "morocco": 2, "comp": 6, "prox": 4 }
+    },
+    "1647721": {
+      "total": 14,
+      "parts": { "club": 4, "derby": 0, "table": 0, "morocco": 0, "comp": 6, "prox": 4 }
+    },
+    "1552836": {
+      "total": 14,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 2, "comp": 8, "prox": 4 }
+    },
+    "1557477": {
+      "total": 52,
+      "parts": { "club": 20, "derby": 0, "table": 20, "morocco": 0, "comp": 8, "prox": 4 }
+    },
+    "1575232": {
+      "total": 12,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 0, "comp": 8, "prox": 4 }
+    },
+    "1550207": {
+      "total": 16,
+      "parts": { "club": 4, "derby": 0, "table": 0, "morocco": 0, "comp": 8, "prox": 4 }
+    },
+    "1570464": {
+      "total": 16,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 4, "comp": 8, "prox": 4 }
+    },
+    "1641231": {
+      "total": 11,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 4, "comp": 3, "prox": 4 }
+    },
+    "1641234": {
+      "total": 11,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 4, "comp": 3, "prox": 4 }
+    },
+    "1575230": {
+      "total": 32,
+      "parts": { "club": 8, "derby": 0, "table": 12, "morocco": 0, "comp": 8, "prox": 4 }
+    },
+    "1647671": {
+      "total": 10,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 0, "comp": 6, "prox": 4 }
+    },
+    "1647725": {
+      "total": 18,
+      "parts": { "club": 8, "derby": 0, "table": 0, "morocco": 0, "comp": 6, "prox": 4 }
+    },
+    "1550209": {
+      "total": 20,
+      "parts": { "club": 8, "derby": 0, "table": 0, "morocco": 0, "comp": 8, "prox": 4 }
+    },
+    "1552833": {
+      "total": 12,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 0, "comp": 8, "prox": 4 }
+    },
+    "1570471": {
+      "total": 16,
+      "parts": { "club": 4, "derby": 0, "table": 0, "morocco": 0, "comp": 8, "prox": 4 }
+    },
+    "1651747": {
+      "total": 11,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 4, "comp": 3, "prox": 4 }
+    },
+    "1653241": {
+      "total": 4,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 0, "comp": 2, "prox": 2 }
+    },
+    "1653242": {
+      "total": 4,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 0, "comp": 2, "prox": 2 }
+    },
+    "1611460": {
+      "total": 5,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 0, "comp": 3, "prox": 2 }
+    },
+    "1611462": {
+      "total": 5,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 0, "comp": 3, "prox": 2 }
+    },
+    "1611463": {
+      "total": 5,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 0, "comp": 3, "prox": 2 }
+    },
+    "1653243": {
+      "total": 4,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 0, "comp": 2, "prox": 2 }
+    },
+    "1653244": {
+      "total": 4,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 0, "comp": 2, "prox": 2 }
+    },
+    "1653245": {
+      "total": 4,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 0, "comp": 2, "prox": 2 }
+    },
+    "1653246": {
+      "total": 4,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 0, "comp": 2, "prox": 2 }
+    },
+    "1653247": {
+      "total": 12,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 8, "comp": 2, "prox": 2 }
+    },
+    "1653248": {
+      "total": 4,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 0, "comp": 2, "prox": 2 }
+    },
+    "1584481": {
+      "total": 16,
+      "parts": { "club": 8, "derby": 0, "table": 0, "morocco": 0, "comp": 6, "prox": 2 }
+    },
+    "1550212": {
+      "total": 14,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 4, "comp": 8, "prox": 2 }
+    },
+    "1584476": {
+      "total": 60,
+      "parts": { "club": 20, "derby": 20, "table": 12, "morocco": 0, "comp": 6, "prox": 2 }
+    },
+    "1550208": {
+      "total": 20,
+      "parts": { "club": 8, "derby": 0, "table": 0, "morocco": 2, "comp": 8, "prox": 2 }
+    },
+    "1570467": {
+      "total": 18,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 8, "comp": 8, "prox": 2 }
+    },
+    "1651748": {
+      "total": 9,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 4, "comp": 3, "prox": 2 }
+    },
+    "1653249": {
+      "total": 3,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 0, "comp": 2, "prox": 1 }
+    },
+    "1653250": {
+      "total": 3,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 0, "comp": 2, "prox": 1 }
+    },
+    "1611464": {
+      "total": 4,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 0, "comp": 3, "prox": 1 }
+    },
+    "1653251": {
+      "total": 3,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 0, "comp": 2, "prox": 1 }
+    },
+    "1653252": {
+      "total": 3,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 0, "comp": 2, "prox": 1 }
+    },
+    "1653253": {
+      "total": 3,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 0, "comp": 2, "prox": 1 }
+    },
+    "1653254": {
+      "total": 3,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 0, "comp": 2, "prox": 1 }
+    },
+    "1653255": {
+      "total": 3,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 0, "comp": 2, "prox": 1 }
+    },
+    "1653256": {
+      "total": 3,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 0, "comp": 2, "prox": 1 }
+    },
+    "1611459": {
+      "total": 4,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 0, "comp": 3, "prox": 1 }
+    },
+    "1611465": {
+      "total": 8,
+      "parts": { "club": 4, "derby": 0, "table": 0, "morocco": 0, "comp": 3, "prox": 1 }
+    },
+    "1651659": {
+      "total": 7,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 0, "comp": 6, "prox": 1 }
+    },
+    "1651677": {
+      "total": 9,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 2, "comp": 6, "prox": 1 }
+    },
+    "1651669": {
+      "total": 7,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 0, "comp": 6, "prox": 1 }
+    },
+    "1651656": {
+      "total": 7,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 0, "comp": 6, "prox": 1 }
+    },
+    "1651673": {
+      "total": 7,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 0, "comp": 6, "prox": 1 }
+    },
+    "1557491": {
+      "total": 9,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 0, "comp": 8, "prox": 1 }
+    },
+    "1651663": {
+      "total": 9,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 2, "comp": 6, "prox": 1 }
+    },
+    "1651664": {
+      "total": 7,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 0, "comp": 6, "prox": 1 }
+    },
+    "1651668": {
+      "total": 9,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 2, "comp": 6, "prox": 1 }
+    },
+    "1651672": {
+      "total": 7,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 0, "comp": 6, "prox": 1 }
+    },
+    "1651681": {
+      "total": 9,
+      "parts": { "club": 0, "derby": 0, "table": 0, "morocco": 2, "comp": 6, "prox": 1 }
+    }
+  },
+  "homeTop3": [1584476, 1557477, 1575230],
+  "candidates": 76
+}
