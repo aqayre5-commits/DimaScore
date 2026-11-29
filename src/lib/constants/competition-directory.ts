@@ -1,11 +1,11 @@
 /**
  * Competition directory for the match-centre left rail (template: Popular competitions, then
- * Browse competitions as zones → countries → competitions). Built from the site's competition
+ * Browse competitions by type: Leagues, Cups, Tournaments, Qualifiers). Built from the site's competition
  * registry (ALL_ENTRIES), so every row links to an existing competition page.
  */
 import type { Locale } from '@/lib/i18n/config';
 import { ALL_ENTRIES, buildCompetitionHref, type MegaMenuEntry } from './competitions-mega-menu';
-import { getCountryLabel } from './country-slugs';
+import { getCompetitionFormat, type CompetitionFormatKind } from '@/lib/competitions/formats';
 
 /**
  * Editorial order for a Moroccan audience; the rail shows the active ones in this order (template:
@@ -22,50 +22,6 @@ export const ALWAYS_POPULAR_IDS = [1] as const;
 
 /** Tournament competitions listed in the "Tournament editions" dialog. */
 export const TOURNAMENT_IDS = [1, 6, 922, 5] as const;
-
-export type ZoneId =
-  | 'africa'
-  | 'europe'
-  | 'asia'
-  | 'northAmerica'
-  | 'southAmerica'
-  | 'oceania'
-  | 'world';
-
-export const ZONE_ORDER: ZoneId[] = [
-  'africa',
-  'europe',
-  'asia',
-  'northAmerica',
-  'southAmerica',
-  'oceania',
-  'world',
-];
-
-/** Registry country key → zone. Confederation keys (caf, uefa, fifa) are the zone's "continental" branch. */
-const ZONE_OF: Record<string, ZoneId> = {
-  maroc: 'africa',
-  caf: 'africa',
-  egypte: 'africa',
-  algerie: 'africa',
-  tunisie: 'africa',
-  uefa: 'europe',
-  angleterre: 'europe',
-  espagne: 'europe',
-  allemagne: 'europe',
-  italie: 'europe',
-  france: 'europe',
-  turquie: 'europe',
-  'arabie-saoudite': 'asia',
-  emirats: 'asia',
-  bresil: 'southAmerica',
-  argentine: 'southAmerica',
-  fifa: 'world',
-};
-
-const CONTINENTAL = new Set(['caf', 'uefa', 'fifa']);
-/** FIFA competitions keep the registry label ("International"); CAF / UEFA read "Continental competitions". */
-const CONTINENTAL_LABEL = new Set(['caf', 'uefa']);
 
 export interface DirectoryEntry {
   competitionId: number;
@@ -91,46 +47,59 @@ export function directoryEntries(locale: Locale): DirectoryEntry[] {
   return out;
 }
 
-export interface DirectoryCountry {
-  key: string;
-  label: string;
-  continental: boolean;
-  entries: DirectoryEntry[];
-}
+/** Browse groups of the rail, in display order. */
+export const RAIL_GROUP_ORDER = ['leagues', 'cups', 'tournaments', 'qualifiers', 'other'] as const;
+export type RailGroupId = (typeof RAIL_GROUP_ORDER)[number];
 
-export interface DirectoryZone {
-  id: ZoneId;
-  count: number;
-  countries: DirectoryCountry[];
+/**
+ * Which Browse group a competition belongs to, from the format registry the competition pages
+ * already use (`getCompetitionFormat(id).kind`, src/lib/competitions/formats.ts):
+ *   league                                 → Leagues
+ *   domestic-cup, league-phase-knockout    → Cups (domestic cups and the continental club cups)
+ *   finals-tournament, tiered-groups       → Tournaments (World Cup, AFCON, Euro, Nations League ...)
+ *   qualifiers                             → Qualifiers
+ *   friendlies, or no format row           → Other (nothing is guessed into a group)
+ */
+const GROUP_OF_KIND: Record<CompetitionFormatKind, RailGroupId> = {
+  league: 'leagues',
+  'domestic-cup': 'cups',
+  'league-phase-knockout': 'cups',
+  'finals-tournament': 'tournaments',
+  'tiered-groups': 'tournaments',
+  qualifiers: 'qualifiers',
+  friendlies: 'other',
+};
+
+export function railGroupOf(competitionId: number): RailGroupId {
+  const kind = getCompetitionFormat(competitionId)?.kind;
+  return kind ? GROUP_OF_KIND[kind] : 'other';
 }
 
 /**
- * Zones → countries → competitions, as in the template tree: Morocco first, then the zone's
- * continental competitions, then countries alphabetically. Empty zones are left out.
+ * Splits rail entries into the Browse groups. Every entry lands in exactly one group, so nothing
+ * disappears. Within a group the editorial `POPULAR_ORDER` comes first, then the rest A to Z.
+ * Empty groups are left out.
  */
-export function directoryTree(
-  entries: DirectoryEntry[],
+export function groupRailEntries<T extends { id: number; label: string }>(
+  entries: readonly T[],
   locale: Locale,
-  continentalLabel: string,
-): DirectoryZone[] {
-  const zones = new Map<ZoneId, Map<string, DirectoryEntry[]>>();
-  for (const e of entries) {
-    const zone = ZONE_OF[e.countryKey] ?? 'world';
-    if (!zones.has(zone)) zones.set(zone, new Map());
-    const byCountry = zones.get(zone)!;
-    if (!byCountry.has(e.countryKey)) byCountry.set(e.countryKey, []);
-    byCountry.get(e.countryKey)!.push(e);
-  }
+): Array<{ id: RailGroupId; entries: T[] }> {
   const collator = new Intl.Collator(locale);
-  return ZONE_ORDER.filter((z) => zones.has(z)).map((id) => {
-    const countries = [...zones.get(id)!.entries()].map(([key, list]) => ({
-      key,
-      label: CONTINENTAL_LABEL.has(key) ? continentalLabel : getCountryLabel(key, locale),
-      continental: CONTINENTAL.has(key),
-      entries: list,
-    }));
-    const rank = (c: DirectoryCountry) => (c.key === 'maroc' ? 0 : c.continental ? 1 : 2);
-    countries.sort((a, b) => rank(a) - rank(b) || collator.compare(a.label, b.label));
-    return { id, count: countries.reduce((n, c) => n + c.entries.length, 0), countries };
-  });
+  const rank = (id: number) => {
+    const i = (POPULAR_ORDER as readonly number[]).indexOf(id);
+    return i === -1 ? Number.MAX_SAFE_INTEGER : i;
+  };
+  const byGroup = new Map<RailGroupId, T[]>();
+  for (const e of entries) {
+    const g = railGroupOf(e.id);
+    if (!byGroup.has(g)) byGroup.set(g, []);
+    byGroup.get(g)!.push(e);
+  }
+  return RAIL_GROUP_ORDER.filter((g) => byGroup.has(g)).map((id) => ({
+    id,
+    entries: byGroup
+      .get(id)!
+      .slice()
+      .sort((a, b) => rank(a.id) - rank(b.id) || collator.compare(a.label, b.label)),
+  }));
 }

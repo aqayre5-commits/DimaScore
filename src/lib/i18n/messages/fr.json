@@ -186,15 +186,6 @@
   "liveTicker": {
     "live": "EN DIRECT"
   },
-  "favourites": {
-    "added": "{name} ajouté aux Favoris",
-    "removed": "{name} retiré des Favoris",
-    "undo": "Annuler",
-    "thisTeam": "Équipe",
-    "thisMatch": "Match",
-    "fullComps": "Vous pouvez avoir jusqu'à {n} compétitions favorites",
-    "fullTeams": "Vous pouvez avoir jusqu'à {n} équipes favorites"
-  },
   "theme": {
     "toggle": "Changer le thème",
     "dark": "Mode sombre",
@@ -1037,45 +1028,16 @@
   },
   "matchCentre": {
     "rail": {
-      "competitions": "Compétitions",
-      "filter": "Filtrer les compétitions",
-      "edit": "Modifier",
-      "done": "Terminé",
-      "groups": {
-        "leagues": "Championnats",
-        "cups": "Coupes",
-        "national": "Sélections nationales",
-        "womenYouth": "Féminin et jeunes"
-      },
-      "liveCount": "{n} en direct",
-      "legendLive": "En direct",
-      "legendToday": "Matchs aujourd'hui",
-      "badgeLive": "{n, plural, one {# match en direct} other {# matchs en direct}}",
-      "badgeToday": "{n, plural, one {# match aujourd'hui} other {# matchs aujourd'hui}}",
-      "starredMatches": "{n, plural, one {# match favori} other {# matchs favoris}}",
-      "emptyTitle": "Rien ici pour le moment",
-      "emptyBody": "Mettez une compétition, une équipe ou un match en favori et il apparaît ici. Ou commencez par :",
-      "suggestNote": "Rien n'est ajouté tant que vous n'appuyez pas sur Ajouter.",
-      "add": "Ajouter",
-      "addAria": "Ajouter {name} aux favoris",
-      "removeAria": "Retirer {name} des favoris",
-      "menuAdd": "Ajouter aux favoris",
-      "menuOpen": "Ouvrir",
-      "gripAria": "Déplacer {name}, position {pos} sur {total}. Espace pour saisir, flèches pour déplacer, Espace pour déposer, Échap pour annuler.",
-      "moved": "{name}, position {pos} sur {total}",
-      "lifted": "{name} saisi. Position {pos} sur {total}.",
-      "dropped": "{name} déposé. Position {pos} sur {total}.",
-      "cancelled": "Déplacement annulé. {name}, position {pos} sur {total}.",
-      "moveUp": "Monter {name}",
-      "moveDown": "Descendre {name}",
-      "editHint": "Faites glisser la poignée pour réordonner, ou donnez-lui le focus puis Espace et les flèches.",
-      "favCompetitions": "Compétitions favorites",
-      "favTeams": "Équipes favorites",
-      "teamsPending": "{n, plural, one {# équipe enregistrée apparaît} other {# équipes enregistrées apparaissent}} ici dès que vous ouvrez sa page.",
-      "noMatch": "Aucune compétition ne correspond à « {q} »",
+      "overall": "Accueil",
       "favourites": "Favoris",
+      "tournaments": "Éditions des tournois",
+      "pinned": "Compétitions épinglées",
+      "popular": "Compétitions populaires",
       "showMore": "Afficher {n} de plus",
       "showFewer": "Afficher moins",
+      "browse": "Parcourir les compétitions",
+      "find": "Trouver une compétition ou une équipe",
+      "count": "{n} compétitions",
       "open": "Ouvrir {name}",
       "close": "Fermer",
       "picker": "Choisir une compétition",
@@ -1118,6 +1080,13 @@
         "tunisiaLigue1": "Tunisie L1",
         "uaeProLeague": "EAU Pro",
         "superLig": "Süper Lig"
+      },
+      "group": {
+        "leagues": "Championnats",
+        "cups": "Coupes",
+        "tournaments": "Tournois",
+        "qualifiers": "Qualifications",
+        "other": "Autres"
       }
     },
     "board": {

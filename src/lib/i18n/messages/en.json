@@ -186,15 +186,6 @@
   "liveTicker": {
     "live": "LIVE"
   },
-  "favourites": {
-    "added": "{name} added to Favourites",
-    "removed": "{name} removed from Favourites",
-    "undo": "Undo",
-    "thisTeam": "Team",
-    "thisMatch": "Match",
-    "fullComps": "You can have up to {n} favourite competitions",
-    "fullTeams": "You can have up to {n} favourite teams"
-  },
   "theme": {
     "toggle": "Toggle theme",
     "dark": "Dark mode",
@@ -1037,45 +1028,16 @@
   },
   "matchCentre": {
     "rail": {
-      "competitions": "Competitions",
-      "filter": "Filter competitions",
-      "edit": "Edit",
-      "done": "Done",
-      "groups": {
-        "leagues": "Leagues",
-        "cups": "Cups",
-        "national": "National teams",
-        "womenYouth": "Women's and youth"
-      },
-      "liveCount": "{n} live",
-      "legendLive": "Live now",
-      "legendToday": "Matches today",
-      "badgeLive": "{n, plural, one {# match live now} other {# matches live now}}",
-      "badgeToday": "{n, plural, one {# match today} other {# matches today}}",
-      "starredMatches": "{n, plural, one {# starred match} other {# starred matches}}",
-      "emptyTitle": "Nothing here yet",
-      "emptyBody": "Star a competition, team or match and it shows up here. Or start with these:",
-      "suggestNote": "Nothing is added until you tap Add.",
-      "add": "Add",
-      "addAria": "Add {name} to favourites",
-      "removeAria": "Remove {name} from favourites",
-      "menuAdd": "Add to favourites",
-      "menuOpen": "Open",
-      "gripAria": "Move {name}, position {pos} of {total}. Press Space to lift, the arrow keys to move, Space to drop, Escape to cancel.",
-      "moved": "{name}, position {pos} of {total}",
-      "lifted": "{name} lifted. Position {pos} of {total}.",
-      "dropped": "{name} dropped. Position {pos} of {total}.",
-      "cancelled": "Move cancelled. {name}, position {pos} of {total}.",
-      "moveUp": "Move {name} up",
-      "moveDown": "Move {name} down",
-      "editHint": "Drag the grip to reorder, or focus it and press Space, then the arrow keys.",
-      "favCompetitions": "Favourite competitions",
-      "favTeams": "Favourite teams",
-      "teamsPending": "{n, plural, one {# saved team shows} other {# saved teams show}} here once you open its page.",
-      "noMatch": "No competition matches \"{q}\"",
+      "overall": "Home",
       "favourites": "Favourites",
+      "tournaments": "Tournament editions",
+      "pinned": "Pinned competitions",
+      "popular": "Popular competitions",
       "showMore": "Show {n} more",
       "showFewer": "Show fewer",
+      "browse": "Browse competitions",
+      "find": "Find a competition or team",
+      "count": "{n} competitions",
       "open": "Open {name}",
       "close": "Close",
       "picker": "Choose a competition",
@@ -1118,6 +1080,13 @@
         "tunisiaLigue1": "Tunisia L1",
         "uaeProLeague": "UAE Pro",
         "superLig": "Süper Lig"
+      },
+      "group": {
+        "leagues": "Leagues",
+        "cups": "Cups",
+        "tournaments": "Tournaments",
+        "qualifiers": "Qualifiers",
+        "other": "Other"
       }
     },
     "board": {
