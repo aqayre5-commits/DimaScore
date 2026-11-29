@@ -1,108 +1,71 @@
 import { describe, expect, it } from 'vitest';
 import {
-  GROUP_VISIBLE,
-  NO_CREST_IDS,
-  RAIL_GROUPS,
-  buildGroups,
-  matchesFilter,
-  visibleRows,
-} from '@/lib/constants/competition-groups';
-import { directoryEntries } from '@/lib/constants/competition-directory';
-import { MOROCCO_SET, DEFAULT_SET, suggestedCompetitionIds } from '@/lib/favourites/suggest';
+  directoryEntries,
+  groupRailEntries,
+  railGroupOf,
+  RAIL_GROUP_ORDER,
+} from '@/lib/constants/competition-directory';
+import { listCompetitionFormats } from '@/lib/competitions/formats';
 
-const registry = new Map(
-  directoryEntries('en').map((e) => [e.competitionId, { id: e.competitionId, label: e.labelKey }]),
-);
+const entries = (locale: 'en' | 'fr' | 'ar' = 'en') =>
+  directoryEntries(locale).map((e) => ({ id: e.competitionId, label: e.labelKey }));
 
-describe('rail groups', () => {
-  it('names every visible registry competition exactly once (48 in three groups)', () => {
-    const all = RAIL_GROUPS.flatMap((g) => [...g.main, ...g.sub]);
-    expect(new Set(all).size).toBe(all.length);
-    expect(registry.size).toBe(48);
-    expect(all.filter((id) => !registry.has(id))).toEqual([]);
-    expect([...registry.keys()].filter((id) => !all.includes(id))).toEqual([]);
-    expect(RAIL_GROUPS.map((g) => g.main.length + g.sub.length)).toEqual([17, 11, 20]);
+describe('rail Browse groups (type from the format registry)', () => {
+  it('puts every visible competition in exactly one group, so nothing disappears', () => {
+    const all = entries();
+    const groups = groupRailEntries(all, 'en');
+    const placed = groups.flatMap((g) => g.entries.map((e) => e.id));
+    expect(placed).toHaveLength(all.length);
+    expect(new Set(placed)).toEqual(new Set(all.map((e) => e.id)));
   });
 
-  it('keeps the editorial order: Botola Pro first in Leagues, World Cup first in National teams', () => {
-    const { groups } = buildGroups(registry);
-    expect(groups.map((g) => g.id)).toEqual(['leagues', 'cups', 'national']);
-    expect(groups[0].rows[0].entry.id).toBe(200);
-    expect(groups[1].rows[0].entry.id).toBe(2);
-    expect(groups[2].rows[0].entry.id).toBe(1);
+  it('orders the groups Leagues, Cups, Tournaments, Qualifiers and drops empty ones', () => {
+    const groups = groupRailEntries(entries(), 'en');
+    expect(groups.map((g) => g.id)).toEqual(['leagues', 'cups', 'tournaments', 'qualifiers']);
+    expect(groupRailEntries([{ id: 39, label: 'PL' }], 'en').map((g) => g.id)).toEqual(['leagues']);
+    expect(RAIL_GROUP_ORDER[0]).toBe('leagues');
   });
 
-  it("puts women's and youth rows after the main rows and flags them", () => {
-    const { groups } = buildGroups(registry);
-    for (const g of groups) {
-      const firstSub = g.rows.findIndex((r) => r.sub);
-      expect(firstSub).toBe(g.mainCount);
-      expect(g.rows.slice(g.mainCount).every((r) => r.sub)).toBe(true);
-    }
-    expect(NO_CREST_IDS.has(44)).toBe(true);
-    expect(NO_CREST_IDS.has(200)).toBe(false);
+  it('maps by the format kind: league, cups (domestic and continental club), tournaments, qualifiers', () => {
+    expect(railGroupOf(200)).toBe('leagues'); // Botola Pro
+    expect(railGroupOf(44)).toBe('leagues'); // women's league, still a league
+    expect(railGroupOf(822)).toBe('cups'); // Coupe du Trône (domestic-cup)
+    expect(railGroupOf(2)).toBe('cups'); // Champions League (league-phase-knockout)
+    expect(railGroupOf(12)).toBe('cups'); // CAF Champions League
+    expect(railGroupOf(1)).toBe('tournaments'); // World Cup (finals-tournament)
+    expect(railGroupOf(6)).toBe('tournaments'); // AFCON
+    expect(railGroupOf(5)).toBe('tournaments'); // Nations League (tiered-groups)
+    expect(railGroupOf(29)).toBe('qualifiers'); // WC qualifiers Africa
   });
 
-  it('takes favourites out of their group and returns them when un-favourited', () => {
-    const withFav = buildGroups(registry, new Set([200, 12])).groups;
-    expect(withFav[0].rows.some((r) => r.entry.id === 200)).toBe(false);
-    expect(withFav[1].rows.some((r) => r.entry.id === 12)).toBe(false);
-    const total = (gs: typeof withFav) => gs.reduce((n, g) => n + g.rows.length, 0);
-    expect(total(withFav)).toBe(46);
-    expect(total(buildGroups(registry).groups)).toBe(48);
-    // The next competition moves up into the visible rows.
-    expect(withFav[0].rows[0].entry.id).toBe(39);
+  it('does not guess: friendlies and ids with no format row go to Other', () => {
+    expect(railGroupOf(10)).toBe('other');
+    expect(railGroupOf(999999)).toBe('other');
   });
 
-  it('skips ids missing from the registry and reports ungrouped entries', () => {
-    const small = new Map([
-      [200, { id: 200 }],
-      [99999, { id: 99999 }],
-    ]);
-    const { groups, ungrouped } = buildGroups(small);
-    expect(groups[0].rows).toHaveLength(1);
-    expect(ungrouped.map((e) => e.id)).toEqual([99999]);
+  it('every registered format kind has a group', () => {
+    for (const f of listCompetitionFormats())
+      expect(RAIL_GROUP_ORDER).toContain(railGroupOf(f.competitionId));
   });
 
-  it('shows 6 rows then "Show N more"; filtering and expanding show everything', () => {
-    const { groups } = buildGroups(registry);
-    const leagues = groups[0].rows;
-    expect(visibleRows(leagues, false, false)).toMatchObject({
-      hidden: leagues.length - GROUP_VISIBLE,
-    });
-    expect(visibleRows(leagues, false, false).shown).toHaveLength(6);
-    expect(visibleRows(leagues, true, false).hidden).toBe(0);
-    expect(visibleRows(leagues, false, true).shown).toHaveLength(leagues.length);
-    expect(visibleRows(leagues.slice(0, 5), false, false).hidden).toBe(0);
+  it('counts of the current registry: 17 leagues, 10 cups, 17 tournaments, 4 qualifiers', () => {
+    const counts = Object.fromEntries(
+      groupRailEntries(entries(), 'en').map((g) => [g.id, g.entries.length]),
+    );
+    expect(counts).toEqual({ leagues: 17, cups: 10, tournaments: 17, qualifiers: 4 });
   });
 
-  it('with the sample favourites the Show more counts are 10, 4 and 13 (as in the proposal)', () => {
-    const { groups } = buildGroups(registry, new Set([200, 12, 1]));
-    const hidden = groups.map((g) => visibleRows(g.rows, false, false).hidden);
-    expect(hidden).toEqual([10, 4, 13]);
-  });
-
-  it('filters by name without regard to case or accents', () => {
-    expect(matchesFilter('Süper Lig', 'super')).toBe(true);
-    expect(matchesFilter('Premier League', 'PREMIER')).toBe(true);
-    expect(matchesFilter('LaLiga', 'liga ')).toBe(true);
-    expect(matchesFilter('LaLiga', 'bundes')).toBe(false);
-    expect(matchesFilter('anything', '')).toBe(true);
-    // Arabic: a search without the hamza still finds the name.
-    expect(matchesFilter('الدوري الإنجليزي الممتاز', 'الانجليزي')).toBe(true);
-    expect(matchesFilter('الدوري الإنجليزي الممتاز', 'الدوري')).toBe(true);
-  });
-});
-
-describe('first-visit suggestions', () => {
-  it('Morocco, or an Arabic or French page, gets Botola Pro, CAF Champions League, World Cup', () => {
-    expect(suggestedCompetitionIds('en', 'MA')).toEqual([...MOROCCO_SET]);
-    expect(suggestedCompetitionIds('ar', null)).toEqual([...MOROCCO_SET]);
-    expect(suggestedCompetitionIds('fr', 'FR')).toEqual([...MOROCCO_SET]);
-    expect([...MOROCCO_SET]).toEqual([200, 12, 1]);
-  });
-  it('anyone else gets the top three of the Leagues order', () => {
-    expect(suggestedCompetitionIds('en', 'GB')).toEqual([...DEFAULT_SET]);
-    expect(suggestedCompetitionIds('en', undefined)).toEqual([...DEFAULT_SET]);
+  it('lists the editorial (popular) order first, then the rest A to Z', () => {
+    const leagues = groupRailEntries(
+      [
+        { id: 186, label: 'Algeria' },
+        { id: 200, label: 'Botola Pro' },
+        { id: 39, label: 'Premier League' },
+        { id: 202, label: 'Tunisia' },
+        { id: 203, label: 'Super Lig' },
+      ],
+      'en',
+    )[0].entries.map((e) => e.id);
+    expect(leagues).toEqual([200, 39, 186, 203, 202]);
   });
 });
