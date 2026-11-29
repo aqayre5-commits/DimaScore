@@ -32,6 +32,7 @@ export interface PlayerDetail {
   currentTeam: {
     id: number;
     slug: string;
+    isNational: boolean | null;
     name: Record<string, string>;
     shortName: Record<string, string>;
     code: string | null;
@@ -112,6 +113,7 @@ async function getPlayerBySlugImpl(
         .select({
           id: schema.teams.id,
           slug: schema.teams.slug,
+          isNational: schema.teams.isNational,
           name: schema.teams.name,
           shortName: schema.teams.shortName,
           code: schema.teams.code,

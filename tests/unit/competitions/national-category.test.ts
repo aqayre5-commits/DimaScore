@@ -23,9 +23,18 @@ describe('classifyNationalTeamName', () => {
   it('classifies API-Football women youth name patterns (W before or after the age group)', () => {
     expect(classifyNationalTeamName('Mexico W U17')).toEqual({ category: 'women', ageGroup: 17 });
     expect(classifyNationalTeamName('Mexico U17 W')).toEqual({ category: 'women', ageGroup: 17 });
-    expect(classifyNationalTeamName('Mexico Women U17')).toEqual({ category: 'women', ageGroup: 17 });
-    expect(classifyNationalTeamName('Mexico U-17 Women')).toEqual({ category: 'women', ageGroup: 17 });
-    expect(classifyNationalTeamName("Mexico Women's U17")).toEqual({ category: 'women', ageGroup: 17 });
+    expect(classifyNationalTeamName('Mexico Women U17')).toEqual({
+      category: 'women',
+      ageGroup: 17,
+    });
+    expect(classifyNationalTeamName('Mexico U-17 Women')).toEqual({
+      category: 'women',
+      ageGroup: 17,
+    });
+    expect(classifyNationalTeamName("Mexico Women's U17")).toEqual({
+      category: 'women',
+      ageGroup: 17,
+    });
     expect(nationalFamilyBaseName('Mexico W U17')).toBe('mexico');
   });
 
@@ -75,9 +84,9 @@ describe('nationalFamilyLinks', () => {
     ]);
     expect(links.map((l) => l.label)).toEqual(['Men', 'U21', 'Women']);
     expect(links.map((l) => l.href)).toEqual([
-      '/en/equipe/france-2',
-      '/en/equipe/france-u21-21',
-      '/en/equipe/france-w-10',
+      '/en/national-team/france-2',
+      '/en/national-team/france-u21-21',
+      '/en/national-team/france-w-10',
     ]);
   });
 

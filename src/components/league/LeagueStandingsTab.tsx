@@ -1,5 +1,6 @@
 'use client';
 
+import { teamHref } from '@/lib/team/hub-paths';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utils';
@@ -135,7 +136,7 @@ export function LeagueStandingsTab({
                       />
                       {row.team?.slug ? (
                         <Link
-                          href={`/${locale}/equipe/${row.team.slug}`}
+                          href={teamHref(locale, row.team)}
                           className="truncate text-sm font-medium text-text-primary hover:text-accent hover:underline"
                         >
                           {teamName}

@@ -1,3 +1,4 @@
+import { teamHref } from '@/lib/team/hub-paths';
 import type { Metadata } from 'next';
 import { hubOgImage } from '@/lib/seo/hub-og-image';
 import Link from 'next/link';
@@ -158,7 +159,10 @@ export default async function LionsAbroadPage({ params }: PageProps) {
         <Link href={botolaHref} className="text-accent-azure hover:underline">
           {t('linkBotola')}
         </Link>
-        <Link href={`/${locale}/equipe/morocco-31`} className="text-accent-azure hover:underline">
+        <Link
+          href={teamHref(typedLocale, { slug: 'morocco-31', isNational: true })}
+          className="text-accent-azure hover:underline"
+        >
           {t('linkAtlasLions')}
         </Link>
       </nav>

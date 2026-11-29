@@ -1,6 +1,5 @@
 import type { NextConfig } from 'next';
 import createNextIntlPlugin from 'next-intl/plugin';
-import { COMPETITION_TAB_REDIRECT } from './src/lib/seo/competition-tab-redirects';
 
 const withNextIntl = createNextIntlPlugin('./src/lib/i18n/request.ts');
 
@@ -68,14 +67,6 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
-      // Legacy season query param → path segment (season moved off searchParams
-      // so the default competition page can be statically prerendered).
-      {
-        source: '/:locale/competition/:country/:tournament',
-        has: [{ type: 'query', key: 'season', value: '(?<season>\\d{4})' }],
-        destination: '/:locale/competition/:country/:tournament/:season',
-        permanent: false,
-      },
       // FR SEO alias → canonical Lions Abroad hub
       {
         source: '/fr/joueurs-marocains-a-letranger',
@@ -179,19 +170,6 @@ const nextConfig: NextConfig = {
       {
         source: '/ar/botola-pro-fixtures',
         destination: '/ar/matchs-botola-pro',
-        permanent: true,
-      },
-      // Accidental /fixtures, /standings, /stats competition paths → hub (one 301 hop).
-      COMPETITION_TAB_REDIRECT,
-      // BUG-016: /competition/uefa/ucl → canonical champions-league slug
-      {
-        source: '/:locale/competition/:country/ucl',
-        destination: '/:locale/competition/:country/champions-league',
-        permanent: true,
-      },
-      {
-        source: '/:locale/competition/:country/ucl/:season',
-        destination: '/:locale/competition/:country/champions-league/:season',
         permanent: true,
       },
       // dimascore.ma is the primary domain — served directly (no redirect).

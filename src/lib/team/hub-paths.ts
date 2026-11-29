@@ -3,7 +3,7 @@
  * Pure helpers (no DB) shared by the pages, the middleware existence check and the client.
  * The Overview tab has no tab segment; `#hash` links of the earlier page map onto these paths.
  */
-import type { Locale } from '@/lib/i18n/config';
+import { locales, type Locale } from '@/lib/i18n/config';
 
 export type HubTab = 'overview' | 'matches' | 'squad' | 'stats' | 'transfers';
 export type PathTab = Exclude<HubTab, 'overview'>;
@@ -76,6 +76,10 @@ export function hubPath(
   return tab === 'overview' ? base : `${base}/${encodeURIComponent(TAB_SEGMENTS[locale][tab])}`;
 }
 
+export function teamHref(locale: Locale, team: { slug: string; isNational?: boolean | null }) {
+  return hubPath(locale, team.isNational ? 'national' : 'club', team.slug);
+}
+
 export function kindOfSegment(locale: Locale, segment: string): HubKind | null {
   const s = HUB_SEGMENTS[locale];
   return segment === s.club ? 'club' : segment === s.national ? 'national' : null;
@@ -90,7 +94,42 @@ export function tabOfSegment(locale: Locale, segment: string | undefined): HubTa
   return hit ? hit[0] : null;
 }
 
-const LOCALES: readonly string[] = ['fr', 'en', 'ar'];
+const LOCALES: readonly string[] = locales;
+
+export interface TeamRequest {
+  locale: Locale;
+  kind: HubKind | 'legacy';
+  slug: string;
+  tab: HubTab | null;
+  alias: boolean;
+}
+
+/** Recognize a team route family even when its subpath is invalid, before streaming begins. */
+export function parseTeamRequest(pathname: string): TeamRequest | null {
+  const match = /^\/(fr|en|ar)\/(club|national-team|selection|equipe)(?=\/|$)(.*)$/.exec(pathname);
+  if (!match) return null;
+  const locale = match[1] as Locale;
+  const segment = match[2];
+  const kind = segment === 'equipe' ? 'legacy' : segment === 'club' ? 'club' : 'national';
+  const invalid: TeamRequest = { locale, kind, slug: '', tab: null, alias: false };
+  const parts = match[3].replace(/^\//, '').replace(/\/$/, '').split('/');
+  if (parts.length > (kind === 'legacy' ? 1 : 2)) return invalid;
+  try {
+    const [slug, section] = parts.map(decodeURIComponent);
+    if (!slug || slug.length > 200 || /[\/\\]/.test(slug)) return invalid;
+    const tab = tabOfSegment(locale, section);
+    const translatedTab = tab ?? locales.map((loc) => tabOfSegment(loc, section)).find(Boolean);
+    return {
+      locale,
+      kind,
+      slug,
+      tab: translatedTab ?? null,
+      alias: kind === 'legacy' || !kindOfSegment(locale, segment) || tab === null,
+    };
+  } catch {
+    return invalid;
+  }
+}
 
 /** `/en/club/arsenal-42/squad` → locale, kind, slug and tab segment. Null for any other path. */
 export function parseHubPath(

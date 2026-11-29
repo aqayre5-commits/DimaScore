@@ -12,6 +12,8 @@ import {
   buildFixtureItemList,
 } from '@/lib/seo/jsonld';
 import { BASE_URL } from '@/lib/constants/site';
+import { competitionEditionPath } from '@/lib/seo/competition-canonical';
+import { supportsCompetitionBracket } from '@/lib/seo/competition-rounds';
 import { type MegaMenuEntry } from '@/lib/constants/competitions-mega-menu';
 import { db } from '@/lib/db/client';
 import {
@@ -110,6 +112,7 @@ export async function renderDomesticCupPage(
   rawTournament: string,
   seasonParam?: string,
   initialRoundSlug?: string | null,
+  bracket = false,
 ) {
   const requestedYear = seasonParam ? Number(seasonParam) : null;
   // Independent reads run together (was ten awaits in series across this renderer); only the cup
@@ -226,9 +229,16 @@ export async function renderDomesticCupPage(
     primaryColor: team.primaryColor,
     secondaryColor: team.secondaryColor,
   }));
-  const seasonSuffix =
-    currentSeasonYear != null && seasonYear !== currentSeasonYear ? `/${seasonYear}` : '';
-  const pageUrl = `${BASE_URL}${basePath}${seasonSuffix}${initialRoundSlug ? `/round/${initialRoundSlug}` : ''}`;
+  const editionPath = competitionEditionPath(entry, locale, seasonYear, currentSeasonYear);
+  const bracketHref = supportsCompetitionBracket(competition.id) ? `${editionPath}/bracket` : null;
+  const suffix = bracket ? '/bracket' : initialRoundSlug ? `/round/${initialRoundSlug}` : '';
+  const pageUrl = `${BASE_URL}${editionPath}${suffix}`;
+  const seasonLinks = Object.fromEntries(
+    availableSeasons.map(({ year }) => [
+      year,
+      `${competitionEditionPath(entry, locale, year, currentSeasonYear)}${bracket ? '/bracket' : ''}`,
+    ]),
+  );
 
   return (
     <>
@@ -282,6 +292,10 @@ export async function renderDomesticCupPage(
               availableSeasons={availableSeasons}
               currentSeasonYear={currentSeasonYear}
               basePath={basePath}
+              editionPath={editionPath}
+              seasonLinks={seasonLinks}
+              bracketHref={bracketHref}
+              initialBracket={bracket}
               hashes={hashes}
               fixtures={fixtures}
               rounds={rounds}

@@ -8,4 +8,6 @@ export const routing = defineRouting({
   // stable response; `/` is a 308 to /en in middleware. Visitors pick fr/ar from the URL.
   localeDetection: false,
   localeCookie: false,
+  // The pages publish reciprocal alternates using the canonical localized slugs.
+  alternateLinks: false,
 });

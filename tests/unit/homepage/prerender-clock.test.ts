@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { HomeFixture } from '@/lib/db/queries/homepage';
+import { moroccoEditionHref, moroccoMatchTab } from '@/lib/seo/morocco-edition-url';
 
 // With cacheComponents, a Client Component that reads the clock (`Date.now()`, `new Date()`,
 // `Date()`) while it is prerendered aborts the nearest Suspense boundary. On the home page that
@@ -162,5 +163,50 @@ describe('home client components render without reading the clock (prerenderable
     globalThis.Date = RealDate;
     for (const name of ['Home1', 'Home2', 'Home3']) expect(html).toContain(name);
     expect(html.match(/<a [^>]*href="\/en\/[^"]+"/g)?.length ?? 0).toBeGreaterThanOrEqual(3);
+  });
+
+  it.each([
+    ['fixtures', '/ar/match/t10-t11-1'],
+    ['live', '/ar/match/t20-t21-2'],
+    ['results', '/ar/match/t30-t31-3'],
+  ])(
+    'renders the Morocco %s view and its real navigation links on the server',
+    async (filter, matchHref) => {
+      const { MoroccoMatchTabs } = await import('@/components/homepage/HomeMatchTabs');
+      const activeTab = moroccoMatchTab(filter);
+      trapClock();
+      const html = renderToStaticMarkup(
+        createElement(
+          QueryClientProvider,
+          { client: new QueryClient() },
+          createElement(MoroccoMatchTabs, {
+            live: [live],
+            upcoming: [upcoming],
+            results: [finished],
+            locale: 'ar',
+            now: NOW,
+            labels: tabLabels,
+            initialTab: activeTab,
+          }),
+        ),
+      );
+      globalThis.Date = RealDate;
+      const matchLinks = [...html.matchAll(/<a [^>]*href="(\/ar\/match\/[^"]+)"/g)].map(
+        ([, href]) => href,
+      );
+      expect(matchLinks).toEqual([matchHref]);
+      expect(html).toContain('href="/ar/edition/maroc"');
+      expect(html.match(/<a [^>]*aria-current="page"[^>]*>/g)).toHaveLength(1);
+      expect(html.match(/<a [^>]*aria-current="page"[^>]*>/)?.[0]).toContain(
+        `href="${moroccoEditionHref('ar', activeTab)}"`,
+      );
+    },
+  );
+
+  it('falls back to the clean All view for unknown or ambiguous Morocco filters', () => {
+    for (const query of [undefined, 'other', 'all', ['fixtures', 'results']]) {
+      expect(moroccoMatchTab(query)).toBe('all');
+    }
+    expect(moroccoEditionHref('fr')).toBe('/fr/edition/maroc');
   });
 });

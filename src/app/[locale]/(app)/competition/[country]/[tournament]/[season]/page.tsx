@@ -1,13 +1,10 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
-import { locales, defaultLocale, type Locale } from '@/lib/i18n/config';
+import { type Locale } from '@/lib/i18n/config';
 import { getCachedCompetition } from '@/lib/competitions/cached-competition';
-import { resolveCompetitionSeason } from '@/lib/competitions/league-season-query';
-import { BASE_URL } from '@/lib/constants/site';
 import { buildLeagueMeta } from '@/lib/seo/hub-metadata';
 import { competitionDisplayName } from '@/lib/competitions/display-name';
-import { getCountrySlug } from '@/lib/constants/country-slugs';
 import {
   BOTOLA_2_COMPETITION_ID,
   botola2CompetitionMetaDescription,
@@ -15,7 +12,6 @@ import {
 } from '@/lib/seo/botola-2-classement';
 import {
   BOTOLA_PRO_COMPETITION_ID,
-  botolaProCompetitionHreflang,
   botolaProCompetitionMetaDescription,
   botolaProCompetitionPageTitle,
 } from '@/lib/seo/botola-classement';
@@ -23,6 +19,7 @@ import { editionYearLabel, SINGLE_YEAR_EDITION_IDS } from '@/lib/competitions/gr
 import { formatSeasonLabel } from '@/lib/competitions/league-season';
 import { isSeasonSegment } from '@/lib/seo/competition-tab-redirects';
 import { requirePublicEdition } from '@/lib/competitions/season-redirect';
+import { competitionAlternates } from '@/lib/seo/competition-canonical';
 import { CompetitionContent, resolveEntry } from '../competition-content';
 
 interface PageProps {
@@ -35,9 +32,8 @@ interface PageProps {
 // of near-duplicate pages. The current-season URL (…/{currentYear}) duplicates the base page, so it
 // canonicalises there; past seasons canonicalise to themselves.
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { locale, country: rawCountry, tournament: rawTournament, season } = await params;
+  const { locale, tournament: rawTournament, season } = await params;
   const typedLocale = locale as Locale;
-  const country = decodeURIComponent(rawCountry);
   const tournament = decodeURIComponent(rawTournament);
   // Only a four-digit season year is a page. Other words (the old /fixtures, /standings, /stats
   // tab paths are 301'd in next.config.ts) get a real 404 here, in the blocking metadata phase.
@@ -48,9 +44,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (!entry) notFound();
 
   // Verify the archive before deriving edition-specific metadata.
-  await requirePublicEdition(entry.competitionId, seasonYear);
-
-  const [competition, tMenu] = await Promise.all([
+  const [{ currentSeasonYear }, competition, tMenu] = await Promise.all([
+    requirePublicEdition(entry.competitionId, seasonYear),
     getCachedCompetition(entry.competitionId),
     getTranslations({ locale, namespace: 'megaMenu' }),
   ]);
@@ -85,40 +80,17 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
         ? botolaProCompetitionMetaDescription(typedLocale, fullName)
         : (leagueMeta?.description ?? fullName);
 
-  const seasonUrl = `${BASE_URL}/${locale}/competition/${country}/${tournament}/${season}`;
-  const baseUrlNoSeason = `${BASE_URL}/${locale}/competition/${country}/${tournament}`;
-  const currentYear = competition
-    ? (await resolveCompetitionSeason(competition.id, null)).currentSeasonYear
-    : null;
-  const hubLanguages =
-    entry.competitionId === BOTOLA_PRO_COMPETITION_ID
-      ? botolaProCompetitionHreflang(BASE_URL)
-      : null;
-  const canonical =
-    currentYear && seasonYear === currentYear
-      ? (hubLanguages?.[typedLocale] ?? baseUrlNoSeason)
-      : seasonUrl;
-
-  const languages: Record<string, string> = {};
-  for (const loc of locales) {
-    const locEntry = resolveEntry(tournament, loc as Locale) ?? entry;
-    const locSlug = locEntry?.slugs[loc as Locale] ?? tournament;
-    const locCountry = locEntry?.countryKey
-      ? getCountrySlug(locEntry.countryKey, loc as Locale)
-      : country;
-    languages[loc] = `${BASE_URL}/${loc}/competition/${locCountry}/${locSlug}/${season}`;
-  }
-  languages['x-default'] = languages[defaultLocale];
+  const alternates = competitionAlternates(entry, typedLocale, seasonYear, currentSeasonYear);
 
   return {
     title,
     description,
-    alternates: { canonical, languages },
+    alternates,
     robots: { index: true, follow: true },
     openGraph: {
       title,
       description,
-      url: seasonUrl,
+      url: alternates.canonical,
       siteName: 'DimaScore',
       locale: typedLocale === 'fr' ? 'fr_FR' : typedLocale === 'ar' ? 'ar_MA' : 'en_US',
       type: 'website',

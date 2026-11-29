@@ -17,7 +17,7 @@ import type { CupTie } from '@/lib/competitions/domestic-ties';
 import type { DrawRound } from '@/lib/competitions/bracket';
 import type { FixtureWithTeams } from '@/lib/db/queries';
 import type { Locale } from '@/lib/i18n/config';
-import { buildTeamHref } from '@/lib/competitions/paths';
+import { teamHref } from '@/lib/team/hub-paths';
 import { teamCode } from '@/lib/competitions/team-code';
 
 function teamName(team: FixtureWithTeams['homeTeam'], locale: Locale): string {
@@ -344,7 +344,7 @@ export function TwoLegTieCard({
           <span className="tie-cap" />
           <div className={`tie-team${win === idA ? ' is-winner' : ''}`}>
             {teamA?.slug ? (
-              <IntentLink href={buildTeamHref(locale, teamA.slug)} title={teamName(teamA, locale)}>
+              <IntentLink href={teamHref(locale, teamA)} title={teamName(teamA, locale)}>
                 <Mark team={teamA} locale={locale} />
                 <TeamName team={teamA} locale={locale} compact={compact} />
               </IntentLink>
@@ -357,7 +357,7 @@ export function TwoLegTieCard({
           </div>
           <div className={`tie-team${win === idB ? ' is-winner' : ''}`}>
             {teamB?.slug ? (
-              <IntentLink href={buildTeamHref(locale, teamB.slug)} title={teamName(teamB, locale)}>
+              <IntentLink href={teamHref(locale, teamB)} title={teamName(teamB, locale)}>
                 <Mark team={teamB} locale={locale} />
                 <TeamName team={teamB} locale={locale} compact={compact} />
               </IntentLink>

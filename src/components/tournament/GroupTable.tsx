@@ -1,3 +1,4 @@
+import { teamHref } from '@/lib/team/hub-paths';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { Flag } from '@/components/shared/Flag';
@@ -155,7 +156,7 @@ export function GroupTable({
                       />
                       {row.team?.slug ? (
                         <Link
-                          href={`/${locale}/equipe/${row.team.slug}`}
+                          href={teamHref(locale, row.team)}
                           className={cn(
                             'overflow-hidden text-ellipsis whitespace-nowrap text-sm hover:underline',
                             isMorocco

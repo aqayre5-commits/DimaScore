@@ -8,7 +8,8 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: '*',
       allow: '/',
-      disallow: ['/admin/', '/api/', '/dev/'],
+      // The localized style guide stays out of the sitemap and sends its own noindex.
+      disallow: ['/admin/', '/api/'],
     },
     sitemap: `${baseUrl}/sitemap-index.xml`,
   };

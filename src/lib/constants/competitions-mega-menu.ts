@@ -1,4 +1,8 @@
 import type { Locale } from '@/lib/i18n/config';
+import {
+  BOTOLA_COMPETITION_HUB,
+  BOTOLA_SEASON_OPENER_COMPETITION_ID,
+} from '@/lib/seo/botola-season-opener';
 import { getCountrySlug } from './country-slugs';
 
 export interface MegaMenuEntry {
@@ -623,6 +627,9 @@ export function findEntryByCompetitionId(competitionId: number): MegaMenuEntry |
  * Pattern: /[locale]/competition/[country-slug]/[tournament-slug]
  */
 export function buildCompetitionHref(entry: MegaMenuEntry, locale: Locale): string {
+  if (entry.competitionId === BOTOLA_SEASON_OPENER_COMPETITION_ID) {
+    return BOTOLA_COMPETITION_HUB[locale];
+  }
   const { countryKey, slugs } = entry;
   const countrySlug = getCountrySlug(countryKey, locale);
   return `/${locale}/competition/${countrySlug}/${slugs[locale]}`;

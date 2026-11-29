@@ -1,24 +1,25 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import createMiddleware from 'next-intl/middleware';
 import { routing } from '@/lib/i18n/routing';
+import type { Locale } from '@/lib/i18n/config';
 import { getAdminSession } from '@/lib/auth/admin';
 import { lookupCanonicalSlug } from '@/lib/seo/slug-redirect-lookup';
 import { parseSlugRedirect, slugRedirectPath } from '@/lib/seo/slug-redirect';
 import { checkRateLimit } from '@/lib/security/rate-limit';
-import { pointXDefaultAtEnglish } from '@/lib/i18n/hreflang-header';
-import { canonicalCompetitionRedirect } from '@/lib/seo/competition-canonical';
-import { competitionSeasonRedirect } from '@/lib/seo/competition-season-redirect';
-import { lookupSeasonSnapshot } from '@/lib/seo/competition-season-lookup';
-import { resolveBareMatchRedirect } from '@/lib/seo/match-redirect';
+import { resolveCompetitionRequest } from '@/lib/seo/competition-http';
+import { resolveMatchDocument } from '@/lib/seo/match-redirect';
 import { lookupMatchSlug } from '@/lib/seo/match-slug-lookup';
 import {
   createExistenceCache,
   entityCacheKey,
   entityHttpResponse,
+  malformedEntityLocale,
   parseEntityPath,
+  type Existence,
 } from '@/lib/seo/entity-http';
 import { lookupEntity } from '@/lib/seo/entity-lookup';
-import { parseHubPath } from '@/lib/team/hub-paths';
+import { parseTeamRequest } from '@/lib/team/hub-paths';
+import { resolveTeamRequest } from '@/lib/team/team-request';
 
 export const runtime = 'nodejs';
 
@@ -30,6 +31,11 @@ const resolveExistence = createExistenceCache();
 // scrape value. Crawlers fetch HTML, never this API, so a JSON-scoped limit can't affect them.
 const RATE_LIMITED_API = /^\/api\/v1\/(match|search|media)(\/|$)/;
 
+function routeError(locale: Locale, existence: Exclude<Existence, 'found'>) {
+  const http = entityHttpResponse({ locale }, existence)!;
+  return new NextResponse(http.body, { status: http.status, headers: http.headers });
+}
+
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
@@ -40,37 +46,38 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(url, 308);
   }
 
-  // Legacy bare-ID match URLs (/fr/match/123, /match/123) → real 308 to the slug URL before render.
-  // Unknown ids and DB errors fall through to the existence check below (404 / 503), which also
-  // covers slug URLs. A locale-less /match/<id> that *does* exist but has no slug to redirect to
-  // still skips next-intl (it would prefix the path into a soft-404).
-  if (/\/match\/\d+\/?$/.test(pathname)) {
-    const target = await resolveBareMatchRedirect(pathname, lookupMatchSlug);
-    if (target) {
+  const team = parseTeamRequest(pathname);
+  if (team) {
+    const result = await resolveTeamRequest(team);
+    if (result.status !== 'found') return routeError(team.locale, result.status);
+    if (result.destination) {
       const url = request.nextUrl.clone();
-      url.pathname = target;
+      url.pathname = result.destination;
       return NextResponse.redirect(url, 308);
     }
   }
 
-  const entity = parseEntityPath(pathname);
+  const malformedLocale = malformedEntityLocale(pathname);
+  if (malformedLocale) return routeError(malformedLocale, 'missing');
+
+  const entity = team ? null : parseEntityPath(pathname);
   if (entity) {
-    // A team URL whose tab segment is not one of the locale's tabs never exists.
-    const hubRef = parseHubPath(pathname);
-    const existence =
-      hubRef && hubRef.tab === null
-        ? 'missing'
-        : await resolveExistence(entityCacheKey(entity), () => lookupEntity(entity));
-    const http = entityHttpResponse(entity, existence);
-    if (http) {
-      return new NextResponse(http.body, { status: http.status, headers: http.headers });
+    if (entity.kind === 'match') {
+      const result = await resolveMatchDocument(entity, lookupMatchSlug);
+      if ('error' in result) return routeError(entity.locale, result.error);
+      if (pathname !== result.canonical) {
+        const url = request.nextUrl.clone();
+        url.pathname = result.canonical;
+        return NextResponse.redirect(url, 308);
+      }
+    } else {
+      const existence = await resolveExistence(entityCacheKey(entity), () => lookupEntity(entity));
+      if (existence !== 'found') return routeError(entity.locale, existence);
     }
-    if (pathname.startsWith('/match/')) return NextResponse.next();
   }
 
-  // Renamed team/player slugs → 301 to the stored slug. Unknown ids fall through (not a 404 here).
-  // A database error falls through too, so an outage does not turn real pages into redirects or 404s.
-  const slugRef = parseSlugRedirect(pathname);
+  // Renamed player and coach URLs redirect before rendering.
+  const slugRef = team ? null : parseSlugRedirect(pathname);
   if (slugRef) {
     try {
       const canonical = await lookupCanonicalSlug(slugRef);
@@ -85,23 +92,15 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  // Off-locale competition slugs (/en/competition/maroc/botola-pro) → 301 to this locale's canonical.
-  const competitionTarget = canonicalCompetitionRedirect(pathname);
-  if (competitionTarget) {
-    const url = request.nextUrl.clone();
-    url.pathname = competitionTarget;
-    return NextResponse.redirect(url, 301);
+  const competition = await resolveCompetitionRequest(pathname, request.nextUrl.searchParams);
+  if (competition?.kind === 'missing' || competition?.kind === 'unavailable') {
+    return routeError(pathname.split('/')[1] as Locale, competition.kind);
   }
-
-  // Validate explicit archive editions and resolve retired round aliases before streaming.
-  const seasonTarget = await competitionSeasonRedirect(pathname, lookupSeasonSnapshot);
-  if (seasonTarget === false) {
-    return new NextResponse(null, { status: 404, headers: { 'X-Robots-Tag': 'noindex' } });
-  }
-  if (seasonTarget) {
+  if (competition?.kind === 'redirect') {
     const url = request.nextUrl.clone();
-    url.pathname = seasonTarget;
-    return NextResponse.redirect(url, 308);
+    url.pathname = competition.pathname;
+    if (competition.dropSeasonQuery) url.searchParams.delete('season');
+    return NextResponse.redirect(url, competition.status);
   }
 
   // Public JSON API: per-IP rate limit on enumeration-prone routes (429 + Retry-After, fail-open).
@@ -134,17 +133,9 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // All other matched routes: next-intl locale handling.
-  // Rewrite x-default onto the English alternate. next-intl emits the unprefixed path.
-  const response = intlMiddleware(request);
-  const link = response.headers.get('link');
-  if (link) {
-    const fixed = pointXDefaultAtEnglish(link);
-    if (fixed !== link) response.headers.set('link', fixed);
-  }
-  return response;
+  return intlMiddleware(request);
 }
 
 export const config = {
-  matcher: ['/', '/(fr|en|ar)/:path*', '/match/:id', '/admin/:path*', '/api/v1/:path*'],
+  matcher: ['/', '/(fr|en|ar)/:path*', '/match/:path*', '/admin/:path*', '/api/v1/:path*'],
 };

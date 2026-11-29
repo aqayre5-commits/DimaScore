@@ -7,7 +7,7 @@ import type { StandingRow } from '@/lib/db/queries';
 import type { ZoneBand } from '@/lib/competitions/formats';
 import type { Locale } from '@/lib/i18n/config';
 import { getTeamDisplayName } from '@/lib/utils/team-name';
-import { buildTeamHref } from '@/lib/competitions/paths';
+import { teamHref } from '@/lib/team/hub-paths';
 import { dedupeStandingsByTeam } from '@/lib/standings/dedupe';
 import { TeamMark } from '@/components/shared/TeamMark';
 import { IntentLink } from '@/components/shared/IntentLink';
@@ -105,7 +105,7 @@ export function LeaguePhaseTable({
               </td>
               <td>
                 {row.team?.slug ? (
-                  <IntentLink className="cup-teamlink" href={buildTeamHref(locale, row.team.slug)}>
+                  <IntentLink className="cup-teamlink" href={teamHref(locale, row.team)}>
                     {crest}
                     <bdi>{name}</bdi>
                   </IntentLink>

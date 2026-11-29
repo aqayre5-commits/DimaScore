@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import {
   slugifyRound,
   isQualifyingRound,
-  buildTeamHref,
   buildQualifyingHref,
   buildRoundHref,
   QUALIFYING_SEGMENT,
@@ -40,11 +39,6 @@ describe('isQualifyingRound', () => {
 });
 
 describe('crawlable hrefs', () => {
-  it('builds a team category URL from the existing equipe + trailing-id slug', () => {
-    expect(buildTeamHref('en', 'france-2')).toBe('/en/equipe/france-2');
-    expect(buildTeamHref('fr', 'france-women-14461')).toBe('/fr/equipe/france-women-14461');
-  });
-
   it('builds qualifier and named-round URLs under the competition hub (UCL = 2)', () => {
     expect(buildQualifyingHref(2, 'en')).toBe(
       `/en/competition/uefa/champions-league/${QUALIFYING_SEGMENT}`,

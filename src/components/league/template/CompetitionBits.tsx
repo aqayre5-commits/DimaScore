@@ -1,7 +1,9 @@
 'use client';
 
+import { teamHref } from '@/lib/team/hub-paths';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { TeamMark } from '@/components/shared/TeamMark';
 import type { LogoStatus } from '@/lib/logos/status';
@@ -149,6 +151,7 @@ export function CompetitionIdentity({
   currentSeasonYear,
   locale,
   basePath,
+  seasonLinks,
 }: {
   competitionId: number;
   name: string;
@@ -161,6 +164,7 @@ export function CompetitionIdentity({
   currentSeasonYear?: number | null;
   locale: Locale;
   basePath: string;
+  seasonLinks?: Readonly<Record<number, string>>;
 }) {
   const editionLabel = (y: number) =>
     SINGLE_YEAR_EDITION_IDS.has(competitionId)
@@ -179,10 +183,11 @@ export function CompetitionIdentity({
   })();
   const currentYear = currentSeasonYear ?? shown.find((s) => s.isCurrent)?.year;
 
-  function goToSeason(year: number) {
-    const hash = typeof window !== 'undefined' ? window.location.hash : '';
-    const dest = currentYear != null && year === currentYear ? basePath : `${basePath}/${year}`;
-    router.push(`${dest}${hash}`);
+  function seasonHref(year: number) {
+    return (
+      seasonLinks?.[year] ??
+      (currentYear != null && year === currentYear ? basePath : `${basePath}/${year}`)
+    );
   }
 
   return (
@@ -206,18 +211,23 @@ export function CompetitionIdentity({
           <div className="edition-options">
             <strong>{t('seasonLabel')}</strong>
             {shown.map((s) => (
-              <button
+              <Link
                 key={s.year}
-                type="button"
-                aria-pressed={s.year === seasonYear}
+                href={seasonHref(s.year)}
+                prefetch={false}
+                aria-current={s.year === seasonYear ? 'page' : undefined}
                 onClick={(e) => {
-                  goToSeason(s.year);
+                  if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+                  if (window.location.hash) {
+                    e.preventDefault();
+                    router.push(`${seasonHref(s.year)}${window.location.hash}`);
+                  }
                   const details = e.currentTarget.closest('details') as HTMLDetailsElement | null;
                   if (details) details.open = false;
                 }}
               >
                 <bdi>{editionLabel(s.year)}</bdi>
-              </button>
+              </Link>
             ))}
           </div>
         </details>
@@ -703,7 +713,7 @@ export function StandingsTable({
               row.teamId != null && liveTeamIds.has(row.teamId)
                 ? liveScoreLabel(row.teamId, fixtures)
                 : null;
-            const href = row.team?.slug ? `/${locale}/equipe/${row.team.slug}` : undefined;
+            const href = row.team?.slug ? teamHref(locale, row.team) : undefined;
             const color = plain
               ? null
               : (row.rankEnd ?? row.rank) === row.rank
@@ -1059,7 +1069,7 @@ export function ClubDetails({
                 primary={team.primaryColor}
                 secondary={team.secondaryColor}
               />
-              <IntentLink href={`/${locale}/equipe/${team.slug}`}>
+              <IntentLink href={teamHref(locale, team)}>
                 <bdi>{team.name}</bdi>
               </IntentLink>
             </li>

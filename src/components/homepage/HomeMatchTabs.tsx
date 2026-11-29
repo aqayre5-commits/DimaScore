@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { MatchLink } from '@/components/shared/MatchLink';
 import { previewFromFixtureRow } from '@/lib/match-header-preview';
 import { ChevronLeft, ChevronRight, ChevronDown, Calendar, Star } from 'lucide-react';
@@ -28,6 +30,7 @@ import { competitionCrestUrl } from '@/lib/utils/crest';
 import { SITE_TZ } from '@/lib/utils/date';
 import { arabicCompetitionName } from '@/lib/i18n/localized-names';
 import { localizeMatchStatus } from '@/lib/i18n/feed-labels';
+import { moroccoEditionHref, moroccoMatchTab, type MatchTab } from '@/lib/seo/morocco-edition-url';
 
 interface Props {
   live: HomeFixture[];
@@ -390,9 +393,23 @@ function renderGroupedRows(
   return elements;
 }
 
-export function HomeMatchTabs({ live, upcoming, results, locale, now: serverNow, labels }: Props) {
-  type Tab = 'all' | 'live' | 'upcoming' | 'results';
-  const [activeTab, setActiveTab] = useState<Tab>('all');
+export function MoroccoMatchTabs({ initialTab, ...props }: Props & { initialTab: MatchTab }) {
+  const tabs = useSearchParams()?.getAll('tab');
+  const activeTab = tabs ? moroccoMatchTab(tabs.length === 1 ? tabs[0] : tabs) : initialTab;
+  return <HomeMatchTabs {...props} moroccoTab={activeTab} />;
+}
+
+export function HomeMatchTabs({
+  live,
+  upcoming,
+  results,
+  locale,
+  now: serverNow,
+  labels,
+  moroccoTab,
+}: Props & { moroccoTab?: MatchTab }) {
+  const [selectedTab, setSelectedTab] = useState<MatchTab>('all');
+  const activeTab = moroccoTab ?? selectedTab;
   const [dateOffset, setDateOffset] = useState(0);
   const mounted = useMounted();
   const { followedTeams, followedComps, followedMatches, toggleComp } = useFollows();
@@ -442,7 +459,7 @@ export function HomeMatchTabs({ live, upcoming, results, locale, now: serverNow,
     return s === 'finished' || s === 'interrupted';
   });
 
-  const tabDefs: { key: Tab; label: string; count: number }[] = [
+  const tabDefs: { key: MatchTab; label: string; count: number }[] = [
     { key: 'all', label: labels.all, count: dayFixtures.length },
     { key: 'live', label: labels.live, count: globalLive.length },
     { key: 'upcoming', label: labels.upcoming, count: dayUpcoming.length },
@@ -450,7 +467,7 @@ export function HomeMatchTabs({ live, upcoming, results, locale, now: serverNow,
   ];
 
   // Each tab grouped by competition — one divider per competition, no recurring headers.
-  const matchesByTab: Record<Tab, HomeFixture[]> = {
+  const matchesByTab: Record<MatchTab, HomeFixture[]> = {
     all: groupByCompetition(dayFixtures, now, followedComps),
     live: groupByCompetition(globalLive, now, followedComps),
     upcoming: groupByCompetition(dayUpcoming, now, followedComps),
@@ -461,6 +478,12 @@ export function HomeMatchTabs({ live, upcoming, results, locale, now: serverNow,
   const [expanded, setExpanded] = useState(false);
   const [selectedComp, setSelectedComp] = useState<number | null>(null);
   const [filterOpen, setFilterOpen] = useState(false);
+
+  function resetFilters() {
+    setDateOffset(0);
+    setExpanded(false);
+    setSelectedComp(null);
+  }
 
   // Competitions present in the active tab (priority order, with counts) — drives the filter chips.
   const presentComps = (() => {
@@ -539,21 +562,13 @@ export function HomeMatchTabs({ live, upcoming, results, locale, now: serverNow,
           <div className="flex items-center justify-between gap-1 rounded-xl bg-bg-surface-2 p-1">
             {tabDefs.map((td) => {
               const active = activeTab === td.key;
-              return (
-                <button
-                  key={td.key}
-                  onClick={() => {
-                    setActiveTab(td.key);
-                    setDateOffset(0);
-                    setExpanded(false);
-                    setSelectedComp(null);
-                  }}
-                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
-                    active
-                      ? 'bg-accent-azure text-white shadow-sm'
-                      : 'text-text-secondary hover:text-text-primary'
-                  }`}
-                >
+              const className = `flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
+                active
+                  ? 'bg-accent-azure text-white shadow-sm'
+                  : 'text-text-secondary hover:text-text-primary'
+              }`;
+              const label = (
+                <>
                   <span>{td.label}</span>
                   {td.count > 0 && (
                     <span
@@ -564,6 +579,39 @@ export function HomeMatchTabs({ live, upcoming, results, locale, now: serverNow,
                       {td.count}
                     </span>
                   )}
+                </>
+              );
+              if (moroccoTab !== undefined) {
+                const href = moroccoEditionHref(locale, td.key);
+                return (
+                  <Link
+                    key={td.key}
+                    href={href}
+                    prefetch={false}
+                    aria-current={active ? 'page' : undefined}
+                    className={className}
+                    onNavigate={(event) => {
+                      event.preventDefault();
+                      if (href !== window.location.pathname + window.location.search) {
+                        window.history.pushState(null, '', href);
+                      }
+                      resetFilters();
+                    }}
+                  >
+                    {label}
+                  </Link>
+                );
+              }
+              return (
+                <button
+                  key={td.key}
+                  onClick={() => {
+                    setSelectedTab(td.key);
+                    resetFilters();
+                  }}
+                  className={className}
+                >
+                  {label}
                 </button>
               );
             })}

@@ -23,12 +23,7 @@ export interface TeamPageCompetition extends CompetitionSnapshot {
 }
 
 /** The team's fixtures from `sinceYear` on (season_year), oldest first. */
-export async function getTeamWindowFixtures(
-  db: Db,
-  teamId: number,
-  sinceYear: number,
-  limit = 220,
-): Promise<{ fixtures: TeamPageFixture[]; competitions: TeamPageCompetition[] }> {
+export async function getTeamWindowRows(db: Db, teamId: number, sinceYear: number) {
   const rows = await db
     .select()
     .from(schema.fixtures)
@@ -39,8 +34,16 @@ export async function getTeamWindowFixtures(
       ),
     )
     .orderBy(desc(schema.fixtures.kickoffAt))
-    .limit(limit);
-  rows.reverse();
+    .limit(220);
+  return rows.reverse();
+}
+
+export async function getTeamWindowFixtures(
+  db: Db,
+  teamId: number,
+  sinceYear: number,
+): Promise<{ fixtures: TeamPageFixture[]; competitions: TeamPageCompetition[] }> {
+  const rows = await getTeamWindowRows(db, teamId, sinceYear);
   const hydrated = await hydrateFixtures(db, rows);
   const compIds = [
     ...new Set(rows.map((r) => r.competitionId).filter((v): v is number => v != null)),
@@ -88,6 +91,21 @@ export interface TeamLineupPlayer {
   name: string;
   number: number | null;
   pos: string | null;
+}
+
+export function teamMatchSheetPlayerIds({
+  events,
+  lineups,
+  captains,
+}: Awaited<ReturnType<typeof getTeamMatchSheets>>): Set<number> {
+  const ids = new Set(captains.map(({ playerId }) => playerId));
+  for (const event of events) {
+    if (event.playerId != null) ids.add(event.playerId);
+    if (event.assistPlayerId != null) ids.add(event.assistPlayerId);
+  }
+  for (const lineup of lineups)
+    for (const { id } of [...lineup.starters, ...lineup.substitutes]) if (id != null) ids.add(id);
+  return ids;
 }
 
 /** Goals, cards and substitutions for the given fixtures (both teams), plus the team's line-ups. */

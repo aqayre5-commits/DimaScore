@@ -1,3 +1,4 @@
+import { teamHref } from '@/lib/team/hub-paths';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { StandingRow } from '@/lib/db/queries';
@@ -65,7 +66,7 @@ export function CupGroupsSummary({ standings, locale }: CupGroupsSummaryProps) {
                     />
                     {row.team?.slug ? (
                       <Link
-                        href={`/${locale}/equipe/${row.team.slug}`}
+                        href={teamHref(locale, row.team)}
                         className="min-w-0 flex-1 truncate text-xs text-text-primary hover:text-accent hover:underline"
                       >
                         {name}

@@ -1,10 +1,9 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
-import { locales, defaultLocale, type Locale } from '@/lib/i18n/config';
+import { locales, type Locale } from '@/lib/i18n/config';
 import { findCupContentBySlug } from '@/lib/constants/cup-content';
 import { ALL_ENTRIES, TOP_NAV_COMPETITION_IDS } from '@/lib/constants/competitions-mega-menu';
-import { getCountrySlug } from '@/lib/constants/country-slugs';
 import { getCachedCompetition } from '@/lib/competitions/cached-competition';
 import { resolveCompetitionSeason } from '@/lib/competitions/league-season-query';
 import { formatSeasonLabel } from '@/lib/competitions/league-season';
@@ -21,7 +20,7 @@ import {
   botolaProCompetitionMetaDescription,
   botolaProCompetitionPageTitle,
 } from '@/lib/seo/botola-classement';
-import { canonicalCompetitionPath } from '@/lib/seo/competition-canonical';
+import { canonicalCompetitionPath, competitionAlternates } from '@/lib/seo/competition-canonical';
 import { CompetitionContent, resolveEntry } from './competition-content';
 
 interface PageProps {
@@ -41,11 +40,8 @@ export function generateStaticParams() {
     const entry = ALL_ENTRIES.find((e) => e.competitionId === id);
     if (!entry) continue;
     for (const locale of locales) {
-      params.push({
-        locale,
-        country: getCountrySlug(entry.countryKey, locale),
-        tournament: entry.slugs[locale],
-      });
+      const [, , , country, tournament] = canonicalCompetitionPath(entry, locale).split('/');
+      params.push({ locale, country, tournament });
     }
   }
   return params;
@@ -54,25 +50,22 @@ export function generateStaticParams() {
 // ── Metadata ──
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { locale, country: rawCountry, tournament: rawTournament } = await params;
-  const country = decodeURIComponent(rawCountry);
+  const { locale, tournament: rawTournament } = await params;
   const tournament = decodeURIComponent(rawTournament);
   const typedLocale = locale as Locale;
+  const entry = resolveEntry(tournament, typedLocale);
+  if (!entry) notFound();
+  const alternates = competitionAlternates(entry, typedLocale);
 
   const cupContent = findCupContentBySlug(tournament);
   if (cupContent) {
     const meta = cupContent.meta[typedLocale];
-    const pageUrl = cupContent.urls[typedLocale];
-    const languages: Record<string, string> = {};
-    for (const loc of locales) {
-      languages[loc] = cupContent.urls[loc as Locale];
-    }
-    languages['x-default'] = cupContent.urls[defaultLocale];
+    const pageUrl = alternates.canonical;
 
     return {
       title: meta.title,
       description: meta.description,
-      alternates: { canonical: pageUrl, languages },
+      alternates,
       robots: { index: true, follow: true },
       openGraph: {
         title: meta.title,
@@ -97,14 +90,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   }
 
   // Try to resolve a proper name from mega menu + DB
-  const entry = resolveEntry(tournament, typedLocale);
-  // Unrecognized slug (cup-content handled above; not in ALL_ENTRIES here) → 404 in this blocking
-  // metadata phase so the response commits a real 404 status. notFound() inside the streamed page
-  // body renders the 404 UI but leaves the HTTP status at 200 under cacheComponents.
-  if (!entry) notFound();
   let displayName = tournament.replace(/-/g, ' ');
   let description = `${displayName} — DimaScore`;
   let title: string | null = null;
+  let indexable = false;
 
   if (entry) {
     // Same cached, request-deduped lookups the page body uses (this phase used to run its own
@@ -116,6 +105,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       resolveCompetitionSeason(entry.competitionId, null),
     ]);
     if (competition) {
+      indexable = resolvedSeason.seasons.some(
+        (season) => season.year === resolvedSeason.seasonYear && season.fixtureCount > 0,
+      );
       const localName = competitionDisplayName(
         competition.name,
         typedLocale,
@@ -144,18 +136,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     }
   }
 
-  const languages: Record<string, string> = {};
-  for (const loc of locales) {
-    languages[loc] = `${baseUrl}${canonicalCompetitionPath(entry, loc as Locale)}`;
-  }
-  languages['x-default'] = languages[defaultLocale];
-  const canonical = languages[typedLocale];
-
   return {
     title: title ?? displayName,
     description,
-    alternates: { canonical, languages },
-    robots: { index: true, follow: true },
+    alternates,
+    robots: { index: indexable, follow: true },
   };
 }
 

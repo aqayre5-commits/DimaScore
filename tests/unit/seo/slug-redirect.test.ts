@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { parseSlugRedirect, slugRedirectPath } from '@/lib/seo/slug-redirect';
 
 describe('slug redirects', () => {
-  it('301s a renamed team slug and leaves the current slug alone', () => {
-    const oldSlug = parseSlugRedirect('/en/equipe/czech-republic-770');
-    expect(oldSlug).toMatchObject({ kind: 'team', id: 770, requestedSlug: 'czech-republic-770' });
-    expect(slugRedirectPath(oldSlug!, 'czechia-770')).toBe('/en/equipe/czechia-770');
+  it('301s a renamed coach slug and leaves the current slug alone', () => {
+    const oldSlug = parseSlugRedirect('/en/entraineur/old-conte-770');
+    expect(oldSlug).toMatchObject({ kind: 'coach', id: 770, requestedSlug: 'old-conte-770' });
+    expect(slugRedirectPath(oldSlug!, 'conte-770')).toBe('/en/entraineur/conte-770');
 
-    const current = parseSlugRedirect('/fr/equipe/czechia-770');
-    expect(slugRedirectPath(current!, 'czechia-770')).toBeNull();
+    const current = parseSlugRedirect('/fr/entraineur/conte-770');
+    expect(slugRedirectPath(current!, 'conte-770')).toBeNull();
   });
 
   it('301s a renamed player slug', () => {
@@ -17,9 +17,10 @@ describe('slug redirects', () => {
   });
 
   it('does not invent a target when the id is unknown or absent', () => {
-    const ref = parseSlugRedirect('/en/equipe/czech-republic-770');
+    const ref = parseSlugRedirect('/en/joueur/old-player-770');
     expect(slugRedirectPath(ref!, null)).toBeNull();
-    expect(parseSlugRedirect('/en/equipe/no-id')).toBeNull();
+    expect(parseSlugRedirect('/en/joueur/no-id')).toBeNull();
+    expect(parseSlugRedirect('/en/equipe/czech-republic-770')).toBeNull();
     expect(parseSlugRedirect('/en/match/czech-republic-770')).toBeNull();
   });
 });

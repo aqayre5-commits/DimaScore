@@ -52,6 +52,8 @@ interface CompetitionContentProps {
   season?: number;
   /** Round slug from the /round/[round] route. */
   roundSlug?: string;
+  /** Standalone knockout draw, sharing the competition's rendering and edition. */
+  bracket?: boolean;
 }
 
 /**
@@ -87,6 +89,7 @@ async function CompetitionBody({
   rawTournament,
   season,
   roundSlug,
+  bracket,
 }: CompetitionContentProps) {
   const typedLocale = rawLocale as Locale;
   const tournament = decodeURIComponent(rawTournament);
@@ -119,6 +122,7 @@ async function CompetitionBody({
         rawTournament,
         seasonParam ?? (editionYear != null ? String(editionYear) : undefined),
         roundSlug,
+        bracket,
       );
     }
   }
@@ -194,6 +198,7 @@ async function CompetitionBody({
         rawTournament,
         seasonParam,
         roundSlug,
+        bracket,
       );
     }
     return renderGenericCupPage(

@@ -8,8 +8,14 @@ import {
   matchIndexableSitemapCondition,
 } from '@/lib/seo/indexable';
 import { locales, type Locale } from '@/lib/i18n/config';
-import { ALL_ENTRIES, buildCompetitionHref } from '@/lib/constants/competitions-mega-menu';
+import { ALL_ENTRIES } from '@/lib/constants/competitions-mega-menu';
+import { findCupContentBySlug } from '@/lib/constants/cup-content';
+import { canonicalCompetitionPath, competitionEditionPath } from '@/lib/seo/competition-canonical';
+import { competitionPublicSeasons } from '@/lib/seo/competition-http';
+import { competitionRoundSlugs, supportsCompetitionBracket } from '@/lib/seo/competition-rounds';
+import { pathSlot } from '@/lib/competitions/group-stage';
 import { BASE_URL } from '@/lib/constants/site';
+import { teamHref } from '@/lib/team/hub-paths';
 import { botolaSeasonOpenerPath } from '@/lib/seo/botola-season-opener';
 import { botolaClassementPath } from '@/lib/seo/botola-classement';
 import { botola2ClassementPath } from '@/lib/seo/botola-2-classement';
@@ -43,7 +49,6 @@ const COMPETITION_TIERS: { priority: number; ids: number[] }[] = [
   { priority: 0.85, ids: [2, 3, 848, 39, 140, 78, 135, 61] }, // UEFA cups + top European leagues
 ];
 
-const FEATURED_TEAM_SLUG = 'morocco-31';
 const FEATURED_TEAM_ID = 31;
 
 const STATIC_ROUTES: { path: string; priority: number; changeFrequency: ChangeFreq }[] = [
@@ -167,7 +172,7 @@ export async function getSitemapIndexEntries(): Promise<{ id: string; lastModifi
 // ── Chunk bodies ──
 
 async function staticEntries(): Promise<Entry[]> {
-  const [compLm, globalLm, moroccoLm] = await Promise.all([
+  const [compLm, globalLm, editionRounds] = await Promise.all([
     rows<{ competition_id: number | string; lm: string | Date | null }>(sql`
       SELECT competition_id, MAX(${FIXTURE_LASTMOD}) AS lm
       FROM fixtures WHERE kickoff_at <= NOW() AND competition_id IS NOT NULL
@@ -175,9 +180,23 @@ async function staticEntries(): Promise<Entry[]> {
     rows<{ lm: string | Date | null }>(
       sql`SELECT MAX(${FIXTURE_LASTMOD}) AS lm FROM fixtures WHERE kickoff_at <= NOW()`,
     ),
-    rows<{ lm: string | Date | null }>(sql`
-      SELECT MAX(${FIXTURE_LASTMOD}) AS lm FROM fixtures
-      WHERE kickoff_at <= NOW() AND (home_team_id = ${FEATURED_TEAM_ID} OR away_team_id = ${FEATURED_TEAM_ID})`),
+    rows<{
+      competition_id: number | string;
+      year: number;
+      current: boolean | null;
+      type: string;
+      round: string | null;
+      round_number: number | null;
+      fixture_count: string | number;
+      lm: string | Date | null;
+    }>(sql`
+      SELECT s.competition_id, s.year, s.is_current AS current, c.type, f.round, f.round_number,
+        COUNT(f.id) AS fixture_count, MAX(LEAST(GREATEST(f.updated_at, COALESCE(f.details_synced_at, f.updated_at)), NOW())) AS lm
+      FROM seasons s
+      JOIN competitions c ON c.id = s.competition_id
+      LEFT JOIN fixtures f ON f.competition_id = s.competition_id AND f.season_year = s.year
+      GROUP BY s.competition_id, s.year, s.is_current, c.type, f.round, f.round_number
+      ORDER BY s.year DESC`),
   ]);
   const comp = new Map(compLm.map((r) => [Number(r.competition_id), toDate(r.lm)]));
   const global = toDate(globalLm[0]?.lm);
@@ -195,28 +214,101 @@ async function staticEntries(): Promise<Entry[]> {
     ...COMPETITION_TIERS.flatMap((t) => t.ids),
     ...ALL_ENTRIES.map((e) => e.competitionId).filter((id) => !tierMap.has(id)),
   ];
+  const byCompetition = new Map<number, typeof editionRounds>();
+  for (const row of editionRounds) {
+    const id = Number(row.competition_id);
+    const list = byCompetition.get(id) ?? [];
+    list.push(row);
+    byCompetition.set(id, list);
+  }
   const seen = new Set<number>();
+  const seenCompetitionPaths = new Set<string>();
+  const roundEntries: Entry[] = [];
+  const addCompetitionPath = (
+    pathFor: (locale: Locale) => string,
+    opts: Parameters<typeof entry>[1],
+    destination = out,
+  ) => {
+    const key = pathFor('en');
+    if (seenCompetitionPaths.has(key)) return;
+    seenCompetitionPaths.add(key);
+    destination.push(...entry((loc) => encodePath(decodeURI(pathFor(loc))), opts));
+  };
   for (const id of orderedIds) {
     if (seen.has(id)) continue;
     seen.add(id);
-    const e = ALL_ENTRIES.find((x) => x.competitionId === id);
-    if (!e) continue;
-    out.push(
-      ...entry((l) => encodePath(buildCompetitionHref(e, l)), {
+    const entries = ALL_ENTRIES.filter((x) => x.competitionId === id);
+    const primary = entries[0];
+    if (!primary) continue;
+    const seasons = new Map<number, typeof editionRounds>();
+    for (const row of byCompetition.get(id) ?? []) {
+      const list = seasons.get(row.year) ?? [];
+      list.push(row);
+      seasons.set(row.year, list);
+    }
+    const seasonOptions = Array.from(seasons, ([year, list]) => ({
+      year,
+      isCurrent: list[0].current === true,
+      fixtureCount: list.reduce((n, row) => n + Number(row.fixture_count), 0),
+    }));
+    const seasonYear =
+      seasonOptions.find((s) => s.isCurrent)?.year ??
+      seasonOptions.find((s) => s.fixtureCount > 0)?.year ??
+      null;
+    const { currentYear, years } = competitionPublicSeasons(id, {
+      currentSeasonYear: seasonYear,
+      availableSeasons: seasonOptions,
+    });
+    for (const e of entries) {
+      const currentHasFixtures = seasonOptions.some(
+        (s) => s.year === currentYear && s.fixtureCount > 0,
+      );
+      if (!findCupContentBySlug(e.slugs.en) && !currentHasFixtures) continue;
+      addCompetitionPath((l) => canonicalCompetitionPath(e, l), {
         priority: tierMap.get(id) ?? 0.8,
         changeFrequency: 'daily',
         lastModified: comp.get(id),
-      }),
-    );
+      });
+    }
+    for (const year of years) {
+      const seasonRows = seasons.get(year) ?? [];
+      const stored = seasonRows.filter((row) => Number(row.fixture_count) > 0);
+      if (!stored.length) continue;
+      const lastModified = stored.reduce<Date | undefined>((latest, row) => {
+        const date = toDate(row.lm);
+        return date && (!latest || date > latest) ? date : latest;
+      }, undefined);
+      const editionPath = (loc: Locale) => competitionEditionPath(primary, loc, year, currentYear);
+      addCompetitionPath(editionPath, { priority: 0.7, changeFrequency: 'weekly', lastModified });
+      const { indexable } = competitionRoundSlugs(id, year, {
+        type: stored[0].type,
+        rounds: stored.map((row) => ({ round: row.round, roundNumber: row.round_number })),
+        groupLabels: [],
+      });
+      if (
+        supportsCompetitionBracket(id) &&
+        Array.from(indexable).some((slug) => pathSlot(slug) != null)
+      ) {
+        addCompetitionPath((loc) => `${editionPath(loc)}/bracket`, {
+          priority: 0.75,
+          changeFrequency: 'daily',
+          lastModified,
+        });
+      }
+      for (const round of indexable) {
+        addCompetitionPath(
+          (loc) => `${editionPath(loc)}/round/${round}`,
+          {
+            priority: 0.6,
+            changeFrequency: 'weekly',
+            lastModified,
+          },
+          roundEntries,
+        );
+      }
+    }
   }
 
-  out.push(
-    ...entry((l) => `/${l}/equipe/${FEATURED_TEAM_SLUG}`, {
-      priority: 0.95,
-      changeFrequency: 'weekly',
-      lastModified: toDate(moroccoLm[0]?.lm),
-    }),
-  );
   for (const r of STATIC_ROUTES) {
     const live = r.path === 'lions-abroad' || r.path === 'edition/maroc';
     out.push(
@@ -249,13 +341,19 @@ async function staticEntries(): Promise<Entry[]> {
       lastModified: botolaPro,
     }),
   );
-  return out;
+  // Keep whole locale clusters and prioritize hubs and editions if a very large archive fills
+  // the static shard. Older round pages remain reachable through their fixture/stage pickers.
+  const roundCapacity = Math.max(
+    0,
+    Math.floor((50_000 - out.length) / locales.length) * locales.length,
+  );
+  return [...out, ...roundEntries.slice(0, roundCapacity)];
 }
 
 async function teamEntries(page: number): Promise<Entry[]> {
   const [list, lastmod] = await Promise.all([
-    rows<{ id: number | string; slug: string }>(sql`
-      SELECT teams.id AS id, teams.slug AS slug
+    rows<{ id: number | string; slug: string; is_national: boolean | null }>(sql`
+      SELECT teams.id AS id, teams.slug AS slug, teams.is_national
       FROM teams
       WHERE ${teamIndexableSitemapCondition}
       ORDER BY teams.id
@@ -263,8 +361,8 @@ async function teamEntries(page: number): Promise<Entry[]> {
     getTeamLastmodMap(),
   ]);
   return list.flatMap((t) =>
-    entry((l) => `/${l}/equipe/${encodeURIComponent(t.slug)}`, {
-      priority: 0.7,
+    entry((l) => teamHref(l, { slug: t.slug, isNational: t.is_national }), {
+      priority: Number(t.id) === FEATURED_TEAM_ID ? 0.95 : 0.7,
       changeFrequency: 'weekly',
       lastModified: lastmod.get(Number(t.id)),
     }),

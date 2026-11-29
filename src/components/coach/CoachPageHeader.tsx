@@ -1,3 +1,4 @@
+import { teamHref } from '@/lib/team/hub-paths';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { Flag } from '@/components/shared/Flag';
@@ -84,7 +85,7 @@ export function CoachPageHeader({ coach, locale }: CoachPageHeaderProps) {
                 size={16}
                 className="size-4 object-contain"
               />
-              <Link href={`/${locale}/equipe/${coach.currentTeam.id}`} className="hover:underline">
+              <Link href={teamHref(locale, coach.currentTeam)} className="hover:underline">
                 {teamName}
               </Link>
             </div>

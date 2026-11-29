@@ -4,47 +4,86 @@
  * Botola Pro's Arabic canonical is the Latin hub, matching its hreflang cluster.
  */
 
-import { locales, type Locale } from '@/lib/i18n/config';
-import type { MegaMenuEntry } from '@/lib/constants/competitions-mega-menu';
+import { defaultLocale, locales, type Locale } from '@/lib/i18n/config';
+import { buildCompetitionHref, type MegaMenuEntry } from '@/lib/constants/competitions-mega-menu';
+import { resolveCompetitionEntry } from '@/lib/competitions/resolve-competition';
 import { getCountrySlug } from '@/lib/constants/country-slugs';
-import {
-  normalizeCompetitionSlug,
-  resolveCompetitionEntry,
-} from '@/lib/competitions/resolve-competition';
-import { BOTOLA_PRO_COMPETITION_ID } from '@/lib/seo/botola-classement';
-import { BOTOLA_COMPETITION_HUB } from '@/lib/seo/botola-season-opener';
+import { getCupContentForSeason } from '@/lib/constants/cup-content';
+import { BASE_URL } from '@/lib/constants/site';
 
 export function canonicalCompetitionPath(entry: MegaMenuEntry, locale: Locale): string {
-  if (entry.competitionId === BOTOLA_PRO_COMPETITION_ID) return BOTOLA_COMPETITION_HUB[locale];
-  return `/${locale}/competition/${getCountrySlug(entry.countryKey, locale)}/${entry.slugs[locale]}`;
+  return buildCompetitionHref(entry, locale);
 }
 
-function comparable(path: string): string {
-  return path
-    .split('/')
-    .map((seg) => normalizeCompetitionSlug(seg))
-    .join('/');
+/** An edition with its own localized hub always uses that slug. Other past editions add a year. */
+export function competitionEditionPath(
+  entry: MegaMenuEntry,
+  locale: Locale,
+  year: number | null,
+  currentYear: number | null,
+): string {
+  const base = canonicalCompetitionPath(entry, locale);
+  if (year == null) return base;
+  const dedicated = getCupContentForSeason(entry.competitionId, year);
+  if (dedicated) return new URL(dedicated.urls[locale]).pathname;
+  return year === currentYear ? base : `${base}/${year}`;
+}
+
+export function competitionAlternates(
+  entry: MegaMenuEntry,
+  locale: Locale,
+  year: number | null = null,
+  currentYear: number | null = null,
+  suffix = '',
+) {
+  const languages: Record<string, string> = Object.fromEntries(
+    locales.map((loc) => [
+      loc,
+      new URL(`${competitionEditionPath(entry, loc, year, currentYear)}${suffix}`, BASE_URL).href,
+    ]),
+  );
+  languages['x-default'] = languages[defaultLocale];
+  return { canonical: languages[locale], languages };
 }
 
 const COMPETITION_PATH_RE = /^\/(fr|en|ar)\/competition\/([^/]+)\/([^/]+)(\/.*)?$/;
 
-/** Pathname to 301 to, or null when the request is already canonical or not a known competition. */
-export function canonicalCompetitionRedirect(pathname: string): string | null {
-  let decoded = pathname;
+export function parseCompetitionPath(pathname: string) {
+  const match = COMPETITION_PATH_RE.exec(pathname);
+  if (!match) return null;
+  const [, locale, rawCountry, rawTournament, suffix = ''] = match;
   try {
-    decoded = decodeURI(pathname);
+    const country = decodeURIComponent(rawCountry);
+    const tournament = decodeURIComponent(rawTournament);
+    if (country.includes('/') || tournament.includes('/')) return null;
+    return {
+      locale: locale as Locale,
+      country,
+      tournament,
+      suffix,
+      entry: resolveCompetitionEntry(tournament),
+    };
   } catch {
     return null;
   }
-  const match = COMPETITION_PATH_RE.exec(decoded);
-  if (!match) return null;
-  const locale = match[1] as Locale;
-  if (!(locales as readonly string[]).includes(locale)) return null;
-  const entry = resolveCompetitionEntry(match[3]);
-  if (!entry) return null;
-  const suffix = match[4] ?? '';
-  const target = `${canonicalCompetitionPath(entry, locale)}${suffix}`;
-  const requested = `/${locale}/competition/${match[2]}/${match[3]}${suffix}`;
-  if (comparable(requested) === comparable(target)) return null;
-  return target;
+}
+
+export function rewriteCompetitionPath(pathname: string, locale: Locale): string | null {
+  const route = parseCompetitionPath(pathname);
+  if (!route?.entry) return null;
+  return `${canonicalCompetitionPath(route.entry, locale)}${route.suffix}`;
+}
+
+export function isCompetitionCountryAlias(entry: MegaMenuEntry, requested: string): boolean {
+  const value = requested.normalize('NFC').toLowerCase();
+  return locales.some((locale) => getCountrySlug(entry.countryKey, locale).toLowerCase() === value);
+}
+
+/** Canonical locale country and competition aliases, retaining the remainder of the URL. */
+export function canonicalCompetitionRedirect(pathname: string): string | null {
+  const route = parseCompetitionPath(pathname);
+  if (!route?.entry) return null;
+  const target = rewriteCompetitionPath(pathname, route.locale)!;
+  const source = `/${route.locale}/competition/${route.country}/${route.tournament}${route.suffix}`;
+  return target === source ? null : target;
 }

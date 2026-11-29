@@ -1,5 +1,6 @@
 'use client';
 
+import { teamHref } from '@/lib/team/hub-paths';
 import { useState, type ReactNode } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -122,7 +123,7 @@ export function LeagueLeftRail({
           {FEATURED_TEAMS.map((team) => (
             <TeamLink
               key={team.slug}
-              href={`/${locale}/equipe/${team.slug}`}
+              href={teamHref(locale, { ...team, isNational: true })}
               code={team.code}
               label={getCountryLabel(team.key, locale)}
             />

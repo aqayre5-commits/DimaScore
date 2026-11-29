@@ -169,7 +169,7 @@
   font-weight: 650;
 }
 
-.edition-options button {
+.edition-options a {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -181,7 +181,7 @@
   border-radius: 4px;
 }
 
-.edition-options button[aria-pressed='true'] {
+.edition-options a[aria-current='page'] {
   font-weight: 700;
   background: var(--mint);
 }
@@ -921,7 +921,6 @@ html:not([data-theme='light']) .pl .matchrow .clock.is-live {
   font-weight: 700;
 }
 
-
 /* Beat .mc .stand-table td { text-align: end } from the match-page shell. */
 .mc .pl .stand-table :is(th, td):nth-child(2),
 .mc .pl .standing-team,
@@ -954,7 +953,6 @@ html:not([data-theme='light']) .pl .matchrow .clock.is-live {
 .pl .player-cell .mark {
   --m: 21px;
 }
-
 
 /* Stats (and standings) must shrink to the content column: a table's default
    min-width is its min-content, which blew the Goals column past the viewport
@@ -1093,7 +1091,6 @@ html:not([data-theme='light']) .pl .standing-live {
 }
 
 /* ── Player rankings ── */
-
 
 /* ── Stats sub-tabs (match-page tab tokens) ── */
 

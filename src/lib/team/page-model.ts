@@ -3,6 +3,7 @@
  * squad positions and the per-competition player tallies built from match sheets.
  */
 import type { TeamLineupPlayer, TeamMatchEvent } from '@/lib/db/queries/team-page';
+import { isFinished } from '@/lib/match-status';
 
 export type SquadPosition = 'GK' | 'DF' | 'MF' | 'FW';
 export const SQUAD_POSITIONS: readonly SquadPosition[] = ['GK', 'DF', 'MF', 'FW'];
@@ -37,6 +38,21 @@ export function currentSeasonOf(
   if (past == null) return next;
   if (next != null && next > past) return next;
   return past;
+}
+
+export function teamFixtureScope<
+  T extends { kickoffAt: Date | string; seasonYear: number; statusCode: string },
+>(fixtures: T[], national: boolean, now: number) {
+  const season = currentSeasonOf(fixtures, now) ?? new Date(now).getUTCFullYear();
+  const window = fixtures.filter((f) => f.seasonYear >= season - 1);
+  const finished = window.filter((f) => isFinished(f.statusCode, new Date(f.kickoffAt)));
+  const tallyScope = finished.filter((f) => national || f.seasonYear === season);
+  return { season, fixtures: window, finished, tallyScope };
+}
+
+/** Use the requested translation, falling back to any nonempty provider name. */
+export function hubName(name: Record<string, string> | null | undefined, locale: string) {
+  return (name && (name[locale] || name.en || Object.values(name).find(Boolean))) || '';
 }
 
 export interface PlayerTally {

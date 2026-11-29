@@ -15,7 +15,7 @@ import { useViewerTimeZone } from '@/components/shared/LocalTime';
 import { groupFixturesByDay } from '@/lib/competitions/template-model';
 import { layoutRounds } from '@/lib/competitions/bracket';
 import { getTeamDisplayName } from '@/lib/utils/team-name';
-import { buildTeamHref } from '@/lib/competitions/paths';
+import { teamHref } from '@/lib/team/hub-paths';
 import {
   BEST_THIRDS_SLUG,
   GROUPS_SLUG,
@@ -304,7 +304,13 @@ export function TournamentStages({
   const [stage, setStage] = useState<string>(() => {
     const s = initialSlug ?? '';
     if (groups.some((g) => g.slug === s)) return GROUPS_SLUG;
-    if (s === KNOCKOUT_OPEN_SLUG) return path[0] ?? GROUPS_SLUG;
+    if (s === KNOCKOUT_OPEN_SLUG) {
+      return (
+        path.find((slug) => rounds.some((r) => r.slug === slug && r.fixtures.length > 0)) ??
+        path[0] ??
+        GROUPS_SLUG
+      );
+    }
     if (isThirdPlaceRound(s)) return THIRD_PLACE_SLUG;
     if (options.some((o) => o.slug === s)) return s;
     const playedKnockout = rounds.some((r) => path.includes(r.slug) && r.fixtures.length > 0);
@@ -475,10 +481,7 @@ export function TournamentStages({
                     </td>
                     <th scope="row">
                       {team?.slug ? (
-                        <IntentLink
-                          className="cup-teamlink"
-                          href={buildTeamHref(locale, team.slug)}
-                        >
+                        <IntentLink className="cup-teamlink" href={teamHref(locale, team)}>
                           {crest}
                           <bdi>{name}</bdi>
                         </IntentLink>

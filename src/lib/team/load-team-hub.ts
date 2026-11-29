@@ -18,6 +18,7 @@ import {
 import {
   getTeamWindowFixtures,
   getTeamMatchSheets,
+  teamMatchSheetPlayerIds,
   getPlayersById,
   getTeamTransfers,
   getTeamsMap,
@@ -33,7 +34,8 @@ import { getTeamTopMatches } from '@/lib/top-matches/cached';
 import { toCardFixture } from '@/lib/top-matches/load';
 import {
   buildTallies,
-  currentSeasonOf,
+  hubName as nameOfRecord,
+  teamFixtureScope,
   scorerLines,
   squadPosition,
   type PlayerTally,
@@ -128,9 +130,6 @@ export interface TeamHubData {
   };
 }
 
-const nameOfRecord = (n: Record<string, string> | null | undefined, locale: Locale) =>
-  (n && (n[locale] || n.en || Object.values(n)[0])) || '';
-
 function ordinal(n: number, locale: Locale): string {
   if (locale === 'fr') return n === 1 ? '1er' : `${n}e`;
   if (locale === 'ar') return String(n);
@@ -172,12 +171,12 @@ export async function loadTeamHub(teamSlug: string, locale: Locale): Promise<Tea
   const now = Date.now();
   const thisYear = new Date(now).getUTCFullYear();
   const window = await getTeamWindowFixtures(db, team.id, thisYear - 2);
-  const season = currentSeasonOf(window.fixtures, now) ?? thisYear;
-  const fixtures = window.fixtures.filter((f) => f.seasonYear >= season - 1);
-  const finished = fixtures.filter((f) => isFinished(f.statusCode, new Date(f.kickoffAt)));
   const national = !!team.isNational;
-  // Clubs: current-season tallies; national teams play few games, so both seasons count.
-  const tallyScope = finished.filter((f) => national || f.seasonYear === season);
+  const { season, fixtures, finished, tallyScope } = teamFixtureScope(
+    window.fixtures,
+    national,
+    now,
+  );
   const latest = finished.at(-1) ?? null;
   const sheetIds = [...new Set([...tallyScope.map((f) => f.id), ...(latest ? [latest.id] : [])])];
 
@@ -192,12 +191,7 @@ export async function loadTeamHub(teamSlug: string, locale: Locale): Promise<Tea
     ]);
 
   const squadSource = tournamentSquad?.players.length ? tournamentSquad.players : squadRows;
-  const playerIds = new Set<number>();
-  for (const e of sheets.events) {
-    if (e.playerId != null) playerIds.add(e.playerId);
-    if (e.assistPlayerId != null) playerIds.add(e.assistPlayerId);
-  }
-  for (const c of sheets.captains) playerIds.add(c.playerId);
+  const playerIds = teamMatchSheetPlayerIds(sheets);
   for (const m of transferRows) if (m.playerId != null) playerIds.add(m.playerId);
   if (national) for (const p of squadSource) playerIds.add(p.id);
   const players = await getPlayersById(db, [...playerIds]);

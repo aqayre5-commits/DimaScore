@@ -3,7 +3,7 @@ import { IBM_Plex_Sans, IBM_Plex_Sans_Arabic } from 'next/font/google';
 import { NextIntlClientProvider } from 'next-intl';
 import { setRequestLocale } from 'next-intl/server';
 import { requireLocale } from '@/lib/i18n/require-locale';
-import { locales, defaultLocale, isRtl } from '@/lib/i18n/config';
+import { locales, isRtl } from '@/lib/i18n/config';
 import type { Locale } from '@/lib/i18n/config';
 import { BASE_URL } from '@/lib/constants/site';
 import { JsonLd } from '@/components/seo/JsonLd';
@@ -52,12 +52,6 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const locale = requireLocale((await params).locale);
 
-  const languages: Record<string, string> = {};
-  for (const loc of locales) {
-    languages[loc] = `${baseUrl}/${loc}`;
-  }
-  languages['x-default'] = `${baseUrl}/${defaultLocale}`;
-
   return {
     metadataBase: new URL(baseUrl),
     title: 'DimaScore',
@@ -67,9 +61,6 @@ export async function generateMetadata({
         : locale === 'en'
           ? 'Live football scores — Morocco and the world'
           : 'Scores de football en direct — le Maroc et le monde',
-    alternates: {
-      languages,
-    },
     icons: {
       icon: [
         { url: '/favicon.ico', sizes: 'any' },

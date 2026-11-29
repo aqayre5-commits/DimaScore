@@ -25,7 +25,7 @@ export interface FavTeam {
   t: number;
   /** Name snapshot, taken when the team was starred (so the rail needs no lookup). */
   n?: string;
-  /** Team page path snapshot, e.g. /en/equipe/renaissance-berkane-962. */
+  /** Team page path snapshot, e.g. /en/club/renaissance-berkane-962. */
   h?: string;
   /** Crest URL snapshot. */
   l?: string;

@@ -29,6 +29,7 @@ import {
 } from '@/lib/constants/competitions-mega-menu';
 import { resolveCompetitionLogo } from '@/lib/constants/competition-logos';
 import { getTeamDisplayName } from '@/lib/utils/team-name';
+import { teamHref as canonicalTeamHref } from '@/lib/team/hub-paths';
 import { flagImageSrc } from '@/components/shared/Flag';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { buildGraph, buildWebPage, buildSportsEventMatch } from '@/lib/seo/jsonld';
@@ -255,8 +256,8 @@ export default async function MatchDetailPage({ params }: PageProps) {
   const competitionHref = competitionEntry
     ? buildCompetitionHref(competitionEntry, typedLocale)
     : null;
-  const teamHref = (slug: string | null | undefined) =>
-    slug ? `/${typedLocale}/equipe/${slug}` : null;
+  const teamHref = (team: { slug: string; isNational?: boolean | null } | null | undefined) =>
+    team?.slug ? canonicalTeamHref(typedLocale, team) : null;
 
   const matchId = String(fixtureId);
   // Seed a server QueryClient with the prefetched tab data under the same keys the client
@@ -303,7 +304,7 @@ export default async function MatchDetailPage({ params }: PageProps) {
   const team = (tm: typeof match.homeTeam, id: number, name: string): McTeam => ({
     id,
     name,
-    href: teamHref(tm?.slug),
+    href: teamHref(tm),
     logo: tm ? flagImageSrc({ ...tm, logoStatus: tm.logoStatus }) : null,
     logoStatus: tm?.logoStatus ?? null,
     code: tm?.code ?? null,
@@ -369,7 +370,7 @@ export default async function MatchDetailPage({ params }: PageProps) {
             teamId: r.teamId as number,
             name: getTeamDisplayName(r.team, typedLocale),
             logo: r.team ? flagImageSrc(r.team) : null,
-            href: teamHref(r.team?.slug),
+            href: teamHref(r.team),
             rank: r.rank,
             played: r.played,
             goalDiff: r.goalDiff ?? (r.goalsFor ?? 0) - (r.goalsAgainst ?? 0),
@@ -401,12 +402,8 @@ export default async function MatchDetailPage({ params }: PageProps) {
             locale: typedLocale,
             homeName: home,
             awayName: away,
-            homeUrl: match.homeTeam?.slug
-              ? `${BASE_URL}/${typedLocale}/equipe/${match.homeTeam.slug}`
-              : null,
-            awayUrl: match.awayTeam?.slug
-              ? `${BASE_URL}/${typedLocale}/equipe/${match.awayTeam.slug}`
-              : null,
+            homeUrl: match.homeTeam?.slug ? `${BASE_URL}${teamHref(match.homeTeam)}` : null,
+            awayUrl: match.awayTeam?.slug ? `${BASE_URL}${teamHref(match.awayTeam)}` : null,
             // The 1200×630 share image (og:image) is the event image; crests stay on the teams.
             image: matchOgImageUrl(BASE_URL, typedLocale, matchSlug),
             // The image the header card shows (the flag for national teams).

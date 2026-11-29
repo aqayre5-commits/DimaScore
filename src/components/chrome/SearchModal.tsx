@@ -1,5 +1,6 @@
 'use client';
 
+import { teamHref } from '@/lib/team/hub-paths';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
@@ -20,7 +21,7 @@ interface SearchModalProps {
 
 export function SearchModal({ open, onClose }: SearchModalProps) {
   const t = useTranslations('search');
-  const locale = useLocale();
+  const locale = useLocale() as Locale;
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
@@ -98,7 +99,7 @@ export function SearchModal({ open, onClose }: SearchModalProps) {
     for (const team of results.teams) {
       const name =
         arabicTeamName(team, locale) ?? team.name[locale] ?? team.name['en'] ?? team.code ?? '—';
-      flatItems.push({ href: `/${locale}/equipe/${team.slug}`, label: name });
+      flatItems.push({ href: teamHref(locale, team), label: name });
     }
     for (const player of results.players) {
       const name =
@@ -211,7 +212,7 @@ export function SearchModal({ open, onClose }: SearchModalProps) {
                     <ResultRow
                       key={`team-${team.id}`}
                       active={idx === activeIndex}
-                      onClick={() => navigate(`/${locale}/equipe/${team.slug}`)}
+                      onClick={() => navigate(teamHref(locale, team))}
                     >
                       <Flag
                         countryCode={team?.countryCode}

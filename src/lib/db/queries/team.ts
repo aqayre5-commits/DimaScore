@@ -662,6 +662,7 @@ export async function getTeamStandings(
 export interface CompetitionTeamTile {
   id: number;
   slug: string;
+  isNational: boolean | null;
   name: Record<string, string>;
   shortName: Record<string, string>;
   logoUrl: string | null;
@@ -731,6 +732,7 @@ export async function getTeamsInSameCompetition(
       return {
         id: t.id,
         slug: t.slug,
+        isNational: t.isNational,
         name: t.name,
         shortName: t.shortName,
         logoUrl: t.logoUrl,

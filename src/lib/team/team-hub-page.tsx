@@ -23,15 +23,11 @@ import { NavCompetitionRegister } from '@/components/chrome/NavCompetitionRegist
 import { mcFont } from '@/components/match/centre/font';
 import '@/components/match/centre/match-centre.css';
 
-/**
- * `legacy`: the earlier single-URL page (/equipe/{slug}, hash tabs).
- * `path`: /{club|national-team}/{slug}[/{tab}] with the tab in the URL.
- */
-export type TeamHubRoute = { mode: 'legacy' } | { mode: 'path'; kind: HubKind; tab: HubTab };
+export type TeamHubRoute = { kind: HubKind; tab: HubTab };
 
 const baseUrl = BASE_URL;
 
-async function getCachedTeam(teamSlug: string) {
+export async function getCachedTeam(teamSlug: string) {
   'use cache';
   cacheLife('minutes');
   return getTeamBySlug(db, teamSlug);
@@ -72,17 +68,14 @@ export async function teamHubMetadata(
   const name = getTeamDisplayName(team, typedLocale);
   // Data-gate: only index teams with real data (fixtures / squad / standings). Mirrors
   // teamIndexableSitemapCondition so the page and sitemap agree.
-  const indexable = await isTeamIndexable(db, team.id);
+  const { tab } = route;
+  const indexable = tab === 'overview' && (await isTeamIndexable(db, team.id));
   const meta = buildTeamMeta({ team: name, locale });
   const { description } = meta;
   const tTab = await getTranslations({ locale, namespace: 'teamHub' });
-  const tab = route.mode === 'path' ? route.tab : 'overview';
   const title = tab === 'overview' ? meta.title : `${tTab(tab)} · ${meta.title}`;
   const kind: HubKind = team.isNational ? 'national' : 'club';
-  const urlFor = (loc: Locale) =>
-    route.mode === 'path'
-      ? `${baseUrl}${hubPath(loc, kind, team.slug, tab)}`
-      : `${baseUrl}/${loc}/equipe/${team.slug}`;
+  const urlFor = (loc: Locale) => `${baseUrl}${hubPath(loc, kind, team.slug, tab)}`;
   // Canonical uses the resolved stored slug (not the requested one) so a soft-rendered variant
   // still declares the true URL — the SEO consolidation signal, alongside the self-heal redirect.
   const pageUrl = urlFor(typedLocale);
@@ -130,19 +123,13 @@ export async function TeamHubPage({
   ]);
   if (!data) notFound();
   const { team } = data;
-  // Canonical URL uses the stored slug; 301 any stale/variant name-part (resolution was by ID).
+  // The request gate handles aliases before streaming. Keep the canonical check as a fallback.
   const kind: HubKind = team.isNational ? 'national' : 'club';
-  const tabNow = route.mode === 'path' ? route.tab : 'overview';
-  if (route.mode === 'legacy') {
-    if (team.slug !== teamSlug) permanentRedirect(`/${locale}/equipe/${team.slug}`);
-  } else {
-    // A stale name-part or the wrong club/national-team segment → the right path, same tab.
-    if (team.slug !== teamSlug || route.kind !== kind)
-      permanentRedirect(hubPath(typedLocale, kind, team.slug, tabNow));
-    // A tab without content has no URL.
-    if (!tabHasContent(data, tabNow)) notFound();
-  }
-  const tabPaths = route.mode === 'path' ? tabPathsOf(typedLocale, kind, data) : null;
+  const tabNow = route.tab;
+  if (!tabHasContent(data, tabNow)) notFound();
+  if (team.slug !== teamSlug || route.kind !== kind)
+    permanentRedirect(hubPath(typedLocale, kind, team.slug, tabNow));
+  const tabPaths = tabPathsOf(typedLocale, kind, data);
   const railId = data.primaryCompetitionId ?? data.competitions[0]?.id ?? 0;
   const { rail, current } = await getRailProps(typedLocale, railId);
 
@@ -151,10 +138,7 @@ export async function TeamHubPage({
     data.competitions.find((c) => c.id === data.primaryCompetitionId) ?? data.competitions[0];
   if (crumbComp) breadcrumbs.push({ label: crumbComp.name, href: crumbComp.href ?? undefined });
   breadcrumbs.push({ label: team.name });
-  const pageUrl =
-    route.mode === 'path'
-      ? `${baseUrl}${hubPath(typedLocale, kind, team.slug, tabNow)}`
-      : `${baseUrl}/${typedLocale}/equipe/${encodeURIComponent(team.slug)}`;
+  const pageUrl = `${baseUrl}${hubPath(typedLocale, kind, team.slug, tabNow)}`;
 
   return (
     <>
@@ -169,7 +153,7 @@ export async function TeamHubPage({
             primaryImage: team.logoUrl,
           }),
           buildSportsTeam({
-            url: pageUrl,
+            url: `${baseUrl}${hubPath(typedLocale, kind, team.slug)}`,
             name: team.name,
             logo: team.logoUrl,
             competitionName: crumbComp?.name ?? null,

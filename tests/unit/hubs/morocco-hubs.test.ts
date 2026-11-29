@@ -14,7 +14,7 @@ describe('Morocco hub cross-links', () => {
     expect(links.map((l) => l.key)).not.toContain('lionsAbroad');
     expect(links.map((l) => l.href)).toEqual(
       expect.arrayContaining([
-        '/fr/equipe/morocco-31',
+        '/fr/selection/morocco-31',
         '/fr/edition/maroc',
         '/fr/classement-botola-pro',
         '/fr/competition/maroc/botola-pro',
@@ -30,7 +30,7 @@ describe('Morocco hub cross-links', () => {
       moroccoHubLinks(locale).find((l) => l.key === key)?.href;
     expect(href('en', 'botola')).toBe('/en/competition/morocco/botola-pro');
     expect(href('fr', 'botola')).toBe('/fr/competition/maroc/botola-pro');
-    expect(href('ar', 'botola')).toBe('/ar/competition/المغرب/البطولة-الاحترافية');
+    expect(href('ar', 'botola')).toBe('/ar/competition/maroc/botola-pro');
     expect(href('en', 'afcon')).toBe('/en/competition/caf/afcon-2025');
     expect(href('fr', 'afcon')).toBe('/fr/competition/caf/can-2025');
     expect(href('ar', 'afcon')).toBe('/ar/competition/كاف/كأس-أمم-إفريقيا-2025');

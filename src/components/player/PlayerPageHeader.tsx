@@ -1,3 +1,4 @@
+import { teamHref } from '@/lib/team/hub-paths';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { Flag } from '@/components/shared/Flag';
@@ -172,9 +173,9 @@ export function PlayerPageHeader({ player, locale, lastRatings }: PlayerPageHead
               )}
             </div>
 
-            {clubName && (
+            {clubName && player.currentTeam && (
               <Link
-                href={`/${locale}/equipe/${player.currentTeam?.slug ?? ''}`}
+                href={teamHref(locale, player.currentTeam)}
                 className="mt-2.5 inline-flex items-center gap-2 text-[14px] font-medium text-text-primary transition-colors hover:text-accent-azure"
               >
                 <TeamLogo

@@ -44,10 +44,6 @@ export function isQualifyingRound(roundLabel: string): boolean {
   return /\bqualifying\b|\bpreliminary\b/.test(r);
 }
 
-export function buildTeamHref(locale: Locale, slug: string): string {
-  return `/${locale}/equipe/${slug}`;
-}
-
 export function buildCompetitionHubHref(competitionId: number, locale: Locale): string | null {
   const entry = findEntryByCompetitionId(competitionId);
   return entry ? buildCompetitionHref(entry, locale) : null;

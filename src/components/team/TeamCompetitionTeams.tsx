@@ -1,3 +1,4 @@
+import { teamHref } from '@/lib/team/hub-paths';
 import Link from 'next/link';
 import type { CompetitionTeamTile } from '@/lib/db/queries/team';
 import type { Locale } from '@/lib/i18n/config';
@@ -50,7 +51,7 @@ export function TeamCompetitionTeams({
           return (
             <Link
               key={team.id}
-              href={`/${locale}/equipe/${team.slug}`}
+              href={teamHref(locale, team)}
               className={`flex flex-col items-center gap-1.5 bg-bg-surface px-2 py-3.5 transition-colors hover:bg-bg-surface-2 ${
                 isHighlighted ? 'ring-2 ring-inset ring-accent-azure/60 bg-accent-azure/[0.06]' : ''
               }`}

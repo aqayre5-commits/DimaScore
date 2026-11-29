@@ -10,8 +10,8 @@ export interface HubRouteParams {
 }
 
 /**
- * One implementation behind the five localised folders (club, national-team, selection, نادي,
- * منتخب). The folder's segment must be the one of the request's locale and the tab segment one
+ * One implementation behind the localised folders (club, national-team and selection).
+ * The folder's segment must be the one of the request's locale and the tab segment one
  * of that locale's tabs; anything else is a 404.
  */
 async function resolve(segment: string, { params }: HubRouteParams) {
@@ -19,10 +19,19 @@ async function resolve(segment: string, { params }: HubRouteParams) {
   if (!(locales as readonly string[]).includes(locale)) notFound();
   const kind = kindOfSegment(locale as Locale, segment);
   if (!kind || (tab && tab.length > 1)) notFound();
-  const tabKey = tabOfSegment(locale as Locale, tab?.[0] ? decodeURIComponent(tab[0]) : undefined);
+  // Optional catch-all params can arrive percent-encoded on a streamed request.
+  let teamSlug: string;
+  let tabSegment: string | undefined;
+  try {
+    teamSlug = decodeURIComponent(slug);
+    tabSegment = tab?.[0] == null ? undefined : decodeURIComponent(tab[0]);
+  } catch {
+    notFound();
+  }
+  const tabKey = tabOfSegment(locale as Locale, tabSegment);
   if (!tabKey) notFound();
-  const route: TeamHubRoute = { mode: 'path', kind, tab: tabKey };
-  return { locale, teamSlug: decodeURIComponent(slug), route };
+  const route: TeamHubRoute = { kind, tab: tabKey };
+  return { locale, teamSlug, route };
 }
 
 export async function hubRouteMetadata(segment: string, p: HubRouteParams): Promise<Metadata> {

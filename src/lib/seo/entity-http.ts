@@ -10,6 +10,7 @@
 import { defaultLocale, isRtl, locales, type Locale } from '@/lib/i18n/config';
 import { parseTrailingId } from '@/lib/seo/entity-slug';
 import { parseHubPath } from '@/lib/team/hub-paths';
+import { MATCH_OG_SEGMENT } from '@/lib/og/og-urls';
 
 export type EntityKind = 'match' | 'team' | 'player' | 'coach';
 export type Existence = 'found' | 'missing' | 'unavailable';
@@ -36,6 +37,7 @@ const SEGMENT_TO_KIND = {
 
 /** Entity URLs, including coaches and a locale-less `/match/…` (default locale). */
 const ENTITY_PATH_RE = /^\/(?:(fr|en|ar)\/)?(match|equipe|joueur|entraineur)\/([^/]+)\/?$/;
+const DOCUMENT_FAMILY_RE = /^\/(?:(fr|en|ar)\/)?(match|joueur|entraineur)(?=\/|$)/;
 
 /** API-Football ids fit in a Postgres integer. Anything else cannot be a real row. */
 const MAX_ENTITY_ID = 2_000_000_000;
@@ -97,9 +99,24 @@ export function parseEntityPath(pathname: string): EntityRef | null {
   } catch {
     return null;
   }
-  if (!slug || slug.length > 200) return null;
+  if (!slug || slug.length > 200 || /[/\\]/.test(slug)) return null;
   const kind = SEGMENT_TO_KIND[m[2] as keyof typeof SEGMENT_TO_KIND];
   return { locale, kind, slug };
+}
+
+/** Reject malformed entity documents before a catch-all page can stream a 200. */
+export function malformedEntityLocale(pathname: string): Locale | null {
+  const match = DOCUMENT_FAMILY_RE.exec(pathname);
+  if (!match || (!match[1] && match[2] !== 'match')) return null;
+  if (parseEntityPath(pathname)) return null;
+  if (
+    match[2] === 'match' &&
+    match[1] &&
+    pathname.split('/').length === 5 &&
+    pathname.endsWith(`/${MATCH_OG_SEGMENT}`)
+  )
+    return null;
+  return (match[1] ?? defaultLocale) as Locale;
 }
 
 /**
@@ -194,7 +211,7 @@ function renderDocument(
 
 /** `null` when the entity exists and the page should render normally. */
 export function entityHttpResponse(
-  ref: EntityRef,
+  ref: Pick<EntityRef, 'locale'>,
   existence: Existence,
 ): EntityHttpResponse | null {
   if (existence === 'found') return null;

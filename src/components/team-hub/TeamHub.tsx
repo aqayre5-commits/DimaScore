@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { useTranslations } from 'next-intl';
 import { mcFont } from '@/components/match/centre/font';
 import type { Locale } from '@/lib/i18n/config';
-import { LEGACY_HASHES, legacyHashTab, type HubTab } from '@/lib/team/hub-paths';
+import { LEGACY_HASHES, legacyHashTab, teamHref, type HubTab } from '@/lib/team/hub-paths';
 import { TeamMark } from '@/components/shared/TeamMark';
 import { IntentLink } from '@/components/shared/IntentLink';
 import { LocalTime, useViewerTimeZone } from '@/components/shared/LocalTime';
@@ -207,13 +207,17 @@ export function TeamHub({
       const p = data.populated;
       const known =
         raw === 'overview' ||
-        raw === 'table' ||
-        (raw === 'transfers' ? p.transfers && !data.team.isNational : p[raw]);
+        (raw === 'table'
+          ? Boolean(data.standings && !data.team.isNational)
+          : raw === 'transfers'
+            ? p.transfers && !data.team.isNational
+            : p[raw]);
       const key: TabKey = known ? raw : 'overview';
       setTab(key);
       rootRef.current?.setAttribute('data-tab', key);
       if (tabPaths && key !== 'table') {
-        window.history.replaceState(null, '', tabPaths[key] ?? tabPaths.overview ?? '#');
+        const path = tabPaths[key] ?? tabPaths.overview;
+        if (path) window.history.replaceState(null, '', path + window.location.search);
       }
     }
     // Back/forward between tab paths.
@@ -235,7 +239,7 @@ export function TeamHub({
       window.removeEventListener('hashchange', fromHash);
       window.removeEventListener('popstate', fromPath);
     };
-  }, [tabPaths, data.populated, data.team.isNational]);
+  }, [tabPaths, data.populated, data.standings, data.team.isNational]);
 
   const tabLink = (key: TabKey, label: string, className = 'link', onBefore?: () => void) => (
     <a
@@ -510,7 +514,7 @@ export function TeamHub({
               size={21}
             />
             {r.team?.slug ? (
-              <IntentLink href={`/${locale}/equipe/${r.team.slug}`}>
+              <IntentLink href={teamHref(locale, r.team)}>
                 <bdi>{r.teamId === team.id ? team.name : getTeamDisplayName(r.team, locale)}</bdi>
               </IntentLink>
             ) : (
@@ -1088,7 +1092,7 @@ export function TeamHub({
           onClick={() =>
             toggleTeam(team.id, {
               n: team.name,
-              h: team.slug ? `/${locale}/equipe/${team.slug}` : undefined,
+              h: teamHref(locale, team),
               l: team.logoUrl ?? undefined,
             })
           }

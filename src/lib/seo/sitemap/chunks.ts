@@ -7,7 +7,7 @@
  * index at /sitemap-index.xml (also served at /sitemap.xml for the URL already in Search Console).
  *
  * Chunk ids:
- *   static                 home, competition hubs, Botola landings, Morocco team, footer pages
+ *   static                 home, competition hubs, Botola landings, footer pages
  *   teams[-N]              team profiles, CHUNK_SIZE per file
  *   players[-N]            player profiles, CHUNK_SIZE per file
  *   matches-YYYY-MM[-N]    match pages grouped by UTC kickoff month, CHUNK_SIZE per file

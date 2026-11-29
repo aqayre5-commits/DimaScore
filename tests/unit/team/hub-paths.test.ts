@@ -3,6 +3,7 @@ import {
   hubPath,
   legacyHashTab,
   parseHubPath,
+  parseTeamRequest,
   tabOfSegment,
   HUB_SEGMENTS,
   TAB_SEGMENTS,
@@ -44,6 +45,36 @@ describe('team hub paths', () => {
     expect(tabOfSegment('en', 'effectif')).toBeNull();
     expect(parseHubPath('/en/club/x-1/effectif')?.tab).toBeNull();
     expect(HUB_SEGMENTS.fr.national).toBe('selection');
+  });
+
+  it('recognizes old URLs and aliases without accepting unknown suffixes', () => {
+    expect(parseTeamRequest('/en/equipe/old-name-42')).toMatchObject({
+      locale: 'en',
+      kind: 'legacy',
+      slug: 'old-name-42',
+      tab: 'overview',
+      alias: true,
+    });
+    expect(parseTeamRequest('/fr/national-team/morocco-31/matches')).toMatchObject({
+      locale: 'fr',
+      kind: 'national',
+      slug: 'morocco-31',
+      tab: 'matches',
+      alias: true,
+    });
+    expect(parseTeamRequest(hubPath('ar', 'national', 'morocco-31', 'squad'))).toMatchObject({
+      locale: 'ar',
+      kind: 'national',
+      slug: 'morocco-31',
+      tab: 'squad',
+      alias: false,
+    });
+    expect(parseTeamRequest('/en/club/arsenal-42/nope')?.tab).toBeNull();
+    expect(parseTeamRequest('/en/club/arsenal-42/squad/nope')?.tab).toBeNull();
+    expect(parseTeamRequest('/en/equipe/old-directory/arsenal-42')?.tab).toBeNull();
+    expect(parseTeamRequest('/en/club/%2Farsenal-42')?.tab).toBeNull();
+    expect(parseTeamRequest('/en/club/%E0%A4%A')?.tab).toBeNull();
+    expect(parseTeamRequest('/en/joueur/some-player-42')).toBeNull();
   });
 
   it('maps the earlier #hash links of every locale', () => {

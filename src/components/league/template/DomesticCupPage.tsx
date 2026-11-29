@@ -36,7 +36,7 @@ import {
 import type { StandingRow } from '@/lib/db/queries';
 import type { ZoneBand } from '@/lib/competitions/formats';
 import { LeaguePhaseTable, LeaguePhaseRules } from './LeaguePhase';
-import { buildTeamHref } from '@/lib/competitions/paths';
+import { teamHref } from '@/lib/team/hub-paths';
 import type { LogoStatus } from '@/lib/logos/status';
 import {
   CompetitionIdentity,
@@ -52,7 +52,7 @@ import {
 import { DrawWindow, TieCard } from './CupDraw';
 import { StagePicker } from './StagePicker';
 import { GroupSummary, TournamentStages, type GroupStageInput } from './TournamentStages';
-import { isGroupRound } from '@/lib/competitions/group-stage';
+import { isGroupRound, KNOCKOUT_OPEN_SLUG } from '@/lib/competitions/group-stage';
 import { formatRoundRange } from '@/lib/competitions/round-range';
 import {
   BRACKET_LABELS,
@@ -84,6 +84,10 @@ export interface DomesticCupPageProps {
   availableSeasons: { year: number; isCurrent: boolean }[];
   currentSeasonYear?: number | null;
   basePath: string;
+  editionPath: string;
+  seasonLinks: Record<number, string>;
+  bracketHref?: string | null;
+  initialBracket?: boolean;
   hashes: CupTabHashes;
   fixtures: FixtureWithTeams[];
   rounds: RoundInfo[];
@@ -289,7 +293,7 @@ function ClubDirectory({
       <ul className="cup-club-list">
         {clubs.map((c) => (
           <li key={c.id}>
-            <IntentLink href={buildTeamHref(locale, c.slug)}>
+            <IntentLink href={teamHref(locale, c)}>
               <TeamMark
                 className="mark cup-mark"
                 src={c.logoUrl}
@@ -338,6 +342,10 @@ export function DomesticCupPage({
   availableSeasons,
   currentSeasonYear,
   basePath,
+  editionPath,
+  seasonLinks,
+  bracketHref,
+  initialBracket = false,
   hashes,
   fixtures,
   rounds: roundInfos,
@@ -356,6 +364,7 @@ export function DomesticCupPage({
 }: DomesticCupPageProps) {
   const t = useTranslations('leaguePage');
   const tCup = useTranslations('domesticCup');
+  const tTournament = useTranslations('tournament');
   const rootRef = useRef<HTMLDivElement>(null);
   const patched = usePatchedFixtures(fixtures);
   const timeZone = useViewerTimeZone();
@@ -408,6 +417,10 @@ export function DomesticCupPage({
     if (!leaguePhase) return '';
     if (initialIsPhase) return LEAGUE_PHASE_SLUG;
     if (initialIsKnockout) return initialRoundSlug as string;
+    if (initialBracket) {
+      const played = cupRounds.find((r) => isBracketRound(r.slug) && r.fixtures.length > 0);
+      return seasonOver ? (played?.slug ?? defaultKnockoutSlug) : defaultKnockoutSlug;
+    }
     return seasonOver || bracketHasFixtures ? defaultKnockoutSlug : LEAGUE_PHASE_SLUG;
   });
   const knockoutSlotAsked = !!leaguePhase && isBracketRound(roundSlug);
@@ -415,6 +428,7 @@ export function DomesticCupPage({
     findCupRound(cupRounds, roundSlug) ?? (knockoutSlotAsked ? undefined : startRound);
 
   const [tab, setTab] = useState<TabKey>(() => {
+    if (initialBracket) return 'stages';
     if (!initialRoundSlug) return 'overview';
     // Group-stage tournaments: a group matchday opens Fixtures; groups and the draw open Stages.
     if (groupStage) {
@@ -460,10 +474,8 @@ export function DomesticCupPage({
   );
 
   function hrefFor(slug: string): string {
-    const current = currentSeasonYear != null && seasonYear === currentSeasonYear;
-    const root = current ? basePath : `${basePath}/${seasonYear}`;
     const hash = typeof window !== 'undefined' ? window.location.hash : '';
-    return `${root}/round/${slug}${hash}`;
+    return `${editionPath}/round/${slug}${hash}`;
   }
 
   function roundLabel(r: { label: string; earlier?: boolean }): string {
@@ -713,6 +725,7 @@ export function DomesticCupPage({
         currentSeasonYear={currentSeasonYear}
         locale={locale}
         basePath={basePath}
+        seasonLinks={seasonLinks}
       />
 
       <div ref={rootRef} className="pl-panels" data-tab={tab} data-pl-tabs suppressHydrationWarning>
@@ -748,6 +761,11 @@ export function DomesticCupPage({
                 />
               ) : (
                 <p className="pl-empty">{t('noFixturesAvailable')}</p>
+              )}
+              {bracketHref && (
+                <a className="link" href={bracketHref}>
+                  {tTournament('viewFullBracket')}
+                </a>
               )}
             </section>
             {whenRail}
@@ -868,7 +886,7 @@ export function DomesticCupPage({
                 rounds={cupRounds}
                 fixtures={patched}
                 locale={locale}
-                initialSlug={initialRoundSlug}
+                initialSlug={initialBracket ? KNOCKOUT_OPEN_SLUG : initialRoundSlug}
                 hrefFor={hrefFor}
                 whenRail={whenRail}
                 labels={tieLabels}

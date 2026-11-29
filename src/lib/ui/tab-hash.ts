@@ -3,5 +3,17 @@ export function matchTabByHash<T extends { hash: string; hashAliases?: string[] 
   tabs: T[],
   hash: string,
 ): T | undefined {
-  return tabs.find((tab) => tab.hash === hash || tab.hashAliases?.includes(hash));
+  let decoded = hash;
+  try {
+    decoded = decodeURIComponent(hash);
+  } catch {
+    // Keep a malformed fragment inert.
+  }
+  return tabs.find(
+    (tab) =>
+      tab.hash === hash ||
+      tab.hash === decoded ||
+      tab.hashAliases?.includes(hash) ||
+      tab.hashAliases?.includes(decoded),
+  );
 }

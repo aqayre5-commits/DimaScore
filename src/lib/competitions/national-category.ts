@@ -6,7 +6,7 @@
  */
 
 import type { Locale } from '@/lib/i18n/config';
-import { buildTeamHref } from './paths';
+import { hubPath } from '@/lib/team/hub-paths';
 
 const AGE = /\bU-?(1[5-9]|2[0-3])\b/i;
 /** "France W", "France U17 W", "Mexico W U17", "Women U17", "U17 Women", "(W)". */
@@ -47,7 +47,6 @@ export function nationalFamilyBaseName(englishName: string): string {
     .trim()
     .toLowerCase();
 }
-
 
 export interface NationalFamilyMember {
   teamId: number;
@@ -101,7 +100,7 @@ export function nationalFamilyLinks(
       const classification = classifyMember(m);
       return {
         teamId: m.teamId,
-        href: buildTeamHref(locale, m.slug),
+        href: hubPath(locale, 'national', m.slug),
         category: classification.category,
         ageGroup: classification.ageGroup,
         slug: m.slug,

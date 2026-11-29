@@ -79,11 +79,9 @@ export const isTeamIndexable = cache(async function isTeamIndexable(
   db: DB,
   id: number,
 ): Promise<boolean> {
-  const res = await db.execute(sql`SELECT (
-    EXISTS (SELECT 1 FROM fixtures WHERE home_team_id = ${id} OR away_team_id = ${id})
-    OR EXISTS (SELECT 1 FROM squad_members WHERE team_id = ${id})
-    OR EXISTS (SELECT 1 FROM standings WHERE team_id = ${id})
-  ) AS indexable`);
+  const res = await db.execute(
+    sql`SELECT ${teamIndexableSitemapCondition} AS indexable FROM teams WHERE ${schema.teams.id} = ${id}`,
+  );
   return Boolean((res.rows[0] as { indexable: boolean } | undefined)?.indexable);
 });
 

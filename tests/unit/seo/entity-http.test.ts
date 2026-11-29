@@ -6,6 +6,7 @@ import {
   createExistenceCache,
   entityHttpResponse,
   entityLookupKey,
+  malformedEntityLocale,
   parseEntityPath,
   type EntityRef,
 } from '@/lib/seo/entity-http';
@@ -57,6 +58,21 @@ describe('parseEntityPath', () => {
     ]) {
       expect(parseEntityPath(path)).toBeNull();
     }
+  });
+});
+
+describe('malformedEntityLocale', () => {
+  it('rejects extra entity segments before the catch-all can stream', () => {
+    expect(malformedEntityLocale('/en/joueur/hakimi-2780/extra')).toBe('en');
+    expect(malformedEntityLocale('/fr/entraineur/extra/a-conte-2425')).toBe('fr');
+    expect(malformedEntityLocale('/ar/match/team-a-team-b-42/fixtures')).toBe('ar');
+    expect(malformedEntityLocale('/en/joueur/a%2fb-42')).toBe('en');
+  });
+
+  it('lets exact documents and generated match images route normally', () => {
+    expect(malformedEntityLocale('/en/joueur/hakimi-2780')).toBeNull();
+    expect(malformedEntityLocale('/ar/match/team-a-team-b-42/opengraph-image-2z6s0d')).toBeNull();
+    expect(malformedEntityLocale('/en/classement-fifa')).toBeNull();
   });
 });
 

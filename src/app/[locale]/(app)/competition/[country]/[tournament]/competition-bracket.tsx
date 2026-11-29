@@ -1,0 +1,79 @@
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { getTranslations, setRequestLocale } from 'next-intl/server';
+import type { Locale } from '@/lib/i18n/config';
+import { resolveCompetitionEntry } from '@/lib/competitions/resolve-competition';
+import { resolveCompetitionSeason } from '@/lib/competitions/league-season-query';
+import { findEditionYearBySlug } from '@/lib/constants/cup-content';
+import {
+  editionYearLabel,
+  pathSlot,
+  SINGLE_YEAR_EDITION_IDS,
+} from '@/lib/competitions/group-stage';
+import { formatSeasonLabel } from '@/lib/competitions/league-season';
+import { competitionAlternates } from '@/lib/seo/competition-canonical';
+import { competitionRoundSlugs, supportsCompetitionBracket } from '@/lib/seo/competition-rounds';
+import { getCompetitionRouteRounds } from '@/lib/seo/competition-round-metadata';
+import { CompetitionContent } from './competition-content';
+
+export interface BracketParams {
+  locale: string;
+  country: string;
+  tournament: string;
+}
+
+export async function competitionBracketMetadata(
+  { locale, tournament }: BracketParams,
+  explicitYear?: number,
+): Promise<Metadata> {
+  const entry = resolveCompetitionEntry(decodeURIComponent(tournament));
+  if (!entry || !supportsCompetitionBracket(entry.competitionId)) notFound();
+  const competitionId = entry.competitionId;
+  const namedYear = findEditionYearBySlug(competitionId, entry.slugs.en);
+  const { seasonYear, currentSeasonYear, requestedOutOfWindow } = await resolveCompetitionSeason(
+    competitionId,
+    explicitYear ?? namedYear ?? null,
+  );
+  if (seasonYear == null || requestedOutOfWindow) notFound();
+  const [tCup, tMenu, snapshot] = await Promise.all([
+    getTranslations({ locale, namespace: 'tournament' }),
+    getTranslations({ locale, namespace: 'megaMenu' }),
+    getCompetitionRouteRounds(competitionId, seasonYear),
+  ]);
+  const edition = SINGLE_YEAR_EDITION_IDS.has(competitionId)
+    ? editionYearLabel(competitionId, seasonYear)
+    : formatSeasonLabel(seasonYear);
+  const { indexable } = competitionRoundSlugs(competitionId, seasonYear, snapshot);
+  const title = `${tMenu(entry.labelKey)} ${edition} · ${tCup('bracketPageTitle')}`;
+  const alternates = competitionAlternates(
+    entry,
+    locale as Locale,
+    seasonYear,
+    currentSeasonYear,
+    '/bracket',
+  );
+  return {
+    title,
+    alternates,
+    robots: { index: Array.from(indexable).some((slug) => pathSlot(slug) != null), follow: true },
+    openGraph: { title, url: alternates.canonical, type: 'website' },
+  };
+}
+
+export function CompetitionBracket({
+  locale,
+  country,
+  tournament,
+  season,
+}: BracketParams & { season?: number }) {
+  setRequestLocale(locale);
+  return (
+    <CompetitionContent
+      rawLocale={locale}
+      rawCountry={country}
+      rawTournament={tournament}
+      season={season}
+      bracket
+    />
+  );
+}

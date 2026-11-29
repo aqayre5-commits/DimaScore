@@ -94,6 +94,12 @@ function slugify(s: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
+export function groupTableSlug(raw: string): string | null {
+  const label = normalizeGroupLabel(raw.replace(/^Group Stage\s*-\s*/i, ''));
+  if (AGGREGATE_GROUP_RE.test(label)) return null;
+  return /^group\b/i.test(label) ? slugify(label) : `group-${slugify(label) || 'x'}`;
+}
+
 function divisionOf(label: string): string | null {
   return /league\s+([a-d])\b/i.exec(label)?.[1]?.toUpperCase() ?? null;
 }
@@ -117,7 +123,7 @@ export function buildGroups(standings: StandingRow[]): GroupTable[] {
       return {
         label,
         // getStandings strips "Group " ("A"); the URL keeps the reference form (group-a).
-        slug: /^group\b/i.test(label) ? slugify(label) : `group-${slugify(label) || 'x'}`,
+        slug: groupTableSlug(label)!,
         division: divisionOf(label),
         rows: sorted,
         teamIds: new Set(sorted.map((r) => r.teamId).filter((id): id is number => id != null)),

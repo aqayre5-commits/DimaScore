@@ -1,13 +1,9 @@
-import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
 import { setRequestLocale } from 'next-intl/server';
-import { locales, defaultLocale, type Locale } from '@/lib/i18n/config';
-import { getCountrySlug } from '@/lib/constants/country-slugs';
-import { BASE_URL } from '@/lib/constants/site';
+import { notFound } from 'next/navigation';
 import { isSeasonSegment } from '@/lib/seo/competition-tab-redirects';
-import { redirectPlayoffsAlias } from '@/lib/competitions/round-redirect';
-import { requirePublicEdition } from '@/lib/competitions/season-redirect';
-import { CompetitionContent, resolveEntry } from '../../../competition-content';
+import type { Locale } from '@/lib/i18n/config';
+import { competitionRoundMetadata } from '@/lib/seo/competition-round-metadata';
+import { CompetitionContent } from '../../../competition-content';
 
 interface PageProps {
   params: Promise<{
@@ -19,55 +15,27 @@ interface PageProps {
   }>;
 }
 
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const {
-    locale,
-    country: rawCountry,
-    tournament: rawTournament,
-    season,
-    round: rawRound,
-  } = await params;
+export async function generateMetadata({ params }: PageProps) {
+  const { locale, tournament, season, round } = await params;
   if (!isSeasonSegment(season)) notFound();
-  const typedLocale = locale as Locale;
-  const round = decodeURIComponent(rawRound);
-  const entry = resolveEntry(decodeURIComponent(rawTournament), typedLocale);
-  if (entry) {
-    await requirePublicEdition(entry.competitionId, Number(season));
-    redirectPlayoffsAlias(
-      entry.competitionId,
-      round,
-      `/${locale}/competition/${rawCountry}/${rawTournament}`,
-      season,
-    );
-  }
-  const languages: Record<string, string> = {};
-  for (const loc of locales) {
-    const locSlug = entry?.slugs[loc as Locale] ?? decodeURIComponent(rawTournament);
-    const locCountry = entry?.countryKey
-      ? getCountrySlug(entry.countryKey, loc as Locale)
-      : decodeURIComponent(rawCountry);
-    languages[loc] =
-      `${BASE_URL}/${loc}/competition/${locCountry}/${locSlug}/${season}/round/${encodeURIComponent(round)}`;
-  }
-  languages['x-default'] = languages[defaultLocale];
-  return {
-    title: `${round.replace(/-/g, ' ')} · ${season}`,
-    alternates: { canonical: languages[typedLocale], languages },
-    robots: { index: true, follow: true },
-  };
+  return competitionRoundMetadata(
+    locale as Locale,
+    decodeURIComponent(tournament),
+    decodeURIComponent(round),
+    Number(season),
+  );
 }
 
-export default async function CupSeasonRoundPage({ params }: PageProps) {
-  const { locale, country: rawCountry, tournament: rawTournament, season, round } = await params;
+export default async function CompetitionRoundPage({ params }: PageProps) {
+  const { locale, country, tournament, season, round } = await params;
   setRequestLocale(locale);
   if (!isSeasonSegment(season)) notFound();
-  const seasonYear = Number(season);
   return (
     <CompetitionContent
       rawLocale={locale}
-      rawCountry={rawCountry}
-      rawTournament={rawTournament}
-      season={Number.isFinite(seasonYear) ? seasonYear : undefined}
+      rawCountry={country}
+      rawTournament={tournament}
+      season={Number(season)}
       roundSlug={decodeURIComponent(round)}
     />
   );

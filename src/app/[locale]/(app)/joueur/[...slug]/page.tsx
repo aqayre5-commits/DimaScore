@@ -31,20 +31,13 @@ import { BASE_URL } from '@/lib/constants/site';
 import { buildPlayerMeta } from '@/lib/seo/hub-metadata';
 import { isPlayerIndexable } from '@/lib/seo/indexable';
 import { teamLabel } from '@/lib/i18n/localized-names';
+import { PLAYER_TAB_HASHES } from '@/lib/i18n/locale-switch-path';
 
 interface PageProps {
   params: Promise<{ locale: string; slug: string[] }>;
 }
 
 const baseUrl = BASE_URL;
-
-// ── Tab hash fragments per locale ──
-
-const TAB_HASHES: Record<Locale, { season: string; career: string; trophies: string }> = {
-  fr: { season: 'saison', career: 'carriere', trophies: 'palmares' },
-  en: { season: 'season', career: 'career', trophies: 'trophies' },
-  ar: { season: 'الموسم', career: 'المسيرة', trophies: 'الألقاب' },
-};
 
 // ── Metadata ──
 
@@ -152,7 +145,7 @@ export default async function PlayerPage({ params }: PageProps) {
   ];
 
   // Center tabs — Statistics (season dropdown), Career (all-seasons table), Trophies (placeholder)
-  const hashes = TAB_HASHES[typedLocale];
+  const hashes = PLAYER_TAB_HASHES[typedLocale];
   const tabs = [
     {
       key: 'season',

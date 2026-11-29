@@ -203,9 +203,10 @@ function mapFixtureRow(
 
 // ── Queries ──
 
-/** Live + upcoming + recent results for match tabs. */
+/** Live + upcoming + recent results for match tabs, optionally scoped to a country. */
 export async function getHomeMatchesByCategory(
   db: NeonHttpDatabase<typeof schema>,
+  countryCode?: string,
 ): Promise<{ live: HomeFixture[]; upcoming: HomeFixture[]; results: HomeFixture[] }> {
   const nowSql = sql`NOW()`;
   const fourHoursAgo = sql`NOW() - INTERVAL '4 hours'`;
@@ -213,6 +214,17 @@ export async function getHomeMatchesByCategory(
   // 37-day span across every competition. Deeper past/future date nav is a separate concern.
   const resultsFrom = sql`NOW() - INTERVAL '3 days'`;
   const upcomingTo = sql`NOW() + INTERVAL '8 days'`;
+  const countryTeams = db
+    .select({ id: schema.teams.id })
+    .from(schema.teams)
+    .where(countryCode ? eq(schema.teams.countryCode, countryCode) : undefined);
+  const countryScope = countryCode
+    ? or(
+        eq(schema.competitions.countryCode, countryCode),
+        inArray(schema.fixtures.homeTeamId, countryTeams),
+        inArray(schema.fixtures.awayTeamId, countryTeams),
+      )
+    : undefined;
 
   const rows = await db
     .select({
@@ -238,22 +250,25 @@ export async function getHomeMatchesByCategory(
     .from(schema.fixtures)
     .innerJoin(schema.competitions, eq(schema.fixtures.competitionId, schema.competitions.id))
     .where(
-      or(
-        inArray(schema.fixtures.statusCode, LIVE_CODES),
-        and(
-          eq(schema.fixtures.statusCode, 'NS'),
-          sql`${schema.fixtures.kickoffAt} >= ${fourHoursAgo}`,
-          sql`${schema.fixtures.kickoffAt} < ${upcomingTo}`,
-        ),
-        and(
-          inArray(schema.fixtures.statusCode, FINISHED_CODES),
-          sql`${schema.fixtures.kickoffAt} >= ${resultsFrom}`,
-          sql`${schema.fixtures.kickoffAt} < ${nowSql}`,
-        ),
-        and(
-          inArray(schema.fixtures.statusCode, INTERRUPTED_CODES),
-          sql`${schema.fixtures.kickoffAt} >= ${resultsFrom}`,
-          sql`${schema.fixtures.kickoffAt} < ${upcomingTo}`,
+      and(
+        countryScope,
+        or(
+          inArray(schema.fixtures.statusCode, LIVE_CODES),
+          and(
+            eq(schema.fixtures.statusCode, 'NS'),
+            sql`${schema.fixtures.kickoffAt} >= ${fourHoursAgo}`,
+            sql`${schema.fixtures.kickoffAt} < ${upcomingTo}`,
+          ),
+          and(
+            inArray(schema.fixtures.statusCode, FINISHED_CODES),
+            sql`${schema.fixtures.kickoffAt} >= ${resultsFrom}`,
+            sql`${schema.fixtures.kickoffAt} < ${nowSql}`,
+          ),
+          and(
+            inArray(schema.fixtures.statusCode, INTERRUPTED_CODES),
+            sql`${schema.fixtures.kickoffAt} >= ${resultsFrom}`,
+            sql`${schema.fixtures.kickoffAt} < ${upcomingTo}`,
+          ),
         ),
       ),
     )

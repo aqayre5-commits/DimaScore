@@ -4,7 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import { locales, defaultLocale, type Locale } from '@/lib/i18n/config';
 import { BASE_URL } from '@/lib/constants/site';
 import { InnerPageShell } from '@/components/layout/InnerPageShell';
-import { HomeMatchTabs } from '@/components/homepage/HomeMatchTabs';
+import { MoroccoMatchTabs } from '@/components/homepage/HomeMatchTabs';
 import { HomeTrendingPlayers } from '@/components/homepage/HomeTrendingPlayers';
 import { LeagueLeftRail } from '@/components/league/LeagueLeftRail';
 import { HomeNextMatch } from '@/components/homepage/HomeNextMatch';
@@ -26,9 +26,11 @@ import {
 } from '@/lib/db/queries/right-rail';
 import type { StandingRow } from '@/lib/db/queries';
 import { MoroccoHubLinks } from '@/components/hubs/MoroccoHubLinks';
+import { moroccoEditionHref, moroccoMatchTab } from '@/lib/seo/morocco-edition-url';
 
 interface PageProps {
   params: Promise<{ locale: string }>;
+  searchParams: Promise<{ tab?: string | string[] }>;
 }
 
 // ── Morocco-focused league definitions ──
@@ -81,13 +83,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const t = await getTranslations({ locale, namespace: 'homepage' });
   const title = t('editionMetaTitle');
   const description = t('editionMetaDescription');
-  const pageUrl = `${BASE_URL}/${locale}/edition/maroc`;
+  const pageUrl = `${BASE_URL}${moroccoEditionHref(typedLocale)}`;
 
   const languages: Record<string, string> = {};
   for (const loc of locales) {
-    languages[loc] = `${BASE_URL}/${loc}/edition/maroc`;
+    languages[loc] = `${BASE_URL}${moroccoEditionHref(loc)}`;
   }
-  languages['x-default'] = `${BASE_URL}/${defaultLocale}/edition/maroc`;
+  languages['x-default'] = `${BASE_URL}${moroccoEditionHref(defaultLocale)}`;
 
   const ogImage = hubOgImage('edition-maroc', locale, title);
 
@@ -116,13 +118,16 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 // ── Page ──
 
-export default async function MoroccoEditionPage({ params }: PageProps) {
+export default async function MoroccoEditionPage({ params, searchParams }: PageProps) {
   const { locale } = await params;
   const typedLocale = locale as Locale;
   const t = await getTranslations({ locale, namespace: 'homepage' });
 
-  const currentSeasons = await getCurrentSeasons(db);
-  const now = await getCachedNow();
+  const [currentSeasons, now, query] = await Promise.all([
+    getCurrentSeasons(db),
+    getCachedNow(),
+    searchParams,
+  ]);
   const seasonMap = new Map(currentSeasons.map((s) => [s.competitionId, s.year]));
 
   const [
@@ -134,7 +139,7 @@ export default async function MoroccoEditionPage({ params }: PageProps) {
     moroccanPerformances,
     topScorersData,
   ] = await Promise.all([
-    getHomeMatchesByCategory(db),
+    getHomeMatchesByCategory(db, 'MA'),
     getTrendingPlayers(db, 6),
     getCompetitionsByIds(db, ALL_LEFT_RAIL_IDS),
     Promise.all(
@@ -198,7 +203,8 @@ export default async function MoroccoEditionPage({ params }: PageProps) {
             <h1 className="text-lg font-semibold text-text-primary">{t('editionH1')}</h1>
             <p className="mt-1 text-sm text-text-secondary">{t('editionLead')}</p>
           </div>
-          <HomeMatchTabs
+          <MoroccoMatchTabs
+            initialTab={moroccoMatchTab(query.tab)}
             live={matchesByCategory.live}
             upcoming={matchesByCategory.upcoming}
             results={matchesByCategory.results}
