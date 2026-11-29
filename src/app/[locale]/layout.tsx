@@ -13,14 +13,16 @@ import '../globals.css';
 
 const ibmPlexSans = IBM_Plex_Sans({
   variable: '--font-ibm-plex-sans',
-  weight: ['400', '500', '600', '700'],
   subsets: ['latin'],
   display: 'swap',
+  preload: false,
 });
 
 const ibmPlexSansArabic = IBM_Plex_Sans_Arabic({
   variable: '--font-ibm-plex-arabic',
-  weight: ['400', '500', '600', '700'],
+  // Two static faces keep Arabic body and emphasis readable without a download
+  // per intermediate UI weight. Latin Plex Sans is variable.
+  weight: ['400', '700'],
   subsets: ['arabic'],
   display: 'swap',
   // Only used on the Arabic locale — don't preload it on en/fr pages.

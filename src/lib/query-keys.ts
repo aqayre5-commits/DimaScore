@@ -3,7 +3,6 @@
  * All keys in one place to avoid typos and enable targeted invalidation.
  */
 export const qk = {
-  match: (id: string) => ['match', id] as const,
   matchEvents: (id: string, scoreRevision = 0, eventsRevision = 0) =>
     ['match', id, 'events', scoreRevision, eventsRevision] as const,
   matchLineups: (id: string) => ['match', id, 'lineups'] as const,

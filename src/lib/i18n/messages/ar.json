@@ -768,6 +768,7 @@
   },
   "matchDetail": {
     "awaitingUpdate": "بانتظار التحديث",
+    "awaitingUpdateCompact": "بانتظار التحديث",
     "vs": "ضد",
     "kickoff": "الانطلاق",
     "halfTime": "ش.أ",

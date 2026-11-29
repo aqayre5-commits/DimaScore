@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
@@ -18,9 +19,13 @@ import {
   SheetDescription,
 } from '@/components/ui/sheet';
 import { ALL_ENTRIES } from '@/lib/constants/competitions-mega-menu';
-import { LeagueLeftRail } from '@/components/league/LeagueLeftRail';
 import { LangSwitcher } from './LangSwitcher';
 import { ThemeToggle } from './ThemeToggle';
+
+const DrawerCompetitionRail = dynamic(
+  () => import('@/components/league/LeagueLeftRail').then((module) => module.LeagueLeftRail),
+  { ssr: false },
+);
 
 // Competition logos come from a fixed CDN path, so derive them by id — no server fetch needed.
 const COMPETITION_LOGOS: Record<number, string> = Object.fromEntries(
@@ -75,7 +80,7 @@ export function MobileDrawer() {
               if ((e.target as HTMLElement).closest('a')) setOpen(false);
             }}
           >
-            <LeagueLeftRail locale={locale} competitionLogos={COMPETITION_LOGOS} />
+            {open && <DrawerCompetitionRail locale={locale} competitionLogos={COMPETITION_LOGOS} />}
           </div>
         </div>
 

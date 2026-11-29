@@ -44,9 +44,9 @@ export function InnerPageShell({
           </div>
 
           {/* Row 2: Left rail */}
-          <aside className="order-2 lg:hidden xl:order-none xl:col-start-1 xl:row-start-2 xl:block xl:sticky xl:top-[104px] xl:max-h-[calc(100vh-120px)] xl:overflow-y-auto">
+          <div className="order-2 lg:hidden xl:order-none xl:col-start-1 xl:row-start-2 xl:block xl:sticky xl:top-[104px] xl:max-h-[calc(100vh-120px)] xl:overflow-y-auto">
             {leftRail}
-          </aside>
+          </div>
 
           {/* Row 2: Center column */}
           <div className="order-1 min-w-0 lg:col-start-1 lg:row-start-2 lg:order-none xl:order-none xl:col-start-2 xl:row-start-2">
@@ -55,9 +55,9 @@ export function InnerPageShell({
           </div>
 
           {/* Row 2: Right rail — sticky, scrollable */}
-          <aside className="order-3 hidden lg:col-start-2 lg:row-start-2 lg:block lg:sticky lg:top-[104px] lg:max-h-[calc(100vh-120px)] lg:overflow-y-auto xl:order-none xl:col-start-3 xl:row-start-2">
+          <div className="order-3 hidden lg:col-start-2 lg:row-start-2 lg:block lg:sticky lg:top-[104px] lg:max-h-[calc(100vh-120px)] lg:overflow-y-auto xl:order-none xl:col-start-3 xl:row-start-2">
             {rightRail}
-          </aside>
+          </div>
         </div>
       </div>
     );
@@ -70,9 +70,9 @@ export function InnerPageShell({
 
       <div className="mx-auto flex max-w-4xl flex-col gap-2.5 lg:grid lg:max-w-[930px] lg:grid-cols-[minmax(0,1fr)_320px] lg:grid-rows-[auto] lg:items-start xl:mx-0 xl:grid xl:max-w-none xl:grid-cols-[256px_minmax(0,1fr)_320px] xl:grid-rows-[auto] xl:items-start xl:gap-2.5">
         {/* Left rail — sticky below header stack */}
-        <aside className="order-2 lg:hidden xl:order-none xl:col-start-1 xl:row-start-1 xl:block xl:sticky xl:top-[104px] xl:max-h-[calc(100vh-120px)] xl:overflow-y-auto">
+        <div className="order-2 lg:hidden xl:order-none xl:col-start-1 xl:row-start-1 xl:block xl:sticky xl:top-[104px] xl:max-h-[calc(100vh-120px)] xl:overflow-y-auto">
           {leftRail}
-        </aside>
+        </div>
 
         {/* Center column — first in DOM for mobile via order */}
         <div className="order-1 min-w-0 lg:col-start-1 lg:row-start-1 lg:order-none xl:order-none xl:col-start-2 xl:row-start-1">
@@ -81,9 +81,9 @@ export function InnerPageShell({
         </div>
 
         {/* Right rail — sticky, scrollable, reaches footer */}
-        <aside className="order-3 hidden lg:col-start-2 lg:row-start-1 lg:block lg:sticky lg:top-[104px] lg:max-h-[calc(100vh-120px)] lg:overflow-y-auto xl:order-none xl:col-start-3 xl:row-start-1">
+        <div className="order-3 hidden lg:col-start-2 lg:row-start-1 lg:block lg:sticky lg:top-[104px] lg:max-h-[calc(100vh-120px)] lg:overflow-y-auto xl:order-none xl:col-start-3 xl:row-start-1">
           {rightRail}
-        </aside>
+        </div>
       </div>
     </div>
   );

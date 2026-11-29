@@ -25,6 +25,7 @@
   --accent-emerald: #00e676;
   --accent-emerald-bright: #69f0ae;
   --accent-azure: #4361ee;
+  --accent-azure-ink: #8ea3ff;
   --accent-amber: #ff9f43;
   --accent-violet: #9b59b6;
   --score-live: #ff4757;
@@ -57,6 +58,7 @@
   --accent-emerald: #0b7a4b;
   --accent-emerald-bright: #0e9a5e;
   --accent-azure: #3a56d4;
+  --accent-azure-ink: #3a56d4;
   --accent-amber: #b86200;
   --accent-violet: #7d3c98;
   --score-live: #cf2a3c;
@@ -85,6 +87,7 @@
   --color-accent-emerald: var(--accent-emerald);
   --color-accent-emerald-bright: var(--accent-emerald-bright);
   --color-accent-azure: var(--accent-azure);
+  --color-accent-azure-ink: var(--accent-azure-ink);
   --color-accent-amber: var(--accent-amber);
   --color-accent-violet: var(--accent-violet);
   --color-score-live: var(--score-live);

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { QueryClient, dehydrate, HydrationBoundary } from '@tanstack/react-query';
@@ -10,7 +11,6 @@ import {
   getMatchEvents,
   getMatchLineups,
   getMatchStatistics,
-  getMatchPlayerStats,
 } from '@/lib/db/queries/match-detail';
 import {
   getCompetitionResults,
@@ -44,6 +44,7 @@ import type { Phase, TableBase } from '@/lib/match/match-centre';
 import { localizeRound } from '@/lib/i18n/feed-labels';
 import { MatchLiveUpdater } from '@/components/match/MatchLiveUpdater';
 import { MatchCentre } from '@/components/match/centre/MatchCentre';
+import { MatchBoard } from '@/components/match/centre/MatchBoard';
 import { CompetitionRail } from '@/components/match/centre/CompetitionRail';
 import { getRailProps } from '@/components/match/centre/rail-props';
 import { NavCompetitionRegister } from '@/components/chrome/NavCompetitionRegister';
@@ -54,7 +55,6 @@ import { locales, defaultLocale, type Locale } from '@/lib/i18n/config';
 import { BASE_URL } from '@/lib/constants/site';
 
 const LIVE_CODES = new Set<string>(LIVE_CODES_ARRAY);
-const TZ = 'Africa/Casablanca';
 
 interface PageProps {
   params: Promise<{ locale: string; id: string }>;
@@ -68,82 +68,84 @@ function parseFixtureId(raw: string): number | null {
   return id != null && id > 0 && id < 2_000_000_000 ? id : null;
 }
 
-/** Calendar day in Morocco ("2026-11-24"), for the Today / Tomorrow card labels. */
-const dayKey = (d: Date) =>
-  new Intl.DateTimeFormat('en-CA', {
-    timeZone: TZ,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(d);
-
-async function getCachedMatchData(fixtureId: number) {
+async function getCachedMatch(fixtureId: number) {
   'use cache';
   cacheLife('match');
   const match = await getMatchDetail(db, fixtureId);
-  if (!match) return null;
-  const coverage = await getMatchCoverage(db, match.competition.id, match.seasonYear);
+  return match ? { match, asOf: Date.now() } : null;
+}
 
-  const homeTeamId = match.homeTeam?.id ?? -1;
-  const awayTeamId = match.awayTeam?.id ?? -1;
+async function getCachedMatchBook(
+  fixtureId: number,
+  competitionId: number,
+  seasonYear: number,
+  revisions: { score: number; events: number },
+  started: boolean,
+) {
+  'use cache';
+  cacheLife('match');
+  const [coverage, events, lineups] = await Promise.all([
+    getMatchCoverage(db, competitionId, seasonYear),
+    started ? getMatchEvents(db, fixtureId, revisions.score) : null,
+    getMatchLineups(db, fixtureId),
+  ]);
+  return { coverage, events, lineups };
+}
+
+async function getCachedPanels(
+  fixtureId: number,
+  competitionId: number,
+  seasonYear: number,
+  homeTeamId: number,
+  awayTeamId: number,
+  started: boolean,
+) {
+  'use cache';
+  cacheLife('match');
   const hasTeams = homeTeamId > 0 && awayTeamId > 0;
-  // new Date() is allowed here — TTL-bounded by 'use cache'.
-  const now = new Date();
-  const state = getMatchState(match.statusCode, match.kickoffAt, now);
-  const started =
-    matchDisplayPhase(match.statusCode, {
-      home: match.homeScore,
-      away: match.awayScore,
-    }) !== 'upcoming';
+  const [teamStats, standings, upcoming, results] = await Promise.all([
+    started ? getMatchStatistics(db, fixtureId) : null,
+    hasTeams ? getStandings(db, competitionId, seasonYear) : [],
+    hasTeams
+      ? getMatchRelated(fixtureId, competitionId, homeTeamId, awayTeamId)
+      : getUpcomingCompetitionFixtures(db, competitionId, fixtureId),
+    hasTeams ? getCompetitionResults(db, competitionId, seasonYear) : [],
+  ]);
 
-  // Server-prefetch the tab data so the client queries hydrate with it (every panel is in the
-  // HTML). Line-ups are read before kick-off too: the template shows confirmed line-ups pre-match.
-  const [events, lineups, teamStats, playerStats, standings, upcoming, results] = await Promise.all(
-    [
-      started ? getMatchEvents(db, fixtureId, match.scoreRevision) : null,
-      getMatchLineups(db, fixtureId),
-      started ? getMatchStatistics(db, fixtureId) : null,
-      started ? getMatchPlayerStats(db, fixtureId) : null,
-      hasTeams ? getStandings(db, match.competition.id, match.seasonYear) : [],
-      hasTeams
-        ? getMatchRelated(fixtureId, match.competition.id, homeTeamId, awayTeamId)
-        : getUpcomingCompetitionFixtures(db, match.competition.id, fixtureId),
-      hasTeams ? getCompetitionResults(db, match.competition.id, match.seasonYear) : [],
-    ],
-  );
-
-  // Table tab: the group (or league table) holding this match's teams; none for knockout ties.
   const group = standings.find(
-    (s) => s.teamId === homeTeamId || s.teamId === awayTeamId,
+    (row) => row.teamId === homeTeamId || row.teamId === awayTeamId,
   )?.groupLabel;
   const groupRows =
     group != null
       ? standings
-          .filter((s) => s.groupLabel === group && s.teamId != null)
+          .filter((row) => row.groupLabel === group && row.teamId != null)
           .sort((a, b) => a.rank - b.rank)
       : [];
-  const groupIds = new Set(groupRows.map((s) => s.teamId as number));
-  const inGroup = (r: { homeTeamId: number; awayTeamId: number }) =>
-    groupIds.has(r.homeTeamId) && groupIds.has(r.awayTeamId);
+  const groupIds = new Set(groupRows.map((row) => row.teamId as number));
+  const inGroup = (row: { homeTeamId: number; awayTeamId: number }) =>
+    groupIds.has(row.homeTeamId) && groupIds.has(row.awayTeamId);
 
   return {
-    match,
-    coverage,
-    state,
-    today: dayKey(now),
-    tomorrow: dayKey(new Date(now.getTime() + 86_400_000)),
-    asOf: now.getTime(),
     upcoming,
-    table:
-      groupRows.length > 0
-        ? {
-            rows: groupRows,
-            results: results.filter((r) => !r.live && inGroup(r)),
-            live: results.filter((r) => r.live && inGroup(r)),
-          }
-        : null,
-    prefetch: { events, lineups, teamStats, playerStats },
+    table: groupRows.length
+      ? {
+          rows: groupRows,
+          results: results.filter((row) => !row.live && inGroup(row)),
+          live: results.filter((row) => row.live && inGroup(row)),
+        }
+      : null,
+    teamStats,
   };
+}
+
+async function MatchRail({ locale, competitionId }: { locale: Locale; competitionId: number }) {
+  const { rail, current } = await getRailProps(locale, competitionId);
+  return (
+    <>
+      <NavCompetitionRegister current={current} rail={rail} />
+      <CompetitionRail {...rail} />
+    </>
+  );
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
@@ -153,7 +155,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   // this runs; the body still notFound()s so a request that skips middleware gets the 404 UI.
   if (!fixtureId) return { title: 'Match | DimaScore', robots: { index: false, follow: false } };
 
-  const data = await getCachedMatchData(fixtureId);
+  const data = await getCachedMatch(fixtureId);
   if (!data) return { title: 'Match | DimaScore', robots: { index: false, follow: false } };
   const { match } = data;
 
@@ -227,9 +229,9 @@ export default async function MatchDetailPage({ params }: PageProps) {
   const fixtureId = parseFixtureId(decodeURIComponent(rawId));
   if (!fixtureId) notFound();
 
-  const data = await getCachedMatchData(fixtureId);
+  const data = await getCachedMatch(fixtureId);
   if (!data) notFound();
-  const { match, coverage, prefetch } = data;
+  const { match } = data;
   const typedLocale = locale as Locale;
 
   // Canonical slug+ID URL; 301 the legacy bare-id (or any stale name-part) to it. Resolution was
@@ -241,7 +243,7 @@ export default async function MatchDetailPage({ params }: PageProps) {
 
   const homeTeamId = match.homeTeam?.id ?? -1;
   const awayTeamId = match.awayTeam?.id ?? -1;
-  const matchState = data.state;
+  const matchState = getMatchState(match.statusCode, match.kickoffAt, new Date(data.asOf));
   const isLive = LIVE_CODES.has(match.statusCode);
   const nowMs = data.asOf;
   const bcp = typedLocale === 'ar' ? 'ar-MA' : typedLocale === 'en' ? 'en-GB' : 'fr-MA';
@@ -259,24 +261,31 @@ export default async function MatchDetailPage({ params }: PageProps) {
   const teamHref = (team: { slug: string; isNational?: boolean | null } | null | undefined) =>
     team?.slug ? canonicalTeamHref(typedLocale, team) : null;
 
+  const phase: Phase = matchDisplayPhase(match.statusCode, {
+    home: match.homeScore,
+    away: match.awayScore,
+  });
+
+  const [{ coverage, events, lineups }, t] = await Promise.all([
+    getCachedMatchBook(
+      fixtureId,
+      match.competition.id,
+      match.seasonYear,
+      { score: match.scoreRevision, events: match.eventsRevision },
+      phase !== 'upcoming',
+    ),
+    getTranslations({ locale: typedLocale, namespace: 'matchCentre' }),
+  ]);
+
   const matchId = String(fixtureId);
-  // Seed a server QueryClient with the prefetched tab data under the same keys the client
-  // components query, then dehydrate into the page (no client-fetch "content dump").
   const queryClient = new QueryClient();
-  if (prefetch.events)
+  if (events) {
     queryClient.setQueryData(
       qk.matchEvents(matchId, match.scoreRevision, match.eventsRevision),
-      prefetch.events,
+      events,
     );
-  queryClient.setQueryData(qk.matchLineups(matchId), prefetch.lineups);
-  if (prefetch.teamStats) {
-    queryClient.setQueryData(qk.matchStats(matchId), {
-      teamStats: prefetch.teamStats,
-      playerStats: prefetch.playerStats ?? [],
-    });
   }
-
-  const t = await getTranslations({ locale: typedLocale, namespace: 'matchCentre' });
+  queryClient.setQueryData(qk.matchLineups(matchId), lineups);
 
   const mw = matchweekNumber(match.round);
   const roundLabel =
@@ -285,11 +294,6 @@ export default async function MatchDetailPage({ params }: PageProps) {
       : match.groupLabel || match.round
         ? localizeRound(match.groupLabel ?? match.round, typedLocale)
         : null;
-
-  const phase: Phase = matchDisplayPhase(match.statusCode, {
-    home: match.homeScore,
-    away: match.awayScore,
-  });
 
   const matchH1 = buildMatchH1({
     home,
@@ -346,45 +350,6 @@ export default async function MatchDetailPage({ params }: PageProps) {
     away: team(match.awayTeam, awayTeamId, away),
   };
 
-  const upcoming: McUpcoming[] = data.upcoming.map((f) => {
-    return {
-      id: f.id,
-      href: `/${typedLocale}/match/${buildMatchSlug(f.home?.slug, f.away?.slug, f.id)}`,
-      iso: new Date(f.kickoffAt).toISOString(),
-      home: {
-        name: getTeamDisplayName(f.home, typedLocale),
-        logo: f.home ? flagImageSrc(f.home) : null,
-      },
-      away: {
-        name: getTeamDisplayName(f.away, typedLocale),
-        logo: f.away ? flagImageSrc(f.away) : null,
-      },
-    };
-  });
-
-  const table: McTable | null = data.table
-    ? {
-        standings: data.table.rows,
-        base: data.table.rows.map(
-          (r): TableBase => ({
-            teamId: r.teamId as number,
-            name: getTeamDisplayName(r.team, typedLocale),
-            logo: r.team ? flagImageSrc(r.team) : null,
-            href: teamHref(r.team),
-            rank: r.rank,
-            played: r.played,
-            goalDiff: r.goalDiff ?? (r.goalsFor ?? 0) - (r.goalsAgainst ?? 0),
-            points: r.points,
-          }),
-        ),
-        results: data.table.results,
-        live: data.table.live,
-      }
-    : null;
-
-  // ── Left rail (template) and the mobile navbar picker share one set of props ──
-  const { rail, current: railCurrent } = await getRailProps(typedLocale, match.competition.id);
-
   const pageContent = (
     <>
       <JsonLd
@@ -423,7 +388,6 @@ export default async function MatchDetailPage({ params }: PageProps) {
           // and no VideoObject (no video on the page): structured data only for what is shown.
         )}
       />
-      <NavCompetitionRegister current={railCurrent} rail={rail} />
       {/* Edge cache TTL input (cf/edge-cache-policy.ts): status and kick-off already loaded above. */}
       <div
         className={`mc ${mcFont.variable}`}
@@ -432,10 +396,17 @@ export default async function MatchDetailPage({ params }: PageProps) {
       >
         <div className="shell">
           <aside className="rail">
-            <CompetitionRail {...rail} />
+            <Suspense fallback={null}>
+              <MatchRail locale={typedLocale} competitionId={match.competition.id} />
+            </Suspense>
           </aside>
           <div className="mc-mainarea">
-            <MatchCentre match={view} upcoming={upcoming} table={table} />
+            <div className="mc-page">
+              <MatchBoard match={view} />
+            </div>
+            <Suspense fallback={null}>
+              <MatchPanels match={view} />
+            </Suspense>
           </div>
         </div>
       </div>
@@ -466,4 +437,63 @@ export default async function MatchDetailPage({ params }: PageProps) {
   );
 
   return <HydrationBoundary state={dehydrate(queryClient)}>{body}</HydrationBoundary>;
+}
+
+async function MatchPanels({ match }: { match: McMatch }) {
+  const data = await getCachedPanels(
+    match.id,
+    match.competitionId,
+    match.seasonYear,
+    match.home.id,
+    match.away.id,
+    match.phase !== 'upcoming',
+  );
+  const typedLocale = match.locale;
+  const teamHref = (team: { slug: string; isNational?: boolean | null } | null | undefined) =>
+    team?.slug ? canonicalTeamHref(typedLocale, team) : null;
+  const upcoming: McUpcoming[] = data.upcoming.map((f) => {
+    return {
+      id: f.id,
+      href: `/${typedLocale}/match/${buildMatchSlug(f.home?.slug, f.away?.slug, f.id)}`,
+      iso: new Date(f.kickoffAt).toISOString(),
+      home: {
+        name: getTeamDisplayName(f.home, typedLocale),
+        logo: f.home ? flagImageSrc(f.home) : null,
+      },
+      away: {
+        name: getTeamDisplayName(f.away, typedLocale),
+        logo: f.away ? flagImageSrc(f.away) : null,
+      },
+    };
+  });
+
+  const table: McTable | null = data.table
+    ? {
+        standings: data.table.rows,
+        base: data.table.rows.map(
+          (r): TableBase => ({
+            teamId: r.teamId as number,
+            name: getTeamDisplayName(r.team, typedLocale),
+            logo: r.team ? flagImageSrc(r.team) : null,
+            href: teamHref(r.team),
+            rank: r.rank,
+            played: r.played,
+            goalDiff: r.goalDiff ?? (r.goalsFor ?? 0) - (r.goalsAgainst ?? 0),
+            points: r.points,
+          }),
+        ),
+        results: data.table.results,
+        live: data.table.live,
+      }
+    : null;
+
+  const queryClient = new QueryClient();
+  if (data.teamStats) {
+    queryClient.setQueryData(qk.matchStats(String(match.id)), { teamStats: data.teamStats });
+  }
+  return (
+    <HydrationBoundary state={dehydrate(queryClient)}>
+      <MatchCentre match={match} upcoming={upcoming} table={table} headerAlreadyRendered />
+    </HydrationBoundary>
+  );
 }

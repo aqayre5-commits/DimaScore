@@ -52,7 +52,7 @@ function MoreMegaMenu({ locale, onClose }: { locale: Locale; onClose: () => void
                     <IntentLink
                       href={buildCompetitionHref(entry, locale)}
                       onClick={onClose}
-                      className="block rounded px-2 py-1.5 text-sm text-text-secondary transition-colors hover:bg-accent-azure/5 hover:text-accent-azure"
+                      className="block rounded px-2 py-1.5 text-sm text-text-secondary transition-colors hover:bg-accent-azure/5 hover:text-accent-azure-ink"
                     >
                       {t(entry.labelKey)}
                     </IntentLink>
@@ -90,7 +90,7 @@ export function Topbar() {
         <Link href={`/${locale}`} className="me-3 inline-flex items-center gap-2 text-lg font-bold">
           <Image
             src="/master-logo-transparent.png"
-            alt="DimaScore"
+            alt=""
             width={30}
             height={32}
             className="h-8 w-auto object-contain"
@@ -113,8 +113,11 @@ export function Topbar() {
                 href={href}
                 className={cn(
                   'rounded-md px-2 py-1.5 text-xs font-medium transition-colors',
-                  isActive ? 'text-accent-azure' : 'text-text-secondary hover:text-accent-azure',
+                  isActive
+                    ? 'text-accent-azure-ink'
+                    : 'text-text-secondary hover:text-accent-azure-ink',
                 )}
+                prefetch={false}
               >
                 {tTopNav(entry.labelKey)}
               </Link>
@@ -126,7 +129,9 @@ export function Topbar() {
             onClick={() => setMoreOpen((v) => !v)}
             className={cn(
               'flex items-center gap-0.5 rounded-md px-2 py-1.5 text-xs font-medium transition-colors',
-              moreOpen ? 'text-accent-azure' : 'text-text-secondary hover:text-accent-azure',
+              moreOpen
+                ? 'text-accent-azure-ink'
+                : 'text-text-secondary hover:text-accent-azure-ink',
             )}
           >
             {t('competitions')}
@@ -136,7 +141,7 @@ export function Topbar() {
           {/* Following — personalized matches (Your matches group on the homepage). */}
           <Link
             href={`/${locale}#matches`}
-            className="rounded-md px-2 py-1.5 text-xs font-medium text-text-secondary transition-colors hover:text-accent-azure"
+            className="rounded-md px-2 py-1.5 text-xs font-medium text-text-secondary transition-colors hover:text-accent-azure-ink"
           >
             {t('following')}
           </Link>

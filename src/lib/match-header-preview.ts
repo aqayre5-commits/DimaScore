@@ -30,6 +30,7 @@ export interface MatchHeaderPreview {
   awayScore: number | null;
   statusCode: string;
   minute: number | null;
+  extraMinute: number | null;
   /** ISO 8601 — must be serializable for the query cache. */
   kickoffAt: string;
   /** Optional: only surfaces that already carry competition pass this. */
@@ -71,6 +72,7 @@ export function previewFromFixtureRow(p: {
   statusCode: string;
   kickoffAt: Date | string;
   minute?: number | null;
+  extraMinute?: number | null;
   competition?: { name: Record<string, string>; slug: string } | null;
 }): MatchHeaderPreview {
   return {
@@ -80,6 +82,7 @@ export function previewFromFixtureRow(p: {
     awayScore: p.awayScore,
     statusCode: p.statusCode,
     minute: p.minute ?? null,
+    extraMinute: p.extraMinute ?? null,
     kickoffAt: typeof p.kickoffAt === 'string' ? p.kickoffAt : p.kickoffAt.toISOString(),
     competition: p.competition ?? null,
   };
@@ -97,6 +100,7 @@ export function previewFromDayFixture(
     awayScore: f.awayScore,
     statusCode: f.statusCode,
     minute: f.minute,
+    extraMinute: f.extraMinute ?? null,
     kickoffAt: f.kickoffAt.toISOString(),
     competition: competition ?? null,
   };
@@ -111,6 +115,7 @@ export function previewFromTickerFixture(f: TickerFixture): MatchHeaderPreview {
     awayScore: f.awayScore,
     statusCode: f.statusCode,
     minute: f.minute,
+    extraMinute: f.extraMinute ?? null,
     kickoffAt: f.kickoffAt.toISOString(),
     competition: { name: f.competition.name, slug: f.competition.slug },
   };
@@ -125,6 +130,7 @@ export function previewFromMatchDetail(m: MatchDetail): MatchHeaderPreview {
     awayScore: m.awayScore,
     statusCode: m.statusCode,
     minute: m.minute,
+    extraMinute: m.extraMinute,
     kickoffAt: m.kickoffAt.toISOString(),
     competition: { name: m.competition.name, slug: m.competition.slug },
   };

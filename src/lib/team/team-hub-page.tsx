@@ -165,9 +165,9 @@ export async function TeamHubPage({
       <NavCompetitionRegister current={current} rail={rail} />
       <div className={`mc ${mcFont.variable}`}>
         <div className="shell">
-          <aside className="rail">
+          <div className="rail">
             <CompetitionRail {...rail} />
-          </aside>
+          </div>
           <div className="mc-mainarea">
             <TeamHub data={data} locale={typedLocale} initialTab={tabNow} tabPaths={tabPaths} />
           </div>

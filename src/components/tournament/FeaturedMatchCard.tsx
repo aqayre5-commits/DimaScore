@@ -64,7 +64,6 @@ export function FeaturedMatchCard({ fixture, locale }: FeaturedMatchCardProps) {
           awaySlug: awayTeam?.slug,
         })}
         preview={preview}
-        prefetchIntent
         className="flex h-full flex-col transition-colors hover:bg-accent-azure/5"
       >
         {/* Live banner */}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -14,7 +14,7 @@ const SearchModal = dynamic(() => import('./SearchModal').then((m) => m.SearchMo
   ssr: false,
 });
 
-/** Pages that register a competition context (Home, plus match and competition pages). */
+/** Pages that register a competition context. */
 const PICKER_PATH = /^\/(?:[a-z]{2}\/?)?$|^\/(?:[a-z]{2}\/)?(?:match|competition)\//;
 
 /**
@@ -41,12 +41,6 @@ export function MobileCompetitionPicker() {
     setOpen(false);
   }
 
-  // Fetch the sheet chunk (and its styles) once the page has a competition, so the first tap
-  // opens it without a wait.
-  useEffect(() => {
-    if (nav) void loadSheet();
-  }, [nav]);
-
   if (!PICKER_PATH.test(pathname)) return null;
 
   const full = nav ? (nav.current?.label ?? tTop('competitions')) : null;
@@ -67,6 +61,10 @@ export function MobileCompetitionPicker() {
         aria-expanded={open}
         aria-label={name}
         disabled={!nav}
+        onFocus={() => void loadSheet().catch(() => {})}
+        onPointerEnter={() => {
+          if (nav) void loadSheet().catch(() => {});
+        }}
         onClick={() => {
           setMounted(true);
           setOpen(true);

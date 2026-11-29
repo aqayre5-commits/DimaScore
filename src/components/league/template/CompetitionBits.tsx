@@ -281,13 +281,7 @@ export function UpcomingCard({
     kickoffAt: asDate(fixture.kickoffAt),
   });
   return (
-    <MatchLink
-      matchId={String(fixture.id)}
-      href={href}
-      preview={preview}
-      prefetchIntent
-      className="sooncard"
-    >
+    <MatchLink matchId={String(fixture.id)} href={href} preview={preview} className="sooncard">
       <div className="cardtop">{day}</div>
       {kind ? <div className="cardkind">{kind}</div> : null}
       <div className="upcoming-match">
@@ -416,7 +410,6 @@ export function FeaturedMatch({
       matchId={String(fixture.id)}
       href={href}
       preview={preview}
-      prefetchIntent
       className="pl-board"
       ariaLabel={`${teamName(fixture.homeTeam, locale)} vs ${teamName(fixture.awayTeam, locale)}`}
     >
@@ -498,6 +491,8 @@ export function CompetitionMatchRow({
     homeScore: fixture.homeScore,
     awayScore: fixture.awayScore,
     statusCode: fixture.statusCode,
+    minute,
+    extraMinute: fixture.extraMinute,
     kickoffAt: asDate(fixture.kickoffAt),
   });
   const presented = presentMatchStatus(fixture.statusCode, {
@@ -507,6 +502,8 @@ export function CompetitionMatchRow({
   const live = presented.kind === 'live' && !fixture.awaitingUpdate;
   const scoredFinish = isScoredResult(presented);
   const hasScore = fixture.homeScore != null && fixture.awayScore != null;
+  const hasShootout =
+    fixture.statusCode === 'PEN' && fixture.homeScorePen != null && fixture.awayScorePen != null;
   const homeWon = scoredFinish && (fixture.homeScore ?? 0) > (fixture.awayScore ?? 0);
   const awayWon = scoredFinish && (fixture.awayScore ?? 0) > (fixture.homeScore ?? 0);
   const saved = followedMatches.has(fixture.id);
@@ -514,7 +511,7 @@ export function CompetitionMatchRow({
 
   let clock: ReactNode;
   if (fixture.awaitingUpdate) {
-    clock = t('awaitingUpdate');
+    clock = <span title={t('awaitingUpdate')}>{t('awaitingUpdateCompact')}</span>;
   } else if (presented.kind === 'live') {
     clock =
       fixture.statusCode === 'HT'
@@ -532,8 +529,11 @@ export function CompetitionMatchRow({
         matchId={String(fixture.id)}
         href={href}
         preview={preview}
-        prefetchIntent
-        className="matchtap"
+        className={
+          fixture.awaitingUpdate || presented.kind === 'status'
+            ? 'matchtap has-status-label'
+            : 'matchtap'
+        }
         ariaLabel={names}
       >
         <div className={`clock${live ? ' is-live' : ''}`}>{clock}</div>
@@ -554,7 +554,10 @@ export function CompetitionMatchRow({
               <bdi>{teamName(fixture.homeTeam, locale)}</bdi>
             </span>
             {hasScore ? (
-              <span className="points">{fixture.homeScore}</span>
+              <span className="points">
+                {fixture.homeScore}
+                {hasShootout && <bdi className="text-xs"> ({fixture.homeScorePen})</bdi>}
+              </span>
             ) : (
               <span className="points" />
             )}
@@ -575,7 +578,10 @@ export function CompetitionMatchRow({
               <bdi>{teamName(fixture.awayTeam, locale)}</bdi>
             </span>
             {hasScore ? (
-              <span className="points">{fixture.awayScore}</span>
+              <span className="points">
+                {fixture.awayScore}
+                {hasShootout && <bdi className="text-xs"> ({fixture.awayScorePen})</bdi>}
+              </span>
             ) : (
               <span className="points" />
             )}

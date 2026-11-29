@@ -768,6 +768,7 @@
   },
   "matchDetail": {
     "awaitingUpdate": "En attente de confirmation",
+    "awaitingUpdateCompact": "En attente",
     "vs": "vs",
     "kickoff": "Coup d'envoi",
     "halfTime": "MT",

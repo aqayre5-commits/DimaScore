@@ -16,11 +16,10 @@ import { localizeMatchStatus } from '@/lib/i18n/feed-labels';
 interface MatchRowProps {
   fixture: DayFixture;
   locale: string;
-  enablePrefetch?: boolean;
   competition?: { name: Record<string, string>; slug: string } | null;
 }
 
-export function MatchRow({ fixture: f, locale, enablePrefetch, competition }: MatchRowProps) {
+export function MatchRow({ fixture: f, locale, competition }: MatchRowProps) {
   // Overlay the shared 15s live poll so scores/minute/status track the real match state
   // without a page reload (FixtureListClient ancestor doesn't subscribe today).
   const patch = useLiveFixtures().get(f.id);
@@ -62,7 +61,6 @@ export function MatchRow({ fixture: f, locale, enablePrefetch, competition }: Ma
         awaySlug: fixture.awayTeam?.slug,
       })}
       preview={preview}
-      prefetchIntent={enablePrefetch}
       ariaLabel={`${homeLabel} vs ${awayLabel}`}
       className="flex items-center gap-2 border-b border-border-subtle px-3 py-2 text-base transition-colors hover:bg-bg-surface-2"
     >

@@ -768,6 +768,7 @@
   },
   "matchDetail": {
     "awaitingUpdate": "Awaiting update",
+    "awaitingUpdateCompact": "Awaiting update",
     "vs": "vs",
     "kickoff": "Kick-off",
     "halfTime": "HT",

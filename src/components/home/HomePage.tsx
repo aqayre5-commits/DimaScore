@@ -153,6 +153,8 @@ function Hero({
     homeScore: fixture.homeScore,
     awayScore: fixture.awayScore,
     statusCode: fixture.statusCode,
+    minute: fixture.minute,
+    extraMinute: fixture.extraMinute,
     kickoffAt: new Date(fixture.kickoffAt),
   });
   const tag = fixture.awaitingUpdate ? (
@@ -241,7 +243,6 @@ function Hero({
           matchId={String(fixture.id)}
           href={href}
           preview={preview}
-          prefetchIntent
           className="link"
           ariaLabel={`${labels.matchCentre} · ${names}`}
         >

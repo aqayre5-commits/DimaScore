@@ -275,9 +275,9 @@ export async function renderDomesticCupPage(
       <NavCompetitionRegister current={railCurrent} rail={rail} />
       <div className={`mc ${mcFont.variable}`}>
         <div className="shell">
-          <aside className="rail">
+          <div className="rail">
             <CompetitionRail {...rail} />
-          </aside>
+          </div>
           <div className="mc-mainarea">
             <DomesticCupPage
               locale={locale}

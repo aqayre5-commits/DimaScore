@@ -20,7 +20,7 @@ export default function LocaleError({
     <div className="flex min-h-[60vh] flex-col items-center justify-center gap-6 px-4 text-center">
       <div className="flex flex-col items-center gap-2">
         <h1 className="text-display text-2xl font-semibold">{t('errorTitle')}</h1>
-        <p className="text-secondary text-sm">{t('errorBody')}</p>
+        <p className="text-sm text-text-secondary">{t('errorBody')}</p>
       </div>
       <div className="flex gap-3">
         <button
@@ -31,7 +31,7 @@ export default function LocaleError({
         </button>
         <Link
           href="/"
-          className="bg-surface-2 text-secondary hover:bg-surface-3 rounded-lg px-4 py-2 text-sm font-medium transition-colors"
+          className="rounded-lg bg-bg-surface-2 px-4 py-2 text-sm font-medium text-text-secondary transition-colors hover:bg-bg-surface-3"
         >
           Go home
         </Link>

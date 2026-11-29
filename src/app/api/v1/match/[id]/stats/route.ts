@@ -6,7 +6,7 @@ interface RouteParams {
   params: Promise<{ id: string }>;
 }
 
-export async function GET(_request: Request, { params }: RouteParams) {
+export async function GET(request: Request, { params }: RouteParams) {
   const { id } = await params;
   const fixtureId = Number(id);
   if (
@@ -18,17 +18,15 @@ export async function GET(_request: Request, { params }: RouteParams) {
     return NextResponse.json({ error: 'Invalid fixture ID' }, { status: 400 });
   }
 
+  const teamOnly = new URL(request.url).searchParams.get('scope') === 'team';
   const [teamStats, playerStats] = await Promise.all([
     getMatchStatistics(db, fixtureId),
-    getMatchPlayerStats(db, fixtureId),
+    teamOnly ? null : getMatchPlayerStats(db, fixtureId),
   ]);
 
-  return NextResponse.json(
-    { teamStats, playerStats },
-    {
-      headers: {
-        'Cache-Control': 'public, s-maxage=5, stale-while-revalidate=15',
-      },
+  return NextResponse.json(teamOnly ? { teamStats } : { teamStats, playerStats }, {
+    headers: {
+      'Cache-Control': 'public, s-maxage=5, stale-while-revalidate=15',
     },
-  );
+  });
 }

@@ -73,10 +73,6 @@ async function fetchJson<T>(url: string): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-export function fetchMatch(id: string): Promise<MatchSummary> {
-  return fetchJson(`/api/v1/match/${id}`);
-}
-
 export function fetchMatchEvents(
   id: string,
   scoreRevision: number,
@@ -91,8 +87,8 @@ export function fetchMatchLineups(id: string): Promise<MatchLineup[]> {
   return fetchJson(`/api/v1/match/${id}/lineups`);
 }
 
-export function fetchMatchStats(id: string): Promise<MatchStatsResponse> {
-  return fetchJson(`/api/v1/match/${id}/stats`);
+export function fetchMatchStats(id: string): Promise<Pick<MatchStatsResponse, 'teamStats'>> {
+  return fetchJson(`/api/v1/match/${id}/stats?scope=team`);
 }
 
 export function fetchMatchSidebar(id: string): Promise<MatchSidebarResponse> {

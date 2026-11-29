@@ -56,17 +56,7 @@ interface Props {
   };
 }
 
-function MatchRow({
-  fixture,
-  locale,
-  now,
-  enablePrefetch,
-}: {
-  fixture: HomeFixture;
-  locale: string;
-  now: Date;
-  enablePrefetch?: boolean;
-}) {
+function MatchRow({ fixture, locale, now }: { fixture: HomeFixture; locale: string; now: Date }) {
   const state = getMatchState(fixture.statusCode, fixture.kickoffAt, now);
   const isLive = state === 'live';
   const isFinished = state === 'finished';
@@ -156,7 +146,6 @@ function MatchRow({
         awaySlug: fixture.awayTeam?.slug,
       })}
       preview={preview}
-      prefetchIntent={enablePrefetch}
       ariaLabel={`${homeName} vs ${awayName}`}
       className="block px-4 py-3 transition-colors hover:bg-accent-azure/10"
     >
@@ -385,7 +374,7 @@ function renderGroupedRows(
     }
     elements.push(
       <div key={f.id} className="border-b border-border-subtle last:border-b-0">
-        <MatchRow fixture={f} locale={locale} now={now} enablePrefetch={matchIdx < 3} />
+        <MatchRow fixture={f} locale={locale} now={now} />
       </div>,
     );
     matchIdx++;

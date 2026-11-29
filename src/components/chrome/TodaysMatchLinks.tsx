@@ -36,7 +36,7 @@ export async function TodaysMatchLinks({ locale }: { locale: Locale }) {
                 className="text-sm text-text-secondary transition-colors hover:text-text-primary"
               >
                 {getTeamDisplayName(m.home, locale)} – {getTeamDisplayName(m.away, locale)}
-                {m.live && <span className="ms-1 text-xs text-red-500">{t('live')}</span>}
+                {m.live && <span className="ms-1 text-xs text-score-live">{t('live')}</span>}
               </Link>
             </li>
           ))}

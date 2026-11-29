@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { useQueryClient } from '@tanstack/react-query';
 import { qk } from '@/lib/query-keys';
-import { usePrefetchMatch } from '@/hooks/usePrefetchMatch';
 import type { MatchHeaderPreview } from '@/lib/match-header-preview';
 
 interface MatchLinkProps {
@@ -14,8 +13,6 @@ interface MatchLinkProps {
   className?: string;
   ariaLabel?: string;
   dir?: 'rtl' | 'ltr';
-  /** Also warm the fuller match summary (qk.match) on intent. */
-  prefetchIntent?: boolean;
 }
 
 /**
@@ -37,14 +34,11 @@ export function MatchLink({
   className,
   ariaLabel,
   dir,
-  prefetchIntent,
 }: MatchLinkProps) {
   const queryClient = useQueryClient();
-  const summaryPrefetch = usePrefetchMatch(matchId);
 
   const seed = () => {
     queryClient.setQueryData(qk.matchHeader(matchId), preview);
-    if (prefetchIntent) summaryPrefetch.onMouseEnter();
   };
 
   return (

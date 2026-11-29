@@ -189,7 +189,6 @@ function CupFeatured({
       matchId={String(fixture.id)}
       href={href}
       preview={preview}
-      prefetchIntent
       className="cup-board"
       ariaLabel={`${teamName(fixture.homeTeam, locale)} vs ${teamName(fixture.awayTeam, locale)}`}
     >

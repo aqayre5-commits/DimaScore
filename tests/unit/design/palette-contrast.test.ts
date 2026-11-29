@@ -34,12 +34,10 @@ describe.each([
   ['light (I)', light],
 ])('%s palette', (_name, t) => {
   const surfaces = ['bg-canvas', 'bg-surface', 'bg-surface-2'];
-  it.each(['text-primary', 'text-secondary', 'text-tertiary', 'accent-azure', 'score-live'])(
+  it.each(['text-primary', 'text-secondary', 'text-tertiary', 'accent-azure-ink', 'score-live'])(
     '%s is AA (4.5:1) on canvas and cards',
     (fg) => {
       for (const bg of surfaces) {
-        // The live dark palette's azure is a fill colour; only the light theme uses it as text.
-        if (fg === 'accent-azure' && t === dark) continue;
         expect(contrast(t[fg], t[bg]), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
       }
     },

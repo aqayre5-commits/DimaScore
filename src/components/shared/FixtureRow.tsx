@@ -104,7 +104,6 @@ export function FixtureRow({
         awaySlug: awayTeam?.slug,
       })}
       preview={preview}
-      prefetchIntent
       ariaLabel={`${homeName} vs ${awayName}`}
       className="block rounded-md text-base transition-colors hover:bg-bg-surface-2"
     >

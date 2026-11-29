@@ -11,7 +11,6 @@ import type { TickerFixture } from '@/lib/db/queries';
 import { getTickerCode, getTeamDisplayName } from '@/lib/utils/team-name';
 import { LocalTime } from '@/components/shared/LocalTime';
 import { matchHref } from '@/lib/seo/match-slug';
-import { getPusherClient } from '@/lib/realtime/pusher-client';
 import { CHANNELS, EVENTS } from '@/lib/realtime/channels';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLiveFixtures } from '@/hooks/useLiveFixtures';
@@ -161,7 +160,6 @@ function TickerItemContent({ fixture, locale }: { fixture: TickerFixture; locale
         awaySlug: fixture.awayTeam?.slug,
       })}
       preview={previewFromTickerFixture(fixture)}
-      prefetchIntent
       dir={dir}
       ariaLabel={`${getTeamDisplayName(fixture.homeTeam, locale)} vs ${getTeamDisplayName(fixture.awayTeam, locale)}`}
       className="flex shrink-0 items-center gap-2 px-4 py-1 transition-colors hover:bg-white/5"
@@ -239,17 +237,28 @@ export function TickerStrip({ fixtures, locale }: TickerStripProps) {
   }, [queryClient]);
 
   useEffect(() => {
-    let client: ReturnType<typeof getPusherClient>;
-    try {
-      client = getPusherClient();
-    } catch {
-      return;
-    }
-    const channel = client.subscribe(CHANNELS.LIVE_SCORES);
-    channel.bind(EVENTS.SCORE_UPDATE, handleScoreUpdate);
+    if (!process.env.NEXT_PUBLIC_PUSHER_KEY || !process.env.NEXT_PUBLIC_PUSHER_HOST) return;
+
+    let cancelled = false;
+    let unsubscribe: (() => void) | undefined;
+    void import('@/lib/realtime/pusher-client')
+      .then(({ getPusherClient }) => {
+        if (cancelled) return;
+        const client = getPusherClient();
+        const channel = client.subscribe(CHANNELS.LIVE_SCORES);
+        channel.bind(EVENTS.SCORE_UPDATE, handleScoreUpdate);
+        unsubscribe = () => {
+          channel.unbind(EVENTS.SCORE_UPDATE, handleScoreUpdate);
+          client.unsubscribe(CHANNELS.LIVE_SCORES);
+        };
+      })
+      .catch(() => {
+        // The shared HTTP query keeps polling if push cannot be loaded.
+      });
+
     return () => {
-      channel.unbind(EVENTS.SCORE_UPDATE, handleScoreUpdate);
-      client.unsubscribe(CHANNELS.LIVE_SCORES);
+      cancelled = true;
+      unsubscribe?.();
     };
   }, [handleScoreUpdate]);
 
@@ -302,11 +311,7 @@ export function TickerStrip({ fixtures, locale }: TickerStripProps) {
   const PausePlayIcon = paused ? Play : Pause;
 
   return (
-    <div
-      role="marquee"
-      aria-label={t('tickerLabel')}
-      className="ticker relative h-full overflow-hidden"
-    >
+    <div className="ticker relative h-full overflow-hidden">
       <div
         ref={trackRef}
         className="ticker-track flex h-full w-max items-center"

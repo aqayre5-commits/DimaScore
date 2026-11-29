@@ -8,7 +8,8 @@ type IntentLinkProps = Omit<ComponentProps<typeof Link>, 'prefetch'>;
 
 /**
  * Internal link that navigates client-side (no full document reload) and warms the destination on
- * intent — pointer-enter, keyboard focus or the first touch — instead of on viewport entry.
+ * mouse hover or keyboard focus instead of on viewport entry. A touch may start scrolling, so it
+ * navigates normally on tap without warming other destinations.
  *
  * Use it for long lists of links (the competition rail has ~60 rows, a standings table has 20
  * team links): viewport auto-prefetch would fetch every row on load and compete with the page's
@@ -19,13 +20,7 @@ type IntentLinkProps = Omit<ComponentProps<typeof Link>, 'prefetch'>;
  * Plain `<a href>` to an internal route is a full document load (~0.9 MB HTML + JS re-parse +
  * hydration for a competition page); this keeps the shell mounted and only fetches the RSC payload.
  */
-export function IntentLink({
-  href,
-  onPointerEnter,
-  onFocus,
-  onTouchStart,
-  ...rest
-}: IntentLinkProps) {
+export function IntentLink({ href, onPointerEnter, onFocus, ...rest }: IntentLinkProps) {
   const router = useRouter();
   const warmed = useRef(false);
 
@@ -42,16 +37,12 @@ export function IntentLink({
       href={href}
       prefetch={false}
       onPointerEnter={(e) => {
-        warm();
+        if (e.pointerType === 'mouse') warm();
         onPointerEnter?.(e);
       }}
       onFocus={(e) => {
-        warm();
+        if (e.currentTarget.matches(':focus-visible')) warm();
         onFocus?.(e);
-      }}
-      onTouchStart={(e) => {
-        warm();
-        onTouchStart?.(e);
       }}
     />
   );

@@ -677,6 +677,16 @@ html:not([data-theme='light']) .pl-phase.playing {
   font-weight: 750;
 }
 
+@media (max-width: 767px) {
+  .pl .matchrow .matchtap.has-status-label {
+    grid-template-columns: 62px minmax(0, 1fr);
+  }
+
+  .pl .matchrow .has-status-label .clock {
+    font-size: 12px;
+  }
+}
+
 html:not([data-theme='light']) .pl .matchrow .clock.is-live {
   color: #ff8c99;
 }

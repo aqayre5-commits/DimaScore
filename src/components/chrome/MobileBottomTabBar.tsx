@@ -42,7 +42,7 @@ export function MobileBottomTabBar() {
       <div className="mx-auto flex w-full max-w-md items-center justify-around">
         <Link
           href={`/${locale}`}
-          className={cn(tabClass, isHome ? 'text-accent-azure' : 'text-text-tertiary')}
+          className={cn(tabClass, isHome ? 'text-accent-azure-ink' : 'text-text-tertiary')}
         >
           <Home className="size-5" />
           <span className="text-xs font-medium">{t('home')}</span>
@@ -50,7 +50,7 @@ export function MobileBottomTabBar() {
 
         <Link
           href={wcHref}
-          className={cn(tabClass, isWc ? 'text-accent-azure' : 'text-text-tertiary')}
+          className={cn(tabClass, isWc ? 'text-accent-azure-ink' : 'text-text-tertiary')}
         >
           <Trophy className="size-5" />
           <span className="text-xs font-medium">{t('wc26')}</span>
