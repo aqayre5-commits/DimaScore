@@ -3,11 +3,17 @@ import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { describe, expect, it, vi } from 'vitest';
+import { NextIntlClientProvider } from 'next-intl';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const feed = vi.hoisted(() => ({ ready: false }));
+afterEach(() => {
+  feed.ready = false;
+});
 
 vi.mock('@/hooks/useLiveFixtures', () => ({
   useLiveFixtures: () => new Map(),
-  useLiveFeedReady: () => false,
+  useLiveFeedReady: () => feed.ready,
 }));
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8');
@@ -67,16 +73,22 @@ describe('HomeNextMatch liveOnly', () => {
   const labels = { nextMatch: 'Next match', liveNow: 'Live now', viewMatch: 'View match' };
   const render = async (candidates: unknown[], liveOnly: boolean) => {
     const { HomeNextMatch } = await import('@/components/homepage/HomeNextMatch');
+    const intlProps = {
+      locale: 'en',
+      timeZone: 'UTC' as const,
+      messages: { matchDetail: { awaitingUpdate: 'Awaiting update' } },
+      children: createElement(HomeNextMatch, {
+        candidates: candidates as never,
+        locale: 'en',
+        liveOnly,
+        labels,
+      }),
+    };
     return renderToStaticMarkup(
       createElement(
         QueryClientProvider,
         { client: new QueryClient() },
-        createElement(HomeNextMatch, {
-          candidates: candidates as never,
-          locale: 'en',
-          liveOnly,
-          labels,
-        }),
+        createElement(NextIntlClientProvider, intlProps),
       ),
     );
   };
@@ -88,6 +100,10 @@ describe('HomeNextMatch liveOnly', () => {
     const html = await render([candidate(1, 'NS'), candidate(2, '2H')], true);
     expect(html).toContain('Live now');
     expect(html).not.toContain('Next match');
+  });
+  it('shows an unconfirmed live score as awaiting an update after an empty feed', async () => {
+    feed.ready = true;
+    expect(await render([candidate(2, '2H')], true)).toContain('Awaiting update');
   });
   it('still shows "Next match" elsewhere (liveOnly off)', async () => {
     expect(await render([candidate(1, 'NS')], false)).toContain('Next match');

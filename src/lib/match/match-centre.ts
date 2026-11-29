@@ -651,6 +651,7 @@ export interface TableBase extends TableTeam {
 }
 
 export interface TableResult {
+  fixtureId?: number;
   homeTeamId: number;
   awayTeamId: number;
   homeScore: number;
@@ -659,6 +660,7 @@ export interface TableResult {
 
 export interface LiveFixture extends TableResult {
   fixtureId: number;
+  pendingFinal?: boolean;
 }
 
 export type TableScope = 'overall' | 'home' | 'away';
@@ -713,8 +715,10 @@ export function tableRows(
       r.points += gf > ga ? 3 : gf === ga ? 1 : 0;
     }
   };
-  if (scope !== 'overall') for (const f of results) apply(f, false);
-  for (const f of live) apply(f, true);
+  const liveIds = new Set(live.map((f) => f.fixtureId));
+  if (scope !== 'overall')
+    for (const f of results) if (f.fixtureId == null || !liveIds.has(f.fixtureId)) apply(f, false);
+  for (const f of live) apply(f, !f.pendingFinal);
   const keepProviderOrder = scope === 'overall' && live.length === 0;
   return [...rows.values()]
     .sort((x, y) =>

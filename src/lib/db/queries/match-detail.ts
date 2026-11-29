@@ -53,6 +53,9 @@ export interface MatchDetail {
     imageUrl: string | null;
   } | null;
   seasonYear: number;
+  liveRevision: number;
+  scoreRevision: number;
+  eventsRevision: number;
 }
 
 export const getMatchDetail = cache(async function getMatchDetail(
@@ -82,6 +85,9 @@ export const getMatchDetail = cache(async function getMatchDetail(
       homeScorePen: schema.fixtures.homeScorePen,
       awayScorePen: schema.fixtures.awayScorePen,
       seasonYear: schema.fixtures.seasonYear,
+      liveRevision: schema.fixtures.liveRevision,
+      scoreRevision: schema.fixtures.scoreRevision,
+      eventsRevision: schema.fixtures.eventsRevision,
       compId: schema.competitions.id,
       compSlug: schema.competitions.slug,
       compName: schema.competitions.name,
@@ -165,6 +171,9 @@ export const getMatchDetail = cache(async function getMatchDetail(
     },
     venue,
     seasonYear: row.seasonYear,
+    liveRevision: row.liveRevision,
+    scoreRevision: row.scoreRevision,
+    eventsRevision: row.eventsRevision,
   };
 });
 
@@ -185,6 +194,7 @@ export interface MatchEvent {
 export async function getMatchEvents(
   db: NeonHttpDatabase<typeof schema>,
   fixtureId: number,
+  expectedScoreRevision?: number,
 ): Promise<MatchEvent[]> {
   // Use raw SQL for the double-join on players (Drizzle doesn't alias well for self-joins)
   const rows = await db.execute(sql`
@@ -203,10 +213,15 @@ export async function getMatchEvents(
       a.name AS "assistName",
       e.assist_name AS "assistNameRaw"
     FROM fixture_events e
+    INNER JOIN fixtures f ON f.id = e.fixture_id
     LEFT JOIN players p ON p.id = e.player_id
     LEFT JOIN players a ON a.id = e.assist_player_id
     WHERE e.fixture_id = ${fixtureId}
-    ORDER BY e.minute ASC, e.extra_minute ASC NULLS FIRST
+      AND (e.type <> 'Goal' OR (
+        f.events_revision = f.score_revision
+        ${expectedScoreRevision === undefined ? sql`` : sql`AND f.score_revision = ${expectedScoreRevision}`}
+      ))
+    ORDER BY e.minute ASC, e.extra_minute ASC NULLS FIRST, e.id ASC
   `);
 
   return (rows.rows as RawEventRow[]).map((r) => ({

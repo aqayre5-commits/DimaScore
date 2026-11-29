@@ -11,6 +11,8 @@ import type { Locale } from '@/lib/i18n/config';
 import { matchHref } from '@/lib/seo/match-slug';
 import { Flag } from '@/components/shared/Flag';
 import { LIVE_CODES_ARRAY, FINISHED_CODES_ARRAY } from '@/lib/match-status';
+import { useTranslations } from 'next-intl';
+import { formatLiveMinute } from '@/lib/match-status';
 import { useLiveFixtures } from '@/hooks/useLiveFixtures';
 import { arabicCompetitionName } from '@/lib/i18n/localized-names';
 import { localizeMatchStatus, localizeRound } from '@/lib/i18n/feed-labels';
@@ -32,6 +34,7 @@ export function HomeTopMatches({ groups, locale, labels }: Props) {
   // Poll /api/v1/live so scores/minute/status reflect the current state instead of the
   // SSR snapshot. Shared react-query key dedupes with every other live-poll surface.
   const livePatches = useLiveFixtures();
+  const t = useTranslations('matchDetail');
   const timeZone = useViewerTimeZone();
   const viewGroups = useMemo(() => {
     const fixtures = groups.flatMap((g) => g.fixtures);
@@ -82,8 +85,8 @@ export function HomeTopMatches({ groups, locale, labels }: Props) {
               const statusCode = patch?.statusCode ?? f.statusCode;
               // Patch presence is authoritative: take its minute even when null (BT/HT/P).
               const minute = patch ? patch.minute : f.minute;
-              const homeScore = patch?.homeScore ?? f.homeScore;
-              const awayScore = patch?.awayScore ?? f.awayScore;
+              const homeScore = patch ? patch.homeScore : f.homeScore;
+              const awayScore = patch ? patch.awayScore : f.awayScore;
               const isLive = LIVE_CODES.includes(statusCode);
               // Server data only contains live + upcoming rows, so a finished state (and its
               // pen scores) can only arrive via the live patch.
@@ -127,13 +130,15 @@ export function HomeTopMatches({ groups, locale, labels }: Props) {
                     {isLive ? (
                       <span className="flex items-center gap-1 font-bold text-score-live">
                         <span className="size-1.5 animate-pulse rounded-full bg-score-live" />
-                        {statusCode === 'HT'
-                          ? localizeMatchStatus('HT', locale)
-                          : minute != null
-                            ? `${minute}'`
-                            : statusCode === 'P'
-                              ? localizeMatchStatus('PEN', locale)
-                              : localizeMatchStatus(statusCode, locale)}
+                        {patch?.awaitingUpdate
+                          ? t('awaitingUpdate')
+                          : statusCode === 'HT'
+                            ? localizeMatchStatus('HT', locale)
+                            : minute != null
+                              ? formatLiveMinute(minute, patch?.extraMinute, locale)
+                              : statusCode === 'P'
+                                ? localizeMatchStatus('PEN', locale)
+                                : localizeMatchStatus(statusCode, locale)}
                       </span>
                     ) : isFinished ? (
                       <span className="flex flex-col leading-tight">

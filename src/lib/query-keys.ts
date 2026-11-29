@@ -4,7 +4,8 @@
  */
 export const qk = {
   match: (id: string) => ['match', id] as const,
-  matchEvents: (id: string) => ['match', id, 'events'] as const,
+  matchEvents: (id: string, scoreRevision = 0, eventsRevision = 0) =>
+    ['match', id, 'events', scoreRevision, eventsRevision] as const,
   matchLineups: (id: string) => ['match', id, 'lineups'] as const,
   matchStats: (id: string) => ['match', id, 'stats'] as const,
   /** Preview-only client cache: a partial header seeded by fixture surfaces for instant soft-nav. */

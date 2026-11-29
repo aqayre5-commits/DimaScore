@@ -16,9 +16,11 @@ import { isLive } from '@/lib/match-status';
 export function useCentreData(matchId: string, coverage: MatchCoverage | null, started: boolean) {
   const live = useLiveMatch();
   const refetchInterval = live && isLive(live.statusCode) ? 30_000 : false;
+  const scoreRevision = live?.scoreRevision ?? 0;
+  const eventsRevision = live?.eventsRevision ?? 0;
   const events = useQuery({
-    queryKey: qk.matchEvents(matchId),
-    queryFn: () => fetchMatchEvents(matchId),
+    queryKey: qk.matchEvents(matchId, scoreRevision, eventsRevision),
+    queryFn: () => fetchMatchEvents(matchId, scoreRevision, eventsRevision),
     enabled: started && (coverage?.events ?? false),
     refetchInterval,
   });

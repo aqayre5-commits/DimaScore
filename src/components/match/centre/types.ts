@@ -16,6 +16,8 @@ export interface McTeam {
 
 /** Serializable match view the server hands to the client match centre. */
 export interface McMatch {
+  competitionId: number;
+  seasonYear: number;
   id: number;
   locale: Locale;
   /** BCP 47 tag for numbers and dates (Latin digits in Arabic, as on the rest of the site). */

@@ -93,7 +93,13 @@ export interface TeamHubData {
   /** Up to 2 top matches besides the team's own game (see src/lib/top-matches), best first. */
   topMatches: HubFixture[];
   competitions: { id: number; name: string; href: string | null }[];
-  standings: { competitionName: string; href: string | null; rows: StandingRow[] } | null;
+  standings: {
+    competitionId: number;
+    seasonYear: number;
+    competitionName: string;
+    href: string | null;
+    rows: StandingRow[];
+  } | null;
   squad: HubSquadPlayer[];
   squadCaption: string | null;
   tallies: PlayerTally[];
@@ -270,6 +276,8 @@ export async function loadTeamHub(teamSlug: string, locale: Locale): Promise<Tea
     const rows = key ? pickRows(allStandings.standingsByCompSeason[key] ?? []) : [];
     if (rows.length)
       standings = {
+        competitionId: standingComp.id,
+        seasonYear: Number(key!.split('-').at(-1)),
         competitionName: compName({ ...standingComp }),
         href: buildCompetitionHubHref(standingComp.id, locale),
         rows,

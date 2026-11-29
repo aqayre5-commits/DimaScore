@@ -137,7 +137,7 @@ export interface RawFixtureEntry {
     timestamp: number;
     periods: { first: number | null; second: number | null };
     venue: { id: number | null; name: string | null; city: string | null };
-    status: { long: string; short: string; elapsed: number | null };
+    status: { long: string; short: string; elapsed: number | null; extra?: number | null };
   };
   league: {
     id: number;

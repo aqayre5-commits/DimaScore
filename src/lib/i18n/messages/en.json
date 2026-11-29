@@ -766,6 +766,7 @@
     "viewAllCompetitions": "View all competitions"
   },
   "matchDetail": {
+    "awaitingUpdate": "Awaiting update",
     "vs": "vs",
     "kickoff": "Kick-off",
     "halfTime": "HT",

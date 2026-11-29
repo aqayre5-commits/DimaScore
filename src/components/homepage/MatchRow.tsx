@@ -3,7 +3,7 @@
 import type { DayFixture } from '@/lib/db/queries/fixtures-by-day';
 import { getTeamDisplayName } from '@/lib/utils/team-name';
 import { LocalTime } from '@/components/shared/LocalTime';
-import { getMatchState, getMatchStatusLabelKey } from '@/lib/match-status';
+import { formatLiveMinute, getMatchState, getMatchStatusLabelKey } from '@/lib/match-status';
 import { useTranslations } from 'next-intl';
 import { MatchLink } from '@/components/shared/MatchLink';
 import { previewFromDayFixture } from '@/lib/match-header-preview';
@@ -29,6 +29,7 @@ export function MatchRow({ fixture: f, locale, enablePrefetch, competition }: Ma
         ...f,
         statusCode: patch.statusCode,
         minute: patch.minute,
+        extraMinute: patch.extraMinute,
         homeScore: patch.homeScore,
         awayScore: patch.awayScore,
         homeScorePen: patch.homeScorePen,
@@ -69,14 +70,18 @@ export function MatchRow({ fixture: f, locale, enablePrefetch, competition }: Ma
       <div className="w-12 shrink-0 text-center">
         {isLive ? (
           <span className="flex items-center justify-center gap-1 text-xs font-bold text-score-live">
-            <span className="live-pulse size-1.5 rounded-full bg-score-live" />
-            {fixture.statusCode === 'HT'
-              ? localizeMatchStatus('HT', locale)
-              : fixture.minute != null
-                ? `${fixture.minute}'`
-                : fixture.statusCode === 'P'
-                  ? localizeMatchStatus('PEN', locale)
-                  : localizeMatchStatus(fixture.statusCode, locale)}
+            {!patch?.awaitingUpdate && (
+              <span className="live-pulse size-1.5 rounded-full bg-score-live" />
+            )}
+            {patch?.awaitingUpdate
+              ? t('awaitingUpdate')
+              : fixture.statusCode === 'HT'
+                ? localizeMatchStatus('HT', locale)
+                : fixture.minute != null
+                  ? formatLiveMinute(fixture.minute, fixture.extraMinute, locale)
+                  : fixture.statusCode === 'P'
+                    ? localizeMatchStatus('PEN', locale)
+                    : localizeMatchStatus(fixture.statusCode, locale)}
           </span>
         ) : isFinished ? (
           <span className="text-xs text-text-tertiary">

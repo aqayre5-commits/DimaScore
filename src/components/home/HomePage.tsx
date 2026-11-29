@@ -7,6 +7,7 @@ import { MatchLink } from '@/components/shared/MatchLink';
 import { IntentLink } from '@/components/shared/IntentLink';
 import { LocalTime } from '@/components/shared/LocalTime';
 import { useFollows } from '@/hooks/useFollows';
+import { formatLiveMinute } from '@/lib/match-status';
 import { useLiveFixtures } from '@/hooks/useLiveFixtures';
 import { getTeamDisplayName } from '@/lib/utils/team-name';
 import { matchHref } from '@/lib/seo/match-slug';
@@ -154,11 +155,13 @@ function Hero({
     statusCode: fixture.statusCode,
     kickoffAt: new Date(fixture.kickoffAt),
   });
-  const tag = live ? (
+  const tag = fixture.awaitingUpdate ? (
+    tStatus('awaitingUpdate')
+  ) : live ? (
     fixture.statusCode === 'HT' ? (
       labels.halfTime
     ) : fixture.minute != null ? (
-      `${labels.liveTag} ${fixture.minute}\u2032`
+      `${labels.liveTag} ${formatLiveMinute(fixture.minute, fixture.extraMinute, locale)}`
     ) : (
       labels.liveTag
     )
@@ -211,7 +214,9 @@ function Hero({
         ) : (
           <span className="league-title">{comp?.name}</span>
         )}
-        <span className={`live-tag${live ? '' : ' neutral'}`}>{tag}</span>
+        <span className={`live-tag${live && !fixture.awaitingUpdate ? '' : ' neutral'}`}>
+          {tag}
+        </span>
       </div>
       <div className="herocore">
         {team('home')}
@@ -289,14 +294,8 @@ export function HomePage({
     if (patches.size === 0) return fixtures;
     return fixtures.map((f) => {
       const p = patches.get(f.id);
-      if (!p) return f;
-      return {
-        ...f,
-        statusCode: p.statusCode ?? f.statusCode,
-        homeScore: p.homeScore ?? f.homeScore,
-        awayScore: p.awayScore ?? f.awayScore,
-        minute: p.minute ?? f.minute,
-      };
+      if (!p || (p.liveRevision ?? 0) < (f.liveRevision ?? 0)) return f;
+      return { ...f, ...p, competitionId: f.competitionId, seasonYear: f.seasonYear };
     });
   }, [fixtures, patches]);
 

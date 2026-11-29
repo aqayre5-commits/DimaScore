@@ -3,10 +3,17 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import type { MatchLineup, MatchTeamStats } from '@/lib/db/queries/match-detail';
+import { useLiveFixtures } from '@/hooks/useLiveFixtures';
 import { useLiveMatch } from '@/components/match/MatchLiveUpdater';
 import { LocalTime } from '@/components/shared/LocalTime';
 import { useFollows } from '@/hooks/useFollows';
-import { matchDisplayPhase, presentMatchStatus } from '@/lib/match-status';
+import { isPendingFinal } from '@/lib/standings/overlay-live';
+import {
+  formatLiveMinute,
+  isLive,
+  matchDisplayPhase,
+  presentMatchStatus,
+} from '@/lib/match-status';
 import {
   buildIncidents,
   incidentFilter,
@@ -109,6 +116,9 @@ function Board({
     code: string;
     minute: number | null;
     extra: number | null;
+    awaitingUpdate: boolean;
+    homePenalties: number | null;
+    awayPenalties: number | null;
     h: number | null;
     a: number | null;
   };
@@ -117,12 +127,12 @@ function Board({
 }) {
   const { followedMatches, toggleMatch } = useFollows();
   const saved = followedMatches.has(m.id);
-  const n = (v: number) => v.toLocaleString(m.bcp);
-  const minute =
-    live.minute != null ? `${n(live.minute)}${live.extra ? `+${n(live.extra)}` : ''}′` : '';
+  const minute = formatLiveMinute(live.minute, live.extra, m.bcp);
   const presented = presentMatchStatus(live.code, { home: live.h, away: live.a });
   let status: string;
-  if (phase === 'halftime') status = t('board.halfTime');
+  const tStatus = useTranslations('matchDetail');
+  if (live.awaitingUpdate) status = tStatus('awaitingUpdate');
+  else if (phase === 'halftime') status = t('board.halfTime');
   else if (presented.kind === 'live')
     status =
       live.code === 'BT'
@@ -134,8 +144,8 @@ function Board({
   else if (presented.labelKey === 'extraTime') status = t('board.afterExtraTime');
   else if (presented.labelKey === 'penalties')
     status =
-      m.homeScorePen != null && m.awayScorePen != null
-        ? t('board.afterPenalties', { score: `${m.homeScorePen}–${m.awayScorePen}` })
+      live.homePenalties != null && live.awayPenalties != null
+        ? t('board.afterPenalties', { score: `${live.homePenalties}–${live.awayPenalties}` })
         : t('board.penalties');
   else if (presented.labelKey === 'fullTime') status = t('board.fullTime');
   else if (presented.labelKey === 'postponed') status = t('board.postponed');
@@ -220,7 +230,9 @@ function Board({
       <div className="mc-scoreline">
         {team(0)}
         <div className="mc-score">
-          <span className={`mc-phase${phase === 'live' ? ' playing' : ''}`}>{status}</span>
+          <span className={`mc-phase${phase === 'live' && !live.awaitingUpdate ? ' playing' : ''}`}>
+            {status}
+          </span>
           <strong>
             {hasScore ? (
               pair(live.h!, live.a!)
@@ -761,11 +773,16 @@ export interface MatchCentreProps {
 export function MatchCentre({ match: m, upcoming, table }: MatchCentreProps) {
   const t = useTranslations('matchCentre');
   const liveCtx = useLiveMatch();
+  const tStatus = useTranslations('matchDetail');
+  const patches = useLiveFixtures(Boolean(table));
   const code = liveCtx?.statusCode ?? m.statusCode;
   const live = {
     code,
-    minute: liveCtx?.minute ?? m.minute,
-    extra: liveCtx?.extraMinute ?? m.extraMinute,
+    awaitingUpdate: liveCtx?.awaitingUpdate ?? false,
+    homePenalties: liveCtx ? liveCtx.homeScorePen : m.homeScorePen,
+    awayPenalties: liveCtx ? liveCtx.awayScorePen : m.awayScorePen,
+    minute: liveCtx ? liveCtx.minute : m.minute,
+    extra: liveCtx ? liveCtx.extraMinute : m.extraMinute,
     h: liveCtx ? liveCtx.homeScore : m.homeScore,
     a: liveCtx ? liveCtx.awayScore : m.awayScore,
   };
@@ -879,29 +896,47 @@ export function MatchCentre({ match: m, upcoming, table }: MatchCentreProps) {
     stats: homeStats && awayStats ? { home: homeStats.stats, away: awayStats.stats } : null,
   });
 
-  // Live table: the other fixtures in play plus this one with the live score.
-  const liveFixtures: LiveFixture[] = table
-    ? [
-        ...table.live.filter((f) => f.fixtureId !== m.id),
-        ...((phase === 'live' || phase === 'halftime') && score
-          ? [
-              {
-                fixtureId: m.id,
-                homeTeamId: m.home.id,
-                awayTeamId: m.away.id,
-                homeScore: score[0],
-                awayScore: score[1],
-              },
-            ]
-          : []),
-      ]
-    : [];
-  const tableState =
-    liveFixtures.length > 0
-      ? t('overview.liveTable')
-      : played
-        ? t('overview.resultTable')
-        : t('overview.preTable');
+  // Replace all fixtures in this competition/edition, including other matches in the group.
+  const liveById = new Map(table?.live.map((f) => [f.fixtureId, f]));
+  const tablePlayed = new Map(table?.base.map((row) => [row.teamId, row.played]));
+  for (const patch of patches.values()) {
+    if (
+      patch.competitionId !== m.competitionId ||
+      patch.seasonYear !== m.seasonYear ||
+      patch.homeTeamId == null ||
+      patch.awayTeamId == null ||
+      !tablePlayed.has(patch.homeTeamId) ||
+      !tablePlayed.has(patch.awayTeamId)
+    )
+      continue;
+    const pendingFinal = isPendingFinal(
+      patch,
+      tablePlayed.get(patch.homeTeamId)!,
+      tablePlayed.get(patch.awayTeamId)!,
+    );
+    if (
+      (isLive(patch.statusCode) || pendingFinal) &&
+      patch.homeScore != null &&
+      patch.awayScore != null
+    ) {
+      liveById.set(patch.id, {
+        fixtureId: patch.id,
+        homeTeamId: patch.homeTeamId,
+        awayTeamId: patch.awayTeamId,
+        homeScore: patch.homeScore,
+        awayScore: patch.awayScore,
+        pendingFinal,
+      });
+    } else {
+      liveById.delete(patch.id);
+    }
+  }
+  const liveFixtures = [...liveById.values()];
+  const tableState = liveFixtures.some((f) => !f.pendingFinal)
+    ? t('overview.liveTable')
+    : played
+      ? t('overview.resultTable')
+      : t('overview.preTable');
 
   const rail = (extra?: ReactNode) => (
     <aside className="mc-rail">
@@ -1058,7 +1093,16 @@ export function MatchCentre({ match: m, upcoming, table }: MatchCentreProps) {
                 onChange={setFilter}
                 label={t('events.label')}
               />
-              <Feed items={filtered} m={m} t={t} empty={t('events.neutral')} />
+              <Feed
+                items={filtered}
+                m={m}
+                t={t}
+                empty={
+                  liveCtx?.scoreRevision !== liveCtx?.eventsRevision
+                    ? tStatus('awaitingUpdate')
+                    : t('events.neutral')
+                }
+              />
             </>,
             keyStats,
           )}

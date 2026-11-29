@@ -3,7 +3,6 @@ import type { NeonHttpDatabase } from 'drizzle-orm/neon-http';
 import type { DataProvider } from '@/lib/data/provider';
 import type { NormalizedStandingEntry } from '@/lib/data/types';
 import * as schema from '@/lib/db/schema';
-import { runWrites } from '@/lib/db/client';
 import type { SyncStats } from './types';
 
 // ─── Mapper (exported for testing) ───
@@ -67,35 +66,33 @@ export async function syncStandings(
     league: params.leagueId,
     season: params.season,
   });
-  const inserted = 0;
-  let updated = 0;
-
   const groupLabels = disambiguateGroupLabels(groups);
+  const incoming = groups.flatMap((group, i) =>
+    group.map((entry) =>
+      mapStandingToInsert(entry, params.leagueId, params.season, groupLabels[i]),
+    ),
+  );
+  const rows = [
+    ...new Map(incoming.map((row) => [JSON.stringify([row.groupLabel, row.teamId]), row])).values(),
+  ];
+  if (rows.length === 0) return { inserted: 0, updated: 0 };
 
-  await runWrites(async (tx) => {
-    // Delete-before-insert so changed group labels don't accumulate stale duplicate tables. The
-    // provider has relabeled multi-group cups over time (e.g. UEFA Nations League: "Group 1" →
-    // "League A · Group 1" → "League A - Group A"); upserting keyed on group_label left every old
-    // generation behind. Guarded by `groups.length > 0` so an empty API response can't wipe data.
-    if (groups.length > 0) {
-      await tx
-        .delete(schema.standings)
-        .where(
-          and(
-            eq(schema.standings.competitionId, params.leagueId),
-            eq(schema.standings.seasonYear, params.season),
-          ),
-        );
-    }
-    for (let gi = 0; gi < groups.length; gi++) {
-      const group = groups[gi];
-      for (const entry of group) {
-        const row = mapStandingToInsert(entry, params.leagueId, params.season, groupLabels[gi]);
-        await tx.insert(schema.standings).values(row);
-        updated++;
-      }
-    }
-  });
-
-  return { inserted, updated };
+  const edition = and(
+    eq(schema.standings.competitionId, params.leagueId),
+    eq(schema.standings.seasonYear, params.season),
+  );
+  const existing = await db
+    .select({ teamId: schema.standings.teamId })
+    .from(schema.standings)
+    .where(edition);
+  const teams = new Set(rows.map((row) => row.teamId));
+  if (existing.some((row) => row.teamId != null && !teams.has(row.teamId))) {
+    throw new Error('Standings response is missing teams from the previous snapshot');
+  }
+  // Neon HTTP batches execute in one transaction. Readers never see a deleted or half-written table.
+  await db.batch([
+    db.delete(schema.standings).where(edition),
+    db.insert(schema.standings).values(rows),
+  ]);
+  return { inserted: 0, updated: rows.length };
 }

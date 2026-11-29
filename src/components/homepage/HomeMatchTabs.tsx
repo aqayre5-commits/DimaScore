@@ -20,6 +20,7 @@ import { CompetitionLogo } from '@/components/shared/Logo';
 import { Flag } from '@/components/shared/Flag';
 import { useMounted } from '@/hooks/useMounted';
 import { useRenderNow } from '@/hooks/useRenderNow';
+import { formatLiveMinute } from '@/lib/match-status';
 import { useLiveFixtures, type LiveFixturePatch } from '@/hooks/useLiveFixtures';
 import { useFollows } from '@/hooks/useFollows';
 import { FollowStar } from '@/components/shared/FollowStar';
@@ -110,12 +111,14 @@ function MatchRow({
       className="shrink-0"
     />
   );
-  const statusNode = isLive ? (
+  const statusNode = fixture.awaitingUpdate ? (
+    <span className="text-xs text-text-tertiary">{t('awaitingUpdate')}</span>
+  ) : isLive ? (
     <span className="text-sm font-bold tabular-nums text-score-live">
       {fixture.statusCode === 'HT'
         ? localizeMatchStatus('HT', locale)
         : fixture.minute != null
-          ? `${fixture.minute}'`
+          ? formatLiveMinute(fixture.minute, fixture.extraMinute, locale)
           : fixture.statusCode === 'P'
             ? localizeMatchStatus('PEN', locale)
             : localizeMatchStatus(fixture.statusCode, locale)}
@@ -237,7 +240,7 @@ export function isSameDay(a: Date, b: Date, timeZone?: string) {
   return dayKey(a, timeZone) === dayKey(b, timeZone);
 }
 
-/** Overlay the 30s live poll onto fixtures, deduped by id (first occurrence wins). */
+/** Overlay the shared live poll onto fixtures, deduped by id (first occurrence wins). */
 function applyLivePatches(
   fixtures: HomeFixture[],
   patches: Map<number, LiveFixturePatch>,
@@ -253,6 +256,8 @@ function applyLivePatches(
             ...f,
             statusCode: p.statusCode,
             minute: p.minute,
+            extraMinute: p.extraMinute,
+            awaitingUpdate: p.awaitingUpdate,
             homeScore: p.homeScore,
             awayScore: p.awayScore,
             homeScorePen: p.homeScorePen,
@@ -416,7 +421,7 @@ export function HomeMatchTabs({ live, upcoming, results, locale, now: serverNow,
           ? labels.tomorrow
           : formattedDate;
 
-  // Overlay the 30s live poll onto every fixture, then re-bucket by the *patched*
+  // Overlay the shared live poll onto every fixture, then re-bucket by the *patched*
   // status so live rows tick and a finishing match moves Live → Results without a
   // reload. Order: live, then upcoming (soonest first), then results (newest first).
   const livePatches = useLiveFixtures();

@@ -766,6 +766,7 @@
     "viewAllCompetitions": "عرض جميع المسابقات"
   },
   "matchDetail": {
+    "awaitingUpdate": "بانتظار التحديث",
     "vs": "ضد",
     "kickoff": "الانطلاق",
     "halfTime": "ش.أ",

@@ -193,3 +193,19 @@ export function isFinished(statusCode: string, kickoffAt?: Date): boolean {
   if (kickoffAt && kickoffAt <= new Date()) return true;
   return false;
 }
+
+export function formatLiveMinute(
+  minute: number | null | undefined,
+  extra?: number | null,
+  locale?: string,
+) {
+  if (minute == null) return null;
+  return `${minute.toLocaleString(locale)}${extra && extra > 0 ? `+${extra.toLocaleString(locale)}` : ''}′`;
+}
+
+export function isAtEndOfPlay(statusCode: string, minute: number | null) {
+  return (
+    ((statusCode === '2H' || statusCode === 'LIVE') && (minute ?? 0) >= 90) ||
+    (statusCode === 'ET' && (minute ?? 0) >= 120)
+  );
+}

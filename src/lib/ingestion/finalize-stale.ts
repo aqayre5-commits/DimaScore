@@ -1,9 +1,9 @@
 import type { NeonHttpDatabase } from 'drizzle-orm/neon-http';
-import { eq, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import type { DataProvider } from '@/lib/data/provider';
 import * as schema from '@/lib/db/schema';
-import { mapFixtureToInsert } from './fixtures';
-import { LIVE_CODES_ARRAY } from '@/lib/match-status';
+import { liveStateColumns, publishLiveObservation } from './live-state';
+import { FINISHED_CODES_ARRAY, LIVE_CODES_ARRAY } from '@/lib/match-status';
 
 // Statuses a stuck-but-unresolved match can sit in after dropping off the live
 // feed: every in-progress code the poller refreshes (canonical LIVE set, incl.
@@ -22,24 +22,8 @@ export interface FinalizeStaleResult {
   finalizedIds: number[];
 }
 
-/**
- * Finalize fixtures the live poller lost track of.
- *
- * The poller only updates fixtures returned by the live feed; when a match ends
- * it drops off that feed, so it's never written to FT and freezes at its last
- * live snapshot ("2H 90'"). We detect this two ways and re-fetch by ID (the most
- * reliable lookup), writing whatever the API currently reports:
- *
- * - Live-status fixtures whose `updated_at` is older than `staleAfterMinutes`:
- *   the poller has stopped touching them, so they're finished. `updated_at` is a
- *   clean signal — only the poller (and this job) bump it; the schedule sync does
- *   not. A genuinely live match is refreshed every cycle, so it's never selected.
- * - `NS` fixtures past kickoff by `staleAfterHours`: these get no poller updates,
- *   so update-staleness can't apply; kickoff age is the right signal instead.
- *
- * Re-fetching is harmless even if a match is genuinely still live: we just write
- * its current live state back.
- */
+// Scheduler backstop for stalled and missed fixtures. The fast poller also rechecks
+// missing fixtures by ID. Both use the same revision guard before accepting a result.
 export async function finalizeStaleFixtures(
   provider: DataProvider,
   db: NeonHttpDatabase<typeof schema>,
@@ -50,12 +34,7 @@ export async function finalizeStaleFixtures(
   const max = opts.max ?? 100;
 
   const staleRows = await db
-    .select({
-      id: schema.fixtures.id,
-      statusCode: schema.fixtures.statusCode,
-      homeScore: schema.fixtures.homeScore,
-      awayScore: schema.fixtures.awayScore,
-    })
+    .select(liveStateColumns)
     .from(schema.fixtures)
     .where(
       sql`(
@@ -93,47 +72,14 @@ export async function finalizeStaleFixtures(
       const stale = staleMap.get(f.id);
       if (!stale) continue;
 
-      // No-op if nothing actually changed
-      if (
-        stale.statusCode === f.status.short &&
-        stale.homeScore === f.goals.home &&
-        stale.awayScore === f.goals.away
-      ) {
-        // Touch updated_at so the 5-min stale window advances instead of
-        // re-selecting this fixture every 2-minute cron tick forever.
-        await db
-          .update(schema.fixtures)
-          .set({ updatedAt: new Date() })
-          .where(eq(schema.fixtures.id, f.id));
+      const published = await publishLiveObservation(db, stale, f);
+      if (published?.changed) {
+        updated++;
+        if ((FINISHED_CODES_ARRAY as readonly string[]).includes(f.status.short))
+          finalizedIds.push(f.id);
+      } else {
         skipped++;
-        staleMap.delete(f.id);
-        continue;
       }
-
-      const row = mapFixtureToInsert(f);
-      await db
-        .insert(schema.fixtures)
-        .values(row)
-        .onConflictDoUpdate({
-          target: schema.fixtures.id,
-          set: {
-            statusCode: row.statusCode,
-            minute: row.minute,
-            homeScore: row.homeScore,
-            awayScore: row.awayScore,
-            homeScoreHt: row.homeScoreHt,
-            awayScoreHt: row.awayScoreHt,
-            homeScoreFt: row.homeScoreFt,
-            awayScoreFt: row.awayScoreFt,
-            homeScoreEt: row.homeScoreEt,
-            awayScoreEt: row.awayScoreEt,
-            homeScorePen: row.homeScorePen,
-            awayScorePen: row.awayScorePen,
-            updatedAt: new Date(),
-          },
-        });
-      updated++;
-      finalizedIds.push(f.id);
       staleMap.delete(f.id);
     }
   }

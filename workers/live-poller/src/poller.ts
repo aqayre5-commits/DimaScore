@@ -1,15 +1,22 @@
-import { inArray } from 'drizzle-orm';
+import { and, gte, inArray } from 'drizzle-orm';
 import { getDataProvider } from '@/lib/data';
 import { db } from '@/lib/db/client';
 import * as schema from '@/lib/db/schema';
-import { mapFixtureToInsert } from '@/lib/ingestion/fixtures';
+import {
+  liveStateColumns,
+  publishLiveObservation,
+  type LivePublication,
+} from '@/lib/ingestion/live-state';
+import { FINISHED_CODES_ARRAY, LIVE_CODES_ARRAY, isAtEndOfPlay, isLive } from '@/lib/match-status';
 import { syncCompetitionsWithSeasons } from '@/lib/ingestion/reference-data';
 import { syncLiveFixtureDetails, syncFixtureDetails } from '@/lib/ingestion/fixture-details';
 import { getPusherServer } from '@/lib/realtime/pusher-server';
 import { CHANNELS, EVENTS } from '@/lib/realtime/channels';
 import type { ScoreUpdatePayload } from '@/lib/realtime/channels';
 import { VERIFIED_COMPETITIONS } from '@/lib/constants/competitions';
-import { areDetailsDue, computeDeltas, type FixtureRow } from './diff';
+import { areDetailsDue } from './diff';
+import type { DataProvider } from '@/lib/data/provider';
+import type { NormalizedFixture } from '@/lib/data/types';
 import {
   createCompetitionAutoLoader,
   createCompetitionIdCache,
@@ -93,214 +100,221 @@ export async function pollLiveFixtures(): Promise<PollResult> {
     );
   }
 
-  if (liveFixtures.length === 0) {
-    const { tickCalls } = resetTick();
-    return {
-      liveCount: allLive.length,
-      trackedCount: 0,
-      updatedCount: 0,
-      apiCalls: tickCalls,
-      degraded,
-    };
-  }
-
-  const fixtureIds = liveFixtures.map((f) => f.id);
-  const dbRows = await db
-    .select({
-      id: schema.fixtures.id,
-      homeScore: schema.fixtures.homeScore,
-      awayScore: schema.fixtures.awayScore,
-      statusCode: schema.fixtures.statusCode,
-      minute: schema.fixtures.minute,
-    })
+  const now = Date.now();
+  const liveById = new Map(liveFixtures.map((fixture) => [fixture.id, fixture]));
+  const candidates = await db
+    .select(liveStateColumns)
     .from(schema.fixtures)
-    .where(inArray(schema.fixtures.id, fixtureIds));
-
-  const dbMap = new Map<number, FixtureRow>(dbRows.map((r) => [r.id, r]));
-  const deltas = computeDeltas(liveFixtures, dbMap);
-
-  // Live detail ingestion: lineups once per fixture, events on a score delta or every
-  // ~2 min, gated on each league's coverage flags (uncovered feeds skipped). Quota-aware.
-  {
-    const leagueIds = [...new Set(liveFixtures.map((f) => f.league.id))];
-    const coverageRows = await db
-      .select({
-        leagueId: schema.leagueCoverage.leagueId,
-        season: schema.leagueCoverage.season,
-        events: schema.leagueCoverage.events,
-        lineups: schema.leagueCoverage.lineups,
-        statisticsFixtures: schema.leagueCoverage.statisticsFixtures,
-      })
-      .from(schema.leagueCoverage)
-      .where(inArray(schema.leagueCoverage.leagueId, leagueIds));
-    const coverage = new Map<string, { events: boolean; lineups: boolean; statistics: boolean }>();
-    for (const r of coverageRows) {
-      coverage.set(`${r.leagueId}-${r.season}`, {
-        events: !!r.events,
-        lineups: !!r.lineups,
-        statistics: !!r.statisticsFixtures,
-      });
-    }
-
-    const resolveCov = (leagueId: number, season: number) => {
-      const current = coverage.get(`${leagueId}-${season}`);
-      if (current && (current.events || current.lineups || current.statistics)) return current;
-      const previous = coverage.get(`${leagueId}-${season - 1}`);
-      if (previous && (previous.events || previous.lineups || previous.statistics)) return previous;
-      return current ?? previous ?? null;
-    };
-
-    const existingLineups = await db
-      .select({ fixtureId: schema.fixtureLineups.fixtureId, colors: schema.fixtureLineups.colors })
-      .from(schema.fixtureLineups)
-      .where(inArray(schema.fixtureLineups.fixtureId, fixtureIds));
-    const hasCompleteKits = fixturesWithCompleteKits(existingLineups);
-
-    const deltaChanges = new Map(deltas.map((d) => [d.fixtureId, d.changes]));
-    const now = Date.now();
-    for (const f of liveFixtures) {
-      if (isQuotaExhausted()) {
-        degraded = true;
-        break;
-      }
-      const cov = resolveCov(f.league.id, f.league.season);
-      if (!cov) continue;
-      const wantLineups = cov.lineups && !hasCompleteKits.has(f.id);
-      // A minute-only delta (every live fixture, about once a minute) must not bypass the throttle:
-      // only real changes (new fixture, score, status) fetch events/statistics immediately.
-      const due = areDetailsDue({
-        changes: deltaChanges.get(f.id),
-        lastSyncAt: lastEventSync.get(f.id),
-        now,
-        throttleMs: EVENT_THROTTLE_MS,
-      });
-      const wantEvents = cov.events && due;
-      const wantStatistics = cov.statistics && due;
-      if (!wantLineups && !wantEvents && !wantStatistics) continue;
-      try {
-        const counts = await syncLiveFixtureDetails(provider, db, f.id, {
-          events: wantEvents,
-          lineups: wantLineups,
-          statistics: wantStatistics,
-        });
-        if (wantEvents || wantStatistics) {
-          trackCall();
-          lastEventSync.set(f.id, now);
-        }
-        if (wantLineups) trackCall();
-        if (wantStatistics) trackCall();
-        console.log(
-          `  [details] fixture=${f.id} events=${counts.events} lineups=${counts.lineups} stats=${counts.statistics}`,
-        );
-      } catch (err) {
-        degraded = true;
-        console.error(
-          `  [details] fixture=${f.id} failed:`,
-          err instanceof Error ? err.message : err,
-        );
-      }
-    }
-  }
-
-  if (deltas.length === 0) {
-    const { tickCalls } = resetTick();
-    return {
-      liveCount: allLive.length,
-      trackedCount: liveFixtures.length,
-      updatedCount: 0,
-      apiCalls: tickCalls,
-      degraded,
-    };
-  }
-
-  const pusher = getPusherServer();
-  let upserted = 0;
-
-  for (const delta of deltas) {
-    const fixture = liveFixtures.find((f) => f.id === delta.fixtureId)!;
-    const row = mapFixtureToInsert(fixture);
-
-    try {
-      await db
-        .insert(schema.fixtures)
-        .values(row)
-        .onConflictDoUpdate({
-          target: schema.fixtures.id,
-          set: {
-            statusCode: row.statusCode,
-            minute: row.minute,
-            homeScore: row.homeScore,
-            awayScore: row.awayScore,
-            homeScoreHt: row.homeScoreHt,
-            awayScoreHt: row.awayScoreHt,
-            homeScoreFt: row.homeScoreFt,
-            awayScoreFt: row.awayScoreFt,
-            homeScoreEt: row.homeScoreEt,
-            awayScoreEt: row.awayScoreEt,
-            homeScorePen: row.homeScorePen,
-            awayScorePen: row.awayScorePen,
-            updatedAt: new Date(),
-          },
-        });
-    } catch (upsertErr) {
-      degraded = true;
-      // One bad row must not abort the tick: log the Postgres reason and move on to the next delta.
-      console.error(
-        `  [upsert] fixture=${delta.fixtureId} competition=${fixture.league.id} failed: ${describePgError(upsertErr)}`,
-      );
-      continue;
-    }
-    upserted++;
-
-    const payload: ScoreUpdatePayload = {
-      fixtureId: delta.fixtureId,
-      homeName: fixture.homeTeam.name,
-      awayName: fixture.awayTeam.name,
-      homeScore: fixture.goals.home,
-      awayScore: fixture.goals.away,
-      statusCode: fixture.status.short,
-      minute: fixture.status.elapsed,
-      extraMinute: null,
-    };
-
-    try {
-      await pusher.trigger(CHANNELS.LIVE_SCORES, EVENTS.SCORE_UPDATE, payload);
-      await pusher.trigger(CHANNELS.fixture(delta.fixtureId), EVENTS.SCORE_UPDATE, payload);
-    } catch (pusherErr) {
-      console.error(`  [pusher] Failed to trigger for fixture=${delta.fixtureId}:`, pusherErr);
-    }
-
-    console.log(
-      `  [delta] fixture=${delta.fixtureId} changes=[${delta.changes.join(',')}] score=${fixture.goals.home}-${fixture.goals.away} status=${fixture.status.short} min=${fixture.status.elapsed}`,
+    .where(
+      and(
+        inArray(schema.fixtures.statusCode, [...LIVE_CODES_ARRAY, 'SUSP']),
+        gte(schema.fixtures.kickoffAt, new Date(now - 8 * 60 * 60_000)),
+      ),
     );
-
-    const finished =
-      fixture.status.short === 'FT' ||
-      fixture.status.short === 'AET' ||
-      fixture.status.short === 'PEN';
-    if (finished && delta.changes.includes('statusCode') && !isQuotaExhausted()) {
+  const checks = candidates
+    .filter(
+      (row) =>
+        TRACKED_COMPETITION_IDS.has(row.competitionId ?? 0) &&
+        (!liveById.has(row.id) ||
+          (isAtEndOfPlay(row.statusCode, row.minute) &&
+            now - (row.updatedAt?.getTime() ?? 0) >= 90_000)) &&
+        (lastLookup.get(row.id)?.kind !== (liveById.has(row.id) ? 'stalled' : 'missing') ||
+          now - (lastLookup.get(row.id)?.at ?? 0) >= 60_000),
+    )
+    .slice(0, 20);
+  for (const [id, { at }] of lastLookup) if (now - at > 120_000) lastLookup.delete(id);
+  const published = new Map<number, LivePublication>();
+  const publish = async (observed: NormalizedFixture[]) => {
+    const dbRows = observed.length
+      ? await db
+          .select(liveStateColumns)
+          .from(schema.fixtures)
+          .where(
+            inArray(
+              schema.fixtures.id,
+              observed.map((f) => f.id),
+            ),
+          )
+      : [];
+    const dbMap = new Map(dbRows.map((row) => [row.id, row]));
+    for (const f of observed) {
       try {
-        const counts = await syncFixtureDetails(provider, db, delta.fixtureId);
-        trackCall();
-        console.log(
-          `  [ft-details] fixture=${delta.fixtureId} events=${counts.events} lineups=${counts.lineups} stats=${counts.statistics}`,
-        );
-      } catch (err) {
+        const result = await publishLiveObservation(db, dbMap.get(f.id), f);
+        if (!result) continue;
+        const earlier = published.get(f.id);
+        published.set(f.id, {
+          ...result,
+          changed: result.changed || (earlier?.changed ?? false),
+          scoreChanged: result.scoreChanged || (earlier?.scoreChanged ?? false),
+        });
+        if (result.changed) {
+          console.log(
+            `  [delta] fixture=${f.id} revision=${result.scoreRevision} score=${f.goals.home}-${f.goals.away} status=${f.status.short} min=${f.status.elapsed}`,
+          );
+          if (result.scoreChanged && process.env.PUSHER_APP_ID) void pushScore(f);
+        }
+      } catch (error) {
         degraded = true;
-        console.error(
-          `  [ft-details] fixture=${delta.fixtureId} failed:`,
-          err instanceof Error ? err.message : err,
-        );
+        console.error(`  [upsert] fixture=${f.id} failed: ${describePgError(error)}`);
       }
     }
+  };
+  await publish([...liveById.values()]);
+  if (checks.length && !isQuotaExhausted()) {
+    for (const row of checks)
+      lastLookup.set(row.id, { at: now, kind: liveById.has(row.id) ? 'stalled' : 'missing' });
+    trackCall();
+    try {
+      const confirmed = await provider.getFixtures({ ids: checks.map((row) => row.id) });
+      for (const fixture of confirmed) liveById.set(fixture.id, fixture);
+      await publish(confirmed);
+    } catch {
+      degraded = true;
+      console.error('[poller] Missing or stalled fixture lookup failed');
+    }
   }
-
+  const observed = [...liveById.values()];
+  const details = observed.filter(
+    (f) => published.has(f.id) && (isLive(f.status.short) || published.get(f.id)?.scoreChanged),
+  );
+  const previousDetailsFailed = detailFailed;
+  if (details.length && !detailsRunning) {
+    detailsRunning = true;
+    detailFailed = false;
+    void syncDetails(provider, details, published)
+      .catch(() => {
+        detailFailed = true;
+        console.error('[poller] Detail batch failed');
+      })
+      .finally(() => {
+        detailsRunning = false;
+      });
+  }
   const { tickCalls } = resetTick();
   return {
     liveCount: allLive.length,
-    trackedCount: liveFixtures.length,
-    updatedCount: upserted,
+    trackedCount: liveFixtures.length + checks.length,
+    updatedCount: [...published.values()].filter((item) => item.changed).length,
     apiCalls: tickCalls,
-    degraded,
+    degraded: degraded || previousDetailsFailed,
   };
+}
+
+const lastLookup = new Map<number, { at: number; kind: 'stalled' | 'missing' }>();
+let detailsRunning = false;
+let detailFailed = false;
+
+async function pushScore(fixture: NormalizedFixture) {
+  const payload: ScoreUpdatePayload = {
+    fixtureId: fixture.id,
+    homeName: fixture.homeTeam.name,
+    awayName: fixture.awayTeam.name,
+    homeScore: fixture.goals.home,
+    awayScore: fixture.goals.away,
+    statusCode: fixture.status.short,
+    minute: fixture.status.elapsed,
+    extraMinute: fixture.status.extra ?? null,
+  };
+  try {
+    await getPusherServer().trigger(
+      [CHANNELS.LIVE_SCORES, CHANNELS.fixture(fixture.id)],
+      EVENTS.SCORE_UPDATE,
+      payload,
+    );
+  } catch {
+    console.error(`  [pusher] Failed to trigger for fixture=${fixture.id}`);
+  }
+}
+
+async function syncDetails(
+  provider: DataProvider,
+  liveFixtures: NormalizedFixture[],
+  published: Map<number, LivePublication>,
+) {
+  const fixtureIds = liveFixtures.map((f) => f.id);
+  const leagueIds = [...new Set(liveFixtures.map((f) => f.league.id))];
+  const coverageRows = await db
+    .select({
+      leagueId: schema.leagueCoverage.leagueId,
+      season: schema.leagueCoverage.season,
+      events: schema.leagueCoverage.events,
+      lineups: schema.leagueCoverage.lineups,
+      statisticsFixtures: schema.leagueCoverage.statisticsFixtures,
+    })
+    .from(schema.leagueCoverage)
+    .where(inArray(schema.leagueCoverage.leagueId, leagueIds));
+  const coverage = new Map<string, { events: boolean; lineups: boolean; statistics: boolean }>();
+  for (const r of coverageRows) {
+    coverage.set(`${r.leagueId}-${r.season}`, {
+      events: !!r.events,
+      lineups: !!r.lineups,
+      statistics: !!r.statisticsFixtures,
+    });
+  }
+
+  const resolveCov = (leagueId: number, season: number) => {
+    const current = coverage.get(`${leagueId}-${season}`);
+    if (current && (current.events || current.lineups || current.statistics)) return current;
+    const previous = coverage.get(`${leagueId}-${season - 1}`);
+    if (previous && (previous.events || previous.lineups || previous.statistics)) return previous;
+    return current ?? previous ?? null;
+  };
+
+  const existingLineups = await db
+    .select({ fixtureId: schema.fixtureLineups.fixtureId, colors: schema.fixtureLineups.colors })
+    .from(schema.fixtureLineups)
+    .where(inArray(schema.fixtureLineups.fixtureId, fixtureIds));
+  const hasCompleteKits = fixturesWithCompleteKits(existingLineups);
+
+  const now = Date.now();
+  for (const f of liveFixtures) {
+    if (isQuotaExhausted()) {
+      detailFailed = true;
+      break;
+    }
+    if ((FINISHED_CODES_ARRAY as readonly string[]).includes(f.status.short)) {
+      if (['FT', 'AET', 'PEN'].includes(f.status.short)) {
+        for (let call = 0; call < 4; call++) trackCall();
+        await syncFixtureDetails(provider, db, f.id);
+      }
+      continue;
+    }
+    const cov = resolveCov(f.league.id, f.league.season);
+    if (!cov) continue;
+    const wantLineups = cov.lineups && !hasCompleteKits.has(f.id);
+    // A minute-only delta (every live fixture, about once a minute) must not bypass the throttle:
+    // only real changes (new fixture, score, status) fetch events/statistics immediately.
+    const due = areDetailsDue({
+      changes:
+        published.get(f.id)?.eventsPending || published.get(f.id)?.scoreChanged
+          ? ['score']
+          : undefined,
+      lastSyncAt: lastEventSync.get(f.id),
+      now,
+      throttleMs: EVENT_THROTTLE_MS,
+    });
+    const wantEvents = cov.events && due;
+    const wantStatistics = cov.statistics && due;
+    if (!wantLineups && !wantEvents && !wantStatistics) continue;
+    try {
+      if (wantEvents) trackCall();
+      if (wantLineups) trackCall();
+      if (wantStatistics) trackCall();
+      const counts = await syncLiveFixtureDetails(provider, db, f.id, {
+        events: wantEvents,
+        lineups: wantLineups,
+        statistics: wantStatistics,
+      });
+      if (wantEvents && counts.eventsAccepted !== false) lastEventSync.set(f.id, now);
+      console.log(
+        `  [details] fixture=${f.id} events=${counts.events} lineups=${counts.lineups} stats=${counts.statistics}`,
+      );
+    } catch (err) {
+      detailFailed = true;
+      console.error(
+        `  [details] fixture=${f.id} failed:`,
+        err instanceof Error ? err.message : err,
+      );
+    }
+  }
 }

@@ -6,7 +6,7 @@ interface RouteParams {
   params: Promise<{ id: string }>;
 }
 
-export async function GET(_request: Request, { params }: RouteParams) {
+export async function GET(request: Request, { params }: RouteParams) {
   const { id } = await params;
   const fixtureId = Number(id);
   if (
@@ -18,11 +18,13 @@ export async function GET(_request: Request, { params }: RouteParams) {
     return NextResponse.json({ error: 'Invalid fixture ID' }, { status: 400 });
   }
 
-  const events = await getMatchEvents(db, fixtureId);
+  const revision = new URL(request.url).searchParams.get('scoreRevision');
+  const expected = revision != null && /^\d{1,9}$/.test(revision) ? Number(revision) : undefined;
+  const events = await getMatchEvents(db, fixtureId, expected);
 
   return NextResponse.json(events, {
     headers: {
-      'Cache-Control': 'public, s-maxage=5, stale-while-revalidate=15',
+      'Cache-Control': 'public, max-age=0, must-revalidate, s-maxage=2',
     },
   });
 }

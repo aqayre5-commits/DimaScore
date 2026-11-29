@@ -15,6 +15,12 @@ import { KNOCKOUT_ROUND_NAMES } from '@/lib/ingestion/round';
 
 export interface FixtureWithTeams {
   id: number;
+  liveRevision?: number;
+  awaitingUpdate?: boolean;
+  standingHomePlayed?: number | null;
+  standingAwayPlayed?: number | null;
+  minute?: number | null;
+  extraMinute?: number | null;
   round: string | null;
   roundNumber: number | null;
   kickoffAt: Date;
@@ -34,6 +40,8 @@ export interface FixtureWithTeams {
 }
 
 export interface StandingRow {
+  competitionId?: number;
+  seasonYear?: number;
   groupLabel: string;
   teamId: number | null;
   rank: number;
@@ -158,7 +166,11 @@ export async function getStandings(
     )
     .orderBy(asc(schema.fixtures.kickoffAt));
 
-  return applyComputedStandings(result, fixtures, seasonYear);
+  return applyComputedStandings(result, fixtures, seasonYear).map((row) => ({
+    ...row,
+    competitionId,
+    seasonYear,
+  }));
 }
 
 // ── Batch hydration helpers ──
@@ -191,6 +203,9 @@ async function hydrateFixtures(
 
   return fixtures.map((f) => ({
     id: f.id,
+    liveRevision: f.liveRevision,
+    minute: f.minute,
+    extraMinute: f.extraMinute,
     round: f.round,
     roundNumber: f.roundNumber,
     kickoffAt: f.kickoffAt,
@@ -250,6 +265,8 @@ type CompetitionSnapshot = {
 
 export interface TickerFixture {
   id: number;
+  awaitingUpdate?: boolean;
+  extraMinute?: number | null;
   kickoffAt: Date;
   statusCode: string;
   minute: number | null;
@@ -277,6 +294,7 @@ const TICKER_SELECT = {
   kickoffAt: schema.fixtures.kickoffAt,
   statusCode: schema.fixtures.statusCode,
   minute: schema.fixtures.minute,
+  extraMinute: schema.fixtures.extraMinute,
   homeTeamId: schema.fixtures.homeTeamId,
   awayTeamId: schema.fixtures.awayTeamId,
   homeScore: schema.fixtures.homeScore,
@@ -385,6 +403,7 @@ type TickerRow = {
   kickoffAt: Date;
   statusCode: string;
   minute: number | null;
+  extraMinute: number | null;
   homeTeamId: number | null;
   awayTeamId: number | null;
   homeScore: number | null;
@@ -412,6 +431,7 @@ async function hydrateTickerRows(
     kickoffAt: r.kickoffAt,
     statusCode: r.statusCode,
     minute: r.minute,
+    extraMinute: r.extraMinute,
     homeScore: r.homeScore,
     awayScore: r.awayScore,
     homeTeam: r.homeTeamId ? (teamsMap.get(r.homeTeamId) ?? null) : null,

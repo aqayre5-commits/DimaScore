@@ -21,6 +21,7 @@ const FIXTURE_UPDATE_COLUMNS = [
   'kickoffAt',
   'statusCode',
   'minute',
+  'extraMinute',
   'homeTeamId',
   'awayTeamId',
   'homeScore',
@@ -61,6 +62,7 @@ export function mapFixtureToInsert(f: NormalizedFixture) {
     kickoffAt: new Date(f.date),
     statusCode: f.status.short,
     minute: f.status.elapsed,
+    extraMinute: f.status.extra ?? null,
     homeTeamId: f.homeTeam.id,
     awayTeamId: f.awayTeam.id,
     homeScore: f.goals.home,
@@ -171,7 +173,25 @@ export async function syncFixtures(
         .values(rows)
         .onConflictDoUpdate({
           target: schema.fixtures.id,
-          set: excluded(schema.fixtures, FIXTURE_UPDATE_COLUMNS),
+          set: {
+            ...excluded(schema.fixtures, FIXTURE_UPDATE_COLUMNS),
+            // The per-fixture live writer owns the score after it starts observing the match.
+            ...Object.fromEntries(
+              FIXTURE_UPDATE_COLUMNS.filter(
+                (key) =>
+                  key.startsWith('homeScore') ||
+                  key.startsWith('awayScore') ||
+                  ['statusCode', 'minute', 'extraMinute'].includes(key),
+              ).map((key) => {
+                const column = schema.fixtures[key];
+                return [
+                  key,
+                  sql`CASE WHEN ${schema.fixtures.liveRevision} > 0
+                    THEN ${column} ELSE excluded.${sql.identifier(column.name)} END`,
+                ];
+              }),
+            ),
+          },
         });
       updated += rows.length;
     }

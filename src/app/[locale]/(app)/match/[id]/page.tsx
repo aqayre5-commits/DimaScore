@@ -99,7 +99,7 @@ async function getCachedMatchData(fixtureId: number) {
   // HTML). Line-ups are read before kick-off too: the template shows confirmed line-ups pre-match.
   const [events, lineups, teamStats, playerStats, standings, upcoming, results] = await Promise.all(
     [
-      started ? getMatchEvents(db, fixtureId) : null,
+      started ? getMatchEvents(db, fixtureId, match.scoreRevision) : null,
       getMatchLineups(db, fixtureId),
       started ? getMatchStatistics(db, fixtureId) : null,
       started ? getMatchPlayerStats(db, fixtureId) : null,
@@ -131,6 +131,7 @@ async function getCachedMatchData(fixtureId: number) {
     state,
     today: dayKey(now),
     tomorrow: dayKey(new Date(now.getTime() + 86_400_000)),
+    asOf: now.getTime(),
     upcoming,
     table:
       groupRows.length > 0
@@ -241,6 +242,7 @@ export default async function MatchDetailPage({ params }: PageProps) {
   const awayTeamId = match.awayTeam?.id ?? -1;
   const matchState = data.state;
   const isLive = LIVE_CODES.has(match.statusCode);
+  const nowMs = data.asOf;
   const bcp = typedLocale === 'ar' ? 'ar-MA' : typedLocale === 'en' ? 'en-GB' : 'fr-MA';
 
   const compName = getLocalizedCompetitionName(
@@ -260,7 +262,11 @@ export default async function MatchDetailPage({ params }: PageProps) {
   // Seed a server QueryClient with the prefetched tab data under the same keys the client
   // components query, then dehydrate into the page (no client-fetch "content dump").
   const queryClient = new QueryClient();
-  if (prefetch.events) queryClient.setQueryData(qk.matchEvents(matchId), prefetch.events);
+  if (prefetch.events)
+    queryClient.setQueryData(
+      qk.matchEvents(matchId, match.scoreRevision, match.eventsRevision),
+      prefetch.events,
+    );
   queryClient.setQueryData(qk.matchLineups(matchId), prefetch.lineups);
   if (prefetch.teamStats) {
     queryClient.setQueryData(qk.matchStats(matchId), {
@@ -305,6 +311,8 @@ export default async function MatchDetailPage({ params }: PageProps) {
     secondary: tm?.secondaryColor ?? null,
   });
   const view: McMatch = {
+    competitionId: match.competition.id,
+    seasonYear: match.seasonYear,
     id: fixtureId,
     locale: typedLocale,
     bcp,
@@ -436,9 +444,19 @@ export default async function MatchDetailPage({ params }: PageProps) {
     </>
   );
 
-  const body = isLive ? (
+  const body = (
     <MatchLiveUpdater
       fixtureId={match.id}
+      initialLiveRevision={match.liveRevision}
+      initialScoreRevision={match.scoreRevision}
+      initialEventsRevision={match.eventsRevision}
+      initialHomePenalties={match.homeScorePen}
+      initialAwayPenalties={match.awayScorePen}
+      observe={
+        isLive ||
+        (match.kickoffAt.getTime() > nowMs - 4 * 60 * 60_000 &&
+          match.kickoffAt.getTime() < nowMs + 2 * 60 * 60_000)
+      }
       initialStatus={match.statusCode}
       initialHomeScore={match.homeScore}
       initialAwayScore={match.awayScore}
@@ -447,8 +465,6 @@ export default async function MatchDetailPage({ params }: PageProps) {
     >
       {pageContent}
     </MatchLiveUpdater>
-  ) : (
-    pageContent
   );
 
   return <HydrationBoundary state={dehydrate(queryClient)}>{body}</HydrationBoundary>;

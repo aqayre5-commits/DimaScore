@@ -207,7 +207,7 @@ export interface NormalizedFixture {
   date: string;
   timestamp: number;
   venue: { id: number | null; name: string | null; city: string | null };
-  status: { short: FixtureStatus; long: string; elapsed: number | null };
+  status: { short: FixtureStatus; long: string; elapsed: number | null; extra?: number | null };
   league: {
     id: number;
     name: string;

@@ -11,6 +11,7 @@ export interface DayFixture {
   kickoffAt: Date;
   statusCode: string;
   minute: number | null;
+  extraMinute?: number | null;
   homeTeamId: number | null;
   awayTeamId: number | null;
   homeScore: number | null;
@@ -58,6 +59,7 @@ export async function getFixturesByDay(
       kickoffAt: schema.fixtures.kickoffAt,
       statusCode: schema.fixtures.statusCode,
       minute: schema.fixtures.minute,
+      extraMinute: schema.fixtures.extraMinute,
       homeTeamId: schema.fixtures.homeTeamId,
       awayTeamId: schema.fixtures.awayTeamId,
       homeScore: schema.fixtures.homeScore,
@@ -112,6 +114,7 @@ export async function getFixturesByDay(
       kickoffAt: r.kickoffAt,
       statusCode: r.statusCode,
       minute: r.minute,
+      extraMinute: r.extraMinute,
       homeTeamId: r.homeTeamId,
       awayTeamId: r.awayTeamId,
       homeScore: r.homeScore,
@@ -154,6 +157,7 @@ export async function getFixturesMultiDay(
       kickoffAt: schema.fixtures.kickoffAt,
       statusCode: schema.fixtures.statusCode,
       minute: schema.fixtures.minute,
+      extraMinute: schema.fixtures.extraMinute,
       homeTeamId: schema.fixtures.homeTeamId,
       awayTeamId: schema.fixtures.awayTeamId,
       homeScore: schema.fixtures.homeScore,
@@ -216,6 +220,7 @@ export async function getFixturesMultiDay(
       kickoffAt: r.kickoffAt,
       statusCode: r.statusCode,
       minute: r.minute,
+      extraMinute: r.extraMinute,
       homeTeamId: r.homeTeamId,
       awayTeamId: r.awayTeamId,
       homeScore: r.homeScore,

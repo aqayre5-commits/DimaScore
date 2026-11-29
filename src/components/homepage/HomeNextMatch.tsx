@@ -5,6 +5,8 @@ import { previewFromFixtureRow } from '@/lib/match-header-preview';
 import { Play } from 'lucide-react';
 import { getTeamDisplayName } from '@/lib/utils/team-name';
 import { LocalTime } from '@/components/shared/LocalTime';
+import { useTranslations } from 'next-intl';
+import { formatLiveMinute } from '@/lib/match-status';
 import { useLiveFixtures, useLiveFeedReady } from '@/hooks/useLiveFixtures';
 import type { RightRailFixture, GoalEvent } from '@/lib/db/queries/right-rail';
 import type { Locale } from '@/lib/i18n/config';
@@ -37,18 +39,12 @@ const FINISHED_CODES = new Set<string>(FINISHED_CODES_ARRAY);
 
 export function HomeNextMatch({ candidates, locale, liveOnly = false, labels }: Props) {
   const livePatches = useLiveFixtures();
+  const t = useTranslations('matchDetail');
   const feedReady = useLiveFeedReady();
 
-  // Server-rendered candidates can be arbitrarily stale (long-lived tab, cached HTML).
-  // Once the live feed has answered it is authoritative: a fixture it doesn't return is
-  // not live — treat a server-"live" candidate without a patch as finished rather than
-  // trusting the snapshot.
-  const effectiveStatus = (m: RightRailFixture): string => {
-    const patch = livePatches.get(m.id);
-    if (patch) return patch.statusCode;
-    if (feedReady && LIVE_CODES.includes(m.statusCode)) return 'FT';
-    return m.statusCode;
-  };
+  // Only an explicit status from the shared feed can end the match.
+  const effectiveStatus = (m: RightRailFixture) =>
+    livePatches.get(m.id)?.statusCode ?? m.statusCode;
 
   // First candidate whose effective status is not finished (i.e. live or still-NS). When a
   // displayed match ends, the live patch flips it to FT and we auto-advance to the next.
@@ -71,9 +67,10 @@ export function HomeNextMatch({ candidates, locale, liveOnly = false, labels }: 
   // Patch presence is authoritative: its minute is taken even when null (BT/HT/P phases),
   // otherwise a stale server-prop minute leaks into the badge (e.g. "122'" during the break).
   const minute = patch ? patch.minute : match.minute;
-  const homeScore = patch?.homeScore ?? match.homeScore;
-  const awayScore = patch?.awayScore ?? match.awayScore;
+  const homeScore = patch ? patch.homeScore : match.homeScore;
+  const awayScore = patch ? patch.awayScore : match.awayScore;
   const isLive = LIVE_CODES.includes(statusCode);
+  const awaitingUpdate = patch?.awaitingUpdate ?? (!patch && feedReady && isLive);
 
   const preview = previewFromFixtureRow({
     homeTeam: match.homeTeam,
@@ -95,14 +92,18 @@ export function HomeNextMatch({ candidates, locale, liveOnly = false, labels }: 
         </h2>
         {isLive && (
           <span className="flex items-center gap-1 rounded-full bg-score-live/10 px-2 py-0.5 text-[11px] font-bold text-score-live">
-            <span className="size-1.5 animate-pulse rounded-full bg-score-live" />
-            {statusCode === 'HT'
-              ? localizeMatchStatus('HT', locale)
-              : minute != null
-                ? `${minute}'`
-                : statusCode === 'P'
-                  ? localizeMatchStatus('PEN', locale)
-                  : localizeMatchStatus(statusCode, locale)}
+            {!awaitingUpdate && (
+              <span className="size-1.5 animate-pulse rounded-full bg-score-live" />
+            )}
+            {awaitingUpdate
+              ? t('awaitingUpdate')
+              : statusCode === 'HT'
+                ? localizeMatchStatus('HT', locale)
+                : minute != null
+                  ? formatLiveMinute(minute, patch?.extraMinute, locale)
+                  : statusCode === 'P'
+                    ? localizeMatchStatus('PEN', locale)
+                    : localizeMatchStatus(statusCode, locale)}
           </span>
         )}
       </div>

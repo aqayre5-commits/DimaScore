@@ -18,6 +18,7 @@ import { useLiveFixtures } from '@/hooks/useLiveFixtures';
 import { useMounted } from '@/hooks/useMounted';
 import type { Locale } from '@/lib/i18n/config';
 import type { FixtureStatus } from '@/lib/data/types';
+import { formatLiveMinute } from '@/lib/match-status';
 import { localizeMatchStatus } from '@/lib/i18n/feed-labels';
 
 // Scored results the strip keeps as result cells (final score + FT/AET/PEN badge).
@@ -28,6 +29,8 @@ const RESULT_CODES = new Set(['FT', 'AET', 'PEN']);
 const REMOVE_STATUSES = new Set(['PST', 'CANC', 'ABD', 'SUSP', 'AWD', 'WO']);
 
 type ScorePatch = {
+  awaitingUpdate?: boolean;
+  extraMinute?: number | null;
   homeScore: number | null;
   awayScore: number | null;
   statusCode: string;
@@ -96,17 +99,28 @@ function TeamCell({
 
 /** Live score + minute · finished score + FT/AET/PEN badge · or upcoming kickoff time. */
 function MatchState({ fixture, locale }: { fixture: TickerFixture; locale: Locale }) {
+  const t = useTranslations('matchDetail');
   const live = isLiveStatus(fixture.statusCode as FixtureStatus);
 
   if (live) {
     return (
       <span className="flex items-center gap-1.5 rounded px-2 py-0.5">
-        <span className="live-pulse size-1.5 rounded-full bg-red-500" />
+        {!fixture.awaitingUpdate && (
+          <span className="live-pulse size-1.5 rounded-full bg-red-500" />
+        )}
         <span className="text-sm font-semibold tabular-nums text-text-primary">
-          {fixture.homeScore ?? 0}&ndash;{fixture.awayScore ?? 0}
+          {fixture.homeScore ?? '—'}&ndash;{fixture.awayScore ?? '—'}
         </span>
-        {fixture.minute != null && (
-          <span className="text-xs tabular-nums text-text-secondary">{fixture.minute}&apos;</span>
+        {fixture.awaitingUpdate ? (
+          <span className="text-xs">{t('awaitingUpdate')}</span>
+        ) : (
+          fixture.minute != null && (
+            <span className="text-xs tabular-nums text-text-secondary">
+              {['HT', 'BT', 'P', 'INT'].includes(fixture.statusCode)
+                ? localizeMatchStatus(fixture.statusCode, locale)
+                : formatLiveMinute(fixture.minute, fixture.extraMinute, locale)}
+            </span>
+          )
         )}
       </span>
     );
@@ -116,7 +130,7 @@ function MatchState({ fixture, locale }: { fixture: TickerFixture; locale: Local
     return (
       <span className="flex items-center gap-1.5 rounded px-2 py-0.5">
         <span className="text-sm font-semibold tabular-nums text-text-primary">
-          {fixture.homeScore ?? 0}&ndash;{fixture.awayScore ?? 0}
+          {fixture.homeScore ?? '—'}&ndash;{fixture.awayScore ?? '—'}
         </span>
         <span className="text-[10px] font-medium uppercase tracking-wide text-text-tertiary">
           {localizeMatchStatus(fixture.statusCode, locale)}
@@ -219,7 +233,7 @@ export function TickerStrip({ fixtures, locale }: TickerStripProps) {
 
   // Pusher = instant nudge: on any score event just refetch the live poll (the single
   // source of truth) rather than keeping a second patch state. Degrades gracefully if
-  // Pusher isn't configured — the 30s poll still drives updates.
+  // Pusher isn't configured — the shared poll still drives updates.
   const handleScoreUpdate = useCallback(() => {
     queryClient.invalidateQueries({ queryKey: ['live-fixtures'] });
   }, [queryClient]);
@@ -241,7 +255,7 @@ export function TickerStrip({ fixtures, locale }: TickerStripProps) {
 
   const [paused, setPaused] = useState(false);
 
-  // The 30s live poll is the source of truth — rebuild patches/removals from it.
+  // The shared live poll is the source of truth — rebuild patches/removals from it.
   const livePatches = useLiveFixtures();
   const merged = useMemo(() => {
     const patches = new Map<number, ScorePatch>();
@@ -255,6 +269,8 @@ export function TickerStrip({ fixtures, locale }: TickerStripProps) {
           awayScore: p.awayScore,
           statusCode: p.statusCode,
           minute: p.minute,
+          extraMinute: p.extraMinute,
+          awaitingUpdate: p.awaitingUpdate,
         });
       }
     }

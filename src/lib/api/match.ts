@@ -77,8 +77,14 @@ export function fetchMatch(id: string): Promise<MatchSummary> {
   return fetchJson(`/api/v1/match/${id}`);
 }
 
-export function fetchMatchEvents(id: string): Promise<MatchEvent[]> {
-  return fetchJson(`/api/v1/match/${id}/events`);
+export function fetchMatchEvents(
+  id: string,
+  scoreRevision: number,
+  eventsRevision: number,
+): Promise<MatchEvent[]> {
+  return fetchJson(
+    `/api/v1/match/${id}/events?scoreRevision=${scoreRevision}&eventsRevision=${eventsRevision}`,
+  );
 }
 
 export function fetchMatchLineups(id: string): Promise<MatchLineup[]> {

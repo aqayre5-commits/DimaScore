@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { LiveFixturePatch } from '@/lib/realtime/live-types';
 import { LIVE_CODES_ARRAY } from '@/lib/match-status';
@@ -8,16 +8,10 @@ import { BUILD_ID } from '@/lib/constants/build';
 
 export type { LiveFixturePatch };
 
-const ACTIVE_MS = 15_000;
+const ACTIVE_MS = 7_500;
 const IDLE_MS = 60_000;
-// Version-check cadence on pages with no live surface mounted (the banner self-polls this slowly).
 const VERSION_POLL_MS = 5 * 60_000;
 const LIVE_CODES = new Set<string>(LIVE_CODES_ARRAY);
-// Halves where the match clock runs — safe to advance the minute locally between polls.
-const RUNNING_CODES = new Set<string>(['1H', '2H', 'ET']);
-// Natural end of each running half — local extrapolation parks at the boundary instead of
-// inventing minutes past it (a stale "2H 90" patch must never climb to 98').
-const HALF_CAP: Record<string, number> = { '1H': 45, '2H': 90, ET: 120 };
 
 interface LivePayload {
   fixtures: LiveFixturePatch[];
@@ -37,13 +31,13 @@ async function fetchLiveFixtures(): Promise<LivePayload> {
  *
  * - Backs off to IDLE_MS when nothing is live (still catches kickoffs), runs at ACTIVE_MS
  *   while a match is live, and pauses entirely while the tab is hidden.
- * - Between polls, the minute of a running half is advanced locally on a 60s tick so the
- *   clock never sits still (corrected by the next poll).
+ * - The displayed clock uses the last provider observation and never invents progress.
  * - One shared query key means every surface dedupes onto a single request.
  */
-export function useLiveFixtures(): Map<number, LiveFixturePatch> {
-  const { data, dataUpdatedAt } = useQuery({
+export function useLiveFixtures(enabled = true): Map<number, LiveFixturePatch> {
+  const { data } = useQuery({
     queryKey: ['live-fixtures'],
+    enabled,
     queryFn: fetchLiveFixtures,
     refetchInterval: (query) => {
       const anyLive =
@@ -54,36 +48,13 @@ export function useLiveFixtures(): Map<number, LiveFixturePatch> {
     // Catch up immediately on return-to-tab — the interval pauses while hidden, and the
     // global QueryProvider default disables focus refetches.
     refetchOnWindowFocus: 'always',
-    staleTime: 0,
+    staleTime: 5_000,
   });
 
-  // Re-render on a 60s tick so a running match's minute advances between polls.
-  // Starts at 0 (no local adjustment) until mounted, avoiding any SSR/now divergence.
-  const [tickAt, setTickAt] = useState(0);
-  useEffect(() => {
-    const id = setInterval(() => setTickAt(Date.now()), 60_000);
-    return () => clearInterval(id);
-  }, []);
-
-  return useMemo(() => {
-    const elapsedMin =
-      tickAt && dataUpdatedAt ? Math.max(0, Math.floor((tickAt - dataUpdatedAt) / 60_000)) : 0;
-    const map = new Map<number, LiveFixturePatch>();
-    const fixtures = data?.fixtures;
-    if (fixtures) {
-      for (const f of fixtures) {
-        let minute = f.minute;
-        if (elapsedMin > 0 && f.minute != null && RUNNING_CODES.has(f.statusCode)) {
-          const cap = HALF_CAP[f.statusCode];
-          const advanced = f.minute + elapsedMin;
-          // Never below the server value; extrapolation stops at the half boundary.
-          minute = cap != null ? Math.max(f.minute, Math.min(advanced, cap)) : advanced;
-        }
-        map.set(f.id, minute === f.minute ? f : { ...f, minute });
-      }
-    }
-    return map;
-  }, [data, dataUpdatedAt, tickAt]);
+  return useMemo(
+    () => new Map((data?.fixtures ?? []).map((fixture) => [fixture.id, fixture])),
+    [data?.fixtures],
+  );
 }
 
 /**

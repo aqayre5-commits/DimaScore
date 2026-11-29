@@ -16,6 +16,7 @@ import { resolveTeamKitsWithSeason, type FixtureKitContext } from '@/lib/match/s
 import { loadFixtureKitContext } from '@/lib/match/season-kit-db';
 import { isPersistablePlayerId, providerEventFields } from '@/lib/match/player-identity';
 import { chunkIds } from './chunk';
+import { publishEvents, readEventScope } from './event-publication';
 
 // ── Events ──
 
@@ -103,18 +104,28 @@ export async function writeFixtureDetails(
   db: NeonHttpDatabase<typeof schema>,
   fixtureId: number,
   payload: {
-    events: NormalizedFixtureEvent[];
+    events: NormalizedFixtureEvent[] | null;
     lineups: NormalizedFixtureLineup[];
     statistics: NormalizedFixtureStatistic[];
     players: NormalizedFixturePlayer[];
   },
+  scope?: Awaited<ReturnType<typeof readEventScope>>,
 ): Promise<{ events: number; lineups: number; statistics: number; playerStats: number }> {
   const events = payload.events;
   const lineups = payload.lineups;
   const statistics = payload.statistics;
   const players = payload.players;
 
-  let eventsCount = 0;
+  const eventsCount =
+    events !== null
+      ? (
+          await publishEvents(
+            db,
+            scope ?? (await readEventScope(db, fixtureId)),
+            events.map((event) => mapEvent(fixtureId, event)),
+          )
+        ).count
+      : 0;
   let lineupsCount = 0;
   let statisticsCount = 0;
   let playerStatsCount = 0;
@@ -122,14 +133,6 @@ export async function writeFixtureDetails(
   const kitCtx = lineups.length > 0 ? await loadFixtureKitContext(db, fixtureId) : null;
 
   await runWrites(async (tx) => {
-    // Events: delete existing + batch insert fresh
-    if (events.length > 0) {
-      const eventRows = events.map((e) => mapEvent(fixtureId, e));
-      await tx.delete(schema.fixtureEvents).where(eq(schema.fixtureEvents.fixtureId, fixtureId));
-      await tx.insert(schema.fixtureEvents).values(eventRows);
-      eventsCount = eventRows.length;
-    }
-
     // Lineups: upsert per team
     for (const l of lineups) {
       const row = mapLineup(fixtureId, l, kitCtx);
@@ -209,13 +212,14 @@ export async function syncFixtureDetails(
   db: NeonHttpDatabase<typeof schema>,
   fixtureId: number,
 ): Promise<{ events: number; lineups: number; statistics: number; playerStats: number }> {
+  const scope = await readEventScope(db, fixtureId);
   const [events, lineups, statistics, players] = await Promise.all([
-    provider.getFixtureEvents({ fixture: fixtureId }).catch(() => []),
+    provider.getFixtureEvents({ fixture: fixtureId }).catch(() => null),
     provider.getFixtureLineups({ fixture: fixtureId }).catch(() => []),
     provider.getFixtureStatistics({ fixture: fixtureId }).catch(() => []),
     provider.getFixturePlayers({ fixture: fixtureId }).catch(() => []),
   ]);
-  return writeFixtureDetails(db, fixtureId, { events, lineups, statistics, players });
+  return writeFixtureDetails(db, fixtureId, { events, lineups, statistics, players }, scope);
 }
 
 export async function syncFixtureDetailsBatch(
@@ -234,6 +238,8 @@ export async function syncFixtureDetailsBatch(
   }[] = [];
 
   for (const chunk of chunkIds(fixtureIds)) {
+    const scopes = await Promise.all(chunk.map((id) => readEventScope(db, id)));
+    const byScope = new Map(scopes.map((row) => [row?.id, row]));
     let detailed: NormalizedFixtureWithDetails[] = [];
     if (typeof provider.getFixturesWithDetails === 'function') {
       try {
@@ -253,7 +259,12 @@ export async function syncFixtureDetailsBatch(
           row.players.length > 0);
       const counts =
         hasDetails && row
-          ? await writeFixtureDetails(db, id, row)
+          ? await writeFixtureDetails(
+              db,
+              id,
+              { ...row, events: row.events.length > 0 ? row.events : null },
+              byScope.get(id),
+            )
           : await syncFixtureDetails(provider, db, id);
       results.push({ fixtureId: id, ...counts });
     }
@@ -274,13 +285,19 @@ export async function syncLiveFixtureDetails(
   db: NeonHttpDatabase<typeof schema>,
   fixtureId: number,
   want: { events: boolean; lineups: boolean; statistics?: boolean },
-): Promise<{ events: number; lineups: number; statistics: number }> {
+): Promise<{ events: number; lineups: number; statistics: number; eventsAccepted?: boolean }> {
+  const eventRead = want.events
+    ? readEventScope(db, fixtureId).then(async (scope) => {
+        const events = await provider.getFixtureEvents({ fixture: fixtureId });
+        return publishEvents(
+          db,
+          scope,
+          events.map((event) => mapEvent(fixtureId, event)),
+        );
+      })
+    : Promise.resolve({ accepted: true, count: 0 });
   const [events, lineups, statistics] = await Promise.all([
-    want.events
-      ? provider
-          .getFixtureEvents({ fixture: fixtureId })
-          .catch(() => [] as NormalizedFixtureEvent[])
-      : Promise.resolve([] as NormalizedFixtureEvent[]),
+    eventRead,
     want.lineups
       ? provider
           .getFixtureLineups({ fixture: fixtureId })
@@ -293,20 +310,12 @@ export async function syncLiveFixtureDetails(
       : Promise.resolve([] as NormalizedFixtureStatistic[]),
   ]);
 
-  let eventsCount = 0;
   let lineupsCount = 0;
   let statisticsCount = 0;
 
   const kitCtx = lineups.length > 0 ? await loadFixtureKitContext(db, fixtureId) : null;
 
   await runWrites(async (tx) => {
-    if (want.events && events.length > 0) {
-      const eventRows = events.map((e) => mapEvent(fixtureId, e));
-      await tx.delete(schema.fixtureEvents).where(eq(schema.fixtureEvents.fixtureId, fixtureId));
-      await tx.insert(schema.fixtureEvents).values(eventRows);
-      eventsCount = eventRows.length;
-    }
-
     for (const l of lineups) {
       const row = mapLineup(fixtureId, l, kitCtx);
       await tx
@@ -338,7 +347,12 @@ export async function syncLiveFixtureDetails(
     }
   });
 
-  return { events: eventsCount, lineups: lineupsCount, statistics: statisticsCount };
+  return {
+    events: events.count,
+    lineups: lineupsCount,
+    statistics: statisticsCount,
+    eventsAccepted: events.accepted,
+  };
 }
 
 // ── Batch: find fixtures missing details ──

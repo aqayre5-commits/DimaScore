@@ -229,9 +229,10 @@ export function standingsForSplit(
   for (const r of clone) if (r.teamId != null) byTeam.set(r.teamId, r);
   const liveTeamIds = new Set<number>();
 
-  const countable = fixtures.filter((f) => {
+  const countable = [...new Map(fixtures.map((f) => [f.id, f])).values()].filter((f) => {
     if (f.homeTeamId == null || f.awayTeamId == null) return false;
     if (f.homeScore == null || f.awayScore == null) return false;
+    if (!byTeam.has(f.homeTeamId) || !byTeam.has(f.awayTeamId)) return false;
     return isFinishedStatus(f.statusCode) || isLive(f.statusCode);
   });
 

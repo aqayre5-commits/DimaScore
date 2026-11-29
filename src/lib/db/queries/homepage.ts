@@ -21,6 +21,8 @@ export interface HomeFixture {
   kickoffAt: Date;
   statusCode: string;
   minute: number | null;
+  extraMinute?: number | null;
+  awaitingUpdate?: boolean;
   round: string | null;
   groupLabel: string | null;
   /** Adaptive short label for the featured-match card context line — see resolveContextLabel. */
@@ -140,6 +142,7 @@ function mapFixtureRow(
     kickoffAt: Date;
     statusCode: string;
     minute: number | null;
+    extraMinute: number | null;
     round: string | null;
     groupLabel?: string | null;
     homeTeamId: number | null;
@@ -170,6 +173,7 @@ function mapFixtureRow(
     kickoffAt: r.kickoffAt,
     statusCode: r.statusCode,
     minute: r.minute,
+    extraMinute: r.extraMinute,
     round: normalizedRound,
     groupLabel,
     contextLabel: resolveContextLabel(normalizedRound, groupLabel),
@@ -216,6 +220,7 @@ export async function getHomeMatchesByCategory(
       kickoffAt: schema.fixtures.kickoffAt,
       statusCode: schema.fixtures.statusCode,
       minute: schema.fixtures.minute,
+      extraMinute: schema.fixtures.extraMinute,
       round: schema.fixtures.round,
       homeTeamId: schema.fixtures.homeTeamId,
       awayTeamId: schema.fixtures.awayTeamId,
@@ -293,6 +298,7 @@ export async function getFeaturedMatches(
       kickoffAt: schema.fixtures.kickoffAt,
       statusCode: schema.fixtures.statusCode,
       minute: schema.fixtures.minute,
+      extraMinute: schema.fixtures.extraMinute,
       round: schema.fixtures.round,
       isFeatured: schema.fixtures.isFeatured,
       groupLabel: schema.standings.groupLabel,

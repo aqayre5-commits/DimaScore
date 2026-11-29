@@ -11,7 +11,7 @@ import { CompetitionLogo } from '@/components/shared/Logo';
 import { useLiveFixtures } from '@/hooks/useLiveFixtures';
 import { LIVE_CODES_ARRAY } from '@/lib/match-status';
 import { Flag } from '@/components/shared/Flag';
-import { applyResult } from '@/lib/standings/apply-result';
+import { overlayLiveStandings } from '@/lib/standings/overlay-live';
 import { arabicCompetitionName } from '@/lib/i18n/localized-names';
 import { localizeRound } from '@/lib/i18n/feed-labels';
 
@@ -60,37 +60,11 @@ function computeProvisional(
   group: GroupStandingsBlock,
   live: ReturnType<typeof useLiveFixtures>,
 ): { rows: StandingRow[]; liveTeamIds: Set<number>; hasLive: boolean } {
-  const clone = group.rows.map((r) => ({ ...r }));
-  const byTeam = new Map<number, StandingRow>();
-  for (const r of clone) if (r.teamId != null) byTeam.set(r.teamId, r);
-
-  const liveTeamIds = new Set<number>();
-  for (const fx of group.fixtures) {
-    if (fx.homeTeamId == null || fx.awayTeamId == null) continue;
-    const patch = live.get(fx.id);
-    const status = patch?.statusCode ?? fx.statusCode;
-    if (!LIVE_STATUSES.has(status)) continue;
-    const hs = patch?.homeScore ?? fx.homeScore;
-    const as = patch?.awayScore ?? fx.awayScore;
-    if (hs == null || as == null) continue;
-    const home = byTeam.get(fx.homeTeamId);
-    const away = byTeam.get(fx.awayTeamId);
-    if (!home || !away) continue;
-    applyResult(home, hs, as);
-    applyResult(away, as, hs);
-    liveTeamIds.add(fx.homeTeamId);
-    liveTeamIds.add(fx.awayTeamId);
-  }
-
-  if (liveTeamIds.size === 0) return { rows: group.rows, liveTeamIds, hasLive: false };
-
-  clone.sort(
-    (a, b) =>
-      (b.points ?? 0) - (a.points ?? 0) ||
-      (b.goalDiff ?? 0) - (a.goalDiff ?? 0) ||
-      (b.goalsFor ?? 0) - (a.goalsFor ?? 0),
+  const { rows, liveTeamIds } = overlayLiveStandings(
+    group.rows,
+    group.fixtures.map((fixture) => live.get(fixture.id) ?? fixture),
   );
-  return { rows: clone, liveTeamIds, hasLive: true };
+  return { rows, liveTeamIds, hasLive: liveTeamIds.size > 0 };
 }
 
 /**

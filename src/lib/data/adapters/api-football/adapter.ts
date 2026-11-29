@@ -163,6 +163,7 @@ function normalizeFixture(raw: RawFixtureEntry): NormalizedFixture {
       short: raw.fixture.status.short as FixtureStatus,
       long: raw.fixture.status.long,
       elapsed: raw.fixture.status.elapsed,
+      extra: raw.fixture.status.extra ?? null,
     },
     league: {
       id: raw.league.id,
@@ -455,9 +456,7 @@ export class ApiFootballAdapter implements DataProvider {
     return valid.map(normalizeFixture);
   }
 
-  async getFixturesWithDetails(params: {
-    ids: number[];
-  }): Promise<NormalizedFixtureWithDetails[]> {
+  async getFixturesWithDetails(params: { ids: number[] }): Promise<NormalizedFixtureWithDetails[]> {
     if (params.ids.length === 0) return [];
     const res = await endpoints.fetchFixtures({ ids: params.ids.join('-') });
     const valid = filterValid(res.response, isValidFixtureEntry, 'fixtures-ids');

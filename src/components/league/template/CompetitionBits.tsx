@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { TeamMark } from '@/components/shared/TeamMark';
 import type { LogoStatus } from '@/lib/logos/status';
 import { useFollows } from '@/hooks/useFollows';
+import { formatLiveMinute } from '@/lib/match-status';
 import { useLiveFixtures } from '@/hooks/useLiveFixtures';
 import { getTeamDisplayName } from '@/lib/utils/team-name';
 import { isLive, isScoredResult, presentMatchStatus } from '@/lib/match-status';
@@ -246,6 +247,7 @@ export function UpcomingCard({
   /** Competition line under the day (Home only; a competition page omits it). */
   kind?: string;
 }) {
+  const t = useTranslations('matchDetail');
   const day = (
     <LocalTime
       date={asDate(fixture.kickoffAt)}
@@ -310,8 +312,20 @@ export function UpcomingCard({
           </div>
         </div>
         <div className="when">
-          {isLive(fixture.statusCode) ? (
-            liveClock(fixture, locale)
+          {fixture.awaitingUpdate ? (
+            <>
+              {t('awaitingUpdate')}{' '}
+              {fixture.homeScore != null &&
+                fixture.awayScore != null &&
+                `${fixture.homeScore}–${fixture.awayScore}`}
+            </>
+          ) : isLive(fixture.statusCode) ? (
+            <>
+              {liveClock(fixture, locale)}{' '}
+              {fixture.homeScore != null &&
+                fixture.awayScore != null &&
+                `${fixture.homeScore}–${fixture.awayScore}`}
+            </>
           ) : isScoredResult(
               presentMatchStatus(fixture.statusCode, {
                 home: fixture.homeScore,
@@ -344,7 +358,7 @@ function liveClock(fixture: FixtureWithTeams, locale: Locale): string {
   if (fixture.statusCode === 'HT') {
     return locale === 'fr' ? 'MT' : locale === 'ar' ? 'استراحة' : 'HT';
   }
-  return 'LIVE';
+  return formatLiveMinute(fixture.minute, fixture.extraMinute, locale) ?? 'LIVE';
 }
 
 export function FeaturedMatch({
@@ -480,7 +494,7 @@ export function CompetitionMatchRow({
     home: fixture.homeScore,
     away: fixture.awayScore,
   });
-  const live = presented.kind === 'live';
+  const live = presented.kind === 'live' && !fixture.awaitingUpdate;
   const scoredFinish = isScoredResult(presented);
   const hasScore = fixture.homeScore != null && fixture.awayScore != null;
   const homeWon = scoredFinish && (fixture.homeScore ?? 0) > (fixture.awayScore ?? 0);
@@ -489,13 +503,13 @@ export function CompetitionMatchRow({
   const names = `${teamName(fixture.homeTeam, locale)} vs ${teamName(fixture.awayTeam, locale)}`;
 
   let clock: ReactNode;
-  if (presented.kind === 'live') {
+  if (fixture.awaitingUpdate) {
+    clock = t('awaitingUpdate');
+  } else if (presented.kind === 'live') {
     clock =
       fixture.statusCode === 'HT'
         ? t('halfTime')
-        : minute != null
-          ? `${minute}\u2032`
-          : t('live') || 'LIVE';
+        : (formatLiveMinute(minute ?? fixture.minute, fixture.extraMinute, locale) ?? t('live'));
   } else if (presented.kind === 'status') {
     clock = t(presented.labelKey);
   } else {
@@ -1094,19 +1108,14 @@ export function mapCards(rows: TopCardRow[], kind: 'yellow' | 'red') {
     }));
 }
 
-export function usePatchedFixtures(fixtures: FixtureWithTeams[]): FixtureWithTeams[] {
+export function usePatchedFixtures<T extends FixtureWithTeams>(fixtures: T[]): T[] {
   const livePatches = useLiveFixtures();
   return useMemo(() => {
     if (livePatches.size === 0) return fixtures;
     return fixtures.map((f) => {
       const p = livePatches.get(f.id);
-      if (!p) return f;
-      return {
-        ...f,
-        statusCode: p.statusCode ?? f.statusCode,
-        homeScore: p.homeScore ?? f.homeScore,
-        awayScore: p.awayScore ?? f.awayScore,
-      };
+      if (!p || (p.liveRevision ?? 0) < (f.liveRevision ?? 0)) return f;
+      return { ...f, ...p };
     });
   }, [fixtures, livePatches]);
 }
