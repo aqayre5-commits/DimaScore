@@ -1,17 +1,13 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db/client';
 import { getDataProvider } from '@/lib/data';
-import { verifyCronSecret } from '@/lib/cron/auth';
+import { observeCron } from '@/lib/ops/observe-cron';
 import { runLiveDetailsFallback } from '@/lib/ingestion/live-details-fallback';
 
 // Safety net for in-play match details. The Railway poller is primary; this catches
 // live fixtures it misses (lineups/events) and fetches lineups just before kickoff.
 // Staleness-gated, so it does ≈nothing when the poller is healthy.
-export async function GET(request: Request) {
-  if (!verifyCronSecret(request)) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
-
+export const GET = observeCron('live-details', async () => {
   try {
     const provider = getDataProvider();
     const result = await runLiveDetailsFallback(provider, db);
@@ -20,4 +16,4 @@ export async function GET(request: Request) {
     console.error('Cron live-details failed:', error);
     return NextResponse.json({ ok: false, error: 'Internal server error' }, { status: 500 });
   }
-}
+});

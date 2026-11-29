@@ -20,6 +20,7 @@ import {
   serial,
   bigserial,
   numeric,
+  check,
   index,
   uniqueIndex,
   unique,
@@ -571,3 +572,19 @@ export const userRoles = pgTable('user_roles', {
   userId: uuid('user_id').primaryKey(),
   role: text('role').notNull().default('user'), // 'user' | 'admin'
 });
+
+export const ingestionHeartbeats = pgTable(
+  'ingestion_heartbeats',
+  {
+    job: text('job').notNull(),
+    source: text('source').notNull(),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
+    completedAt: timestamp('completed_at', { withTimezone: true }).notNull(),
+    lastSuccessAt: timestamp('last_success_at', { withTimezone: true }),
+    outcome: text('outcome', { enum: ['ok', 'partial', 'failed'] }).notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.job, t.source] }),
+    check('ingestion_heartbeats_outcome_check', sql`${t.outcome} in ('ok', 'partial', 'failed')`),
+  ],
+);

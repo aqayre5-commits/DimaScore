@@ -1,3 +1,5 @@
+import { recordIngestionRun } from '@/lib/ops/ingestion-state';
+import { LIVE_JOB, LIVE_SOURCE } from '@/lib/ops/ingestion-policy';
 import { pollLiveFixtures } from './poller';
 import { getTotalCalls } from './quota';
 import { describePgError } from './guards';
@@ -19,8 +21,10 @@ async function main(): Promise<void> {
   console.log(`[${timestamp()}] live-poller starting`);
 
   while (running) {
+    const startedAt = new Date();
     try {
       const result = await pollLiveFixtures();
+      await recordIngestionRun(LIVE_JOB, LIVE_SOURCE, startedAt, result.degraded ? 'partial' : 'ok');
       const interval = result.trackedCount > 0 ? LIVE_INTERVAL_MS : IDLE_INTERVAL_MS;
 
       console.log(
@@ -29,6 +33,7 @@ async function main(): Promise<void> {
 
       await sleep(interval);
     } catch (err) {
+      await recordIngestionRun(LIVE_JOB, LIVE_SOURCE, startedAt, 'failed');
       console.error(`[${timestamp()}] poll error: ${describePgError(err)}`);
       await sleep(LIVE_INTERVAL_MS);
     }

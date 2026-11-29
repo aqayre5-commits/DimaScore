@@ -69,6 +69,11 @@ function fakeCaches() {
 }
 
 type Worker = {
+  scheduled: (
+    event: { cron: string },
+    env: { CRON_SECRET?: string },
+    ctx: { waitUntil: (p: Promise<unknown>) => void },
+  ) => Promise<void>;
   fetch: (
     req: Request,
     env: object,
@@ -183,5 +188,44 @@ describe('worker HTML edge cache', () => {
     }
     expect(origin.fetch).toHaveBeenCalledTimes(cases.length * 2);
     expect(fc.store.size).toBe(0);
+  });
+
+  it('strips scheduler provenance from public HTTP requests', async () => {
+    origin.fetch.mockResolvedValueOnce(new Response(null, { status: 401 }));
+    await get(worker, 'https://dimascore.ma/api/cron/live-details', {
+      'x-dimascore-scheduled': 'cloudflare-web',
+    });
+    const forwarded = origin.fetch.mock.calls[0][0] as Request;
+    expect(forwarded.headers.has('x-dimascore-scheduled')).toBe(false);
+  });
+
+  it('authenticates scheduled jobs and still runs the second job when the first fails', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    origin.fetch
+      .mockResolvedValueOnce(new Response('private upstream body', { status: 500 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    try {
+      await expect(
+        worker.scheduled(
+          { cron: '*/15 * * * *' },
+          { CRON_SECRET: 'test-cron-only' },
+          { waitUntil: () => {} },
+        ),
+      ).rejects.toThrow('1 scheduled ingestion dispatch(es) failed');
+      const requests = origin.fetch.mock.calls.map(([request]) => request as Request);
+      expect(requests.map((request) => new URL(request.url).pathname)).toEqual([
+        '/api/cron/fixture-details',
+        '/api/cron/live-details',
+      ]);
+      for (const request of requests) {
+        expect(request.headers.get('authorization')).toBe('Bearer test-cron-only');
+        expect(request.headers.get('x-dimascore-scheduled')).toBe('cloudflare-web');
+      }
+      expect(log).toHaveBeenCalledWith(
+        JSON.stringify({ event: 'ingestion_dispatch_failed', job: 'fixture-details', status: 500 }),
+      );
+    } finally {
+      log.mockRestore();
+    }
   });
 });

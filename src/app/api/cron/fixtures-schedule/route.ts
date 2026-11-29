@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db/client';
 import { getDataProvider } from '@/lib/data';
-import { verifyCronSecret } from '@/lib/cron/auth';
+import { observeCron } from '@/lib/ops/observe-cron';
 import { syncFixtures } from '@/lib/ingestion/fixtures';
 import { getCurrentSeasons } from '@/lib/db/queries';
 import { getIdleSeasonKeys, selectSeasonsToSync } from '@/lib/ingestion/idle-seasons';
@@ -14,11 +14,7 @@ import { getIdleSeasonKeys, selectSeasonsToSync } from '@/lib/ingestion/idle-sea
  */
 const TIME_BUDGET_MS = 10 * 60 * 1000;
 
-export async function GET(request: Request) {
-  if (!verifyCronSecret(request)) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
-
+export const GET = observeCron('fixtures-schedule', async () => {
   try {
     const provider = getDataProvider();
     const startedAt = Date.now();
@@ -78,4 +74,4 @@ export async function GET(request: Request) {
     console.error('Cron fixtures-schedule failed:', error);
     return NextResponse.json({ ok: false, error: message }, { status: 500 });
   }
-}
+});

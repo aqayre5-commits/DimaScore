@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db/client';
 import { getDataProvider } from '@/lib/data';
-import { verifyCronSecret } from '@/lib/cron/auth';
+import { observeCron } from '@/lib/ops/observe-cron';
 import { syncSquad } from '@/lib/ingestion/squads';
 import {
   runLeagueTransfers,
@@ -15,7 +15,7 @@ const DEFAULT_BATCH = 50;
 const THROTTLE_MS = 200;
 
 /**
- * Weekly squad refresh. Scheduled as the Sunday 04:00 London job
+ * Weekly squad refresh. Scheduled as the Sunday 04:00 UTC job
  * (`0 4 * * SUN` → /api/cron/squads-refresh in cf/worker.ts).
  * Also runs `runLeagueTransfers` in-process afterwards if time remains
  * inside the ~15-minute Cloudflare cron wall (60s margin). No new cron.
@@ -25,11 +25,7 @@ function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-export async function GET(request: Request) {
-  if (!verifyCronSecret(request)) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
-
+export const GET = observeCron('squads-refresh', async (request) => {
   const startedAt = Date.now();
   const deadline = startedAt + TRANSFER_CRON_WALL_MS - TRANSFER_CRON_MARGIN_MS;
 
@@ -74,7 +70,7 @@ export async function GET(request: Request) {
     const nextOffset = offset + batch;
     const hasMore = nextOffset < totalTeams;
 
-    // Chained onto the Sunday 04:00 London job (`0 4 * * SUN` → /api/cron/squads-refresh
+    // Chained onto the Sunday 04:00 UTC job (`0 4 * * SUN` → /api/cron/squads-refresh
     // in cf/worker.ts). Isolated; stops if the 15-minute wall (minus a 60s margin) is near.
     let transfers:
       | Awaited<ReturnType<typeof runLeagueTransfers>>
@@ -110,4 +106,4 @@ export async function GET(request: Request) {
     console.error('Cron squads-refresh failed:', error);
     return NextResponse.json({ ok: false, error: 'Internal server error' }, { status: 500 });
   }
-}
+});

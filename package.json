@@ -14,6 +14,7 @@
     "test:shirt-colours": "python3 tests/e2e/shirt-colours.spec.py",
     "seed": "tsx scripts/seed.ts",
     "seed:wc": "tsx scripts/seed-wc.ts",
+    "ops:watch-ingestion": "tsx scripts/watch-ingestion.ts",
     "worker:live-poller": "tsx --env-file=.env.local workers/live-poller/src/index.ts",
     "prepare": "husky",
     "cf:build": "DIMASCORE_TARGET=cloudflare CF_BUILD_NO_DB=1 NEXT_PUBLIC_BUILD_ID_SHA=$(git rev-parse --short HEAD) opennextjs-cloudflare build && node cf/patch-use-cache.mjs && node cf/patch-cookie.mjs",

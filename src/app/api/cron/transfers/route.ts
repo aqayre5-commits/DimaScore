@@ -13,7 +13,7 @@ import {
  * (Sunday 04:00 London / `0 4 * * SUN` in cf/worker.ts). Keep this route for
  * a manual run; do not register a new cron.
  *
- * Infra: not in vercel.json. Scheduled only via the Sunday squads-refresh job.
+ * Manual route. The Sunday squads-refresh job also syncs transfers.
  */
 export async function GET(request: Request) {
   if (!verifyCronSecret(request)) {

@@ -1,17 +1,13 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db/client';
 import { getDataProvider } from '@/lib/data';
-import { verifyCronSecret } from '@/lib/cron/auth';
+import { observeCron } from '@/lib/ops/observe-cron';
 import { syncTopScorers, syncTopAssists, syncTopYellowCards, syncTopRedCards } from '@/lib/ingestion/top-scorers';
 import { getCurrentSeasons } from '@/lib/db/queries';
 import { and, eq, inArray } from 'drizzle-orm';
 import * as schema from '@/lib/db/schema';
 
-export async function GET(request: Request) {
-  if (!verifyCronSecret(request)) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
-
+export const GET = observeCron('top-scorers', async () => {
   try {
     const provider = getDataProvider();
 
@@ -118,4 +114,4 @@ export async function GET(request: Request) {
     console.error('Cron top-scorers failed:', error);
     return NextResponse.json({ ok: false, error: 'Internal server error' }, { status: 500 });
   }
-}
+});

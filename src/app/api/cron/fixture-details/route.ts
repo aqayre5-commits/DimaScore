@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db/client';
 import { getDataProvider } from '@/lib/data';
-import { verifyCronSecret } from '@/lib/cron/auth';
+import { observeCron } from '@/lib/ops/observe-cron';
 import {
   syncFixtureDetailsBatch,
   getFixturesMissingDetails,
@@ -9,11 +9,7 @@ import {
   getScoredFixturesMissingEvents,
 } from '@/lib/ingestion/fixture-details';
 
-export async function GET(request: Request) {
-  if (!verifyCronSecret(request)) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
-
+export const GET = observeCron('fixture-details', async () => {
   try {
     const provider = getDataProvider();
     const missingDetails = await getFixturesMissingDetails(db, 50);
@@ -33,4 +29,4 @@ export async function GET(request: Request) {
     console.error('Cron fixture-details failed:', error);
     return NextResponse.json({ ok: false, error: 'Internal server error' }, { status: 500 });
   }
-}
+});

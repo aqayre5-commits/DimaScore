@@ -1,16 +1,12 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db/client';
 import { getDataProvider } from '@/lib/data';
-import { verifyCronSecret } from '@/lib/cron/auth';
+import { observeCron } from '@/lib/ops/observe-cron';
 import { syncStandings } from '@/lib/ingestion/standings';
 import { getCurrentSeasons } from '@/lib/db/queries';
 import { getIdleSeasonKeys, selectSeasonsToSync } from '@/lib/ingestion/idle-seasons';
 
-export async function GET(request: Request) {
-  if (!verifyCronSecret(request)) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
-
+export const GET = observeCron('standings', async () => {
   try {
     const provider = getDataProvider();
     const currentSeasons = await getCurrentSeasons(db);
@@ -55,4 +51,4 @@ export async function GET(request: Request) {
     console.error('Cron standings failed:', error);
     return NextResponse.json({ ok: false, error: message }, { status: 500 });
   }
-}
+});

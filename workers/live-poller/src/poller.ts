@@ -61,12 +61,13 @@ export interface PollResult {
   trackedCount: number;
   updatedCount: number;
   apiCalls: number;
+  degraded: boolean;
 }
 
 export async function pollLiveFixtures(): Promise<PollResult> {
   if (isQuotaExhausted()) {
     console.warn('[poller] Quota nearly exhausted, skipping poll');
-    return { liveCount: 0, trackedCount: 0, updatedCount: 0, apiCalls: 0 };
+    return { liveCount: 0, trackedCount: 0, updatedCount: 0, apiCalls: 0, degraded: true };
   }
 
   const provider = getDataProvider();
@@ -85,6 +86,7 @@ export async function pollLiveFixtures(): Promise<PollResult> {
   // Fire and forget: the loader never rejects and has its own cooldown, so it cannot block the tick.
   const missingIds = missingCompetitionIds(trackedLive, knownCompetitionIds);
   if (missingIds.length > 0) void autoLoadCompetitions(missingIds);
+  let degraded = newlySkipped.length > 0 || missingIds.length > 0;
   for (const f of newlySkipped) {
     console.warn(
       `  [skip] fixture=${f.id} competition=${f.league.id} is not in competitions; skipping (logged once)`,
@@ -93,7 +95,13 @@ export async function pollLiveFixtures(): Promise<PollResult> {
 
   if (liveFixtures.length === 0) {
     const { tickCalls } = resetTick();
-    return { liveCount: allLive.length, trackedCount: 0, updatedCount: 0, apiCalls: tickCalls };
+    return {
+      liveCount: allLive.length,
+      trackedCount: 0,
+      updatedCount: 0,
+      apiCalls: tickCalls,
+      degraded,
+    };
   }
 
   const fixtureIds = liveFixtures.map((f) => f.id);
@@ -151,7 +159,10 @@ export async function pollLiveFixtures(): Promise<PollResult> {
     const deltaChanges = new Map(deltas.map((d) => [d.fixtureId, d.changes]));
     const now = Date.now();
     for (const f of liveFixtures) {
-      if (isQuotaExhausted()) break;
+      if (isQuotaExhausted()) {
+        degraded = true;
+        break;
+      }
       const cov = resolveCov(f.league.id, f.league.season);
       if (!cov) continue;
       const wantLineups = cov.lineups && !hasCompleteKits.has(f.id);
@@ -182,6 +193,7 @@ export async function pollLiveFixtures(): Promise<PollResult> {
           `  [details] fixture=${f.id} events=${counts.events} lineups=${counts.lineups} stats=${counts.statistics}`,
         );
       } catch (err) {
+        degraded = true;
         console.error(
           `  [details] fixture=${f.id} failed:`,
           err instanceof Error ? err.message : err,
@@ -197,6 +209,7 @@ export async function pollLiveFixtures(): Promise<PollResult> {
       trackedCount: liveFixtures.length,
       updatedCount: 0,
       apiCalls: tickCalls,
+      degraded,
     };
   }
 
@@ -230,6 +243,7 @@ export async function pollLiveFixtures(): Promise<PollResult> {
           },
         });
     } catch (upsertErr) {
+      degraded = true;
       // One bad row must not abort the tick: log the Postgres reason and move on to the next delta.
       console.error(
         `  [upsert] fixture=${delta.fixtureId} competition=${fixture.league.id} failed: ${describePgError(upsertErr)}`,
@@ -272,6 +286,7 @@ export async function pollLiveFixtures(): Promise<PollResult> {
           `  [ft-details] fixture=${delta.fixtureId} events=${counts.events} lineups=${counts.lineups} stats=${counts.statistics}`,
         );
       } catch (err) {
+        degraded = true;
         console.error(
           `  [ft-details] fixture=${delta.fixtureId} failed:`,
           err instanceof Error ? err.message : err,
@@ -286,5 +301,6 @@ export async function pollLiveFixtures(): Promise<PollResult> {
     trackedCount: liveFixtures.length,
     updatedCount: upserted,
     apiCalls: tickCalls,
+    degraded,
   };
 }

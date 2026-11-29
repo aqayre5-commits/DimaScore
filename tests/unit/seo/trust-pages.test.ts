@@ -6,6 +6,7 @@ import { buildAboutPageGraph } from '@/lib/seo/about-jsonld';
 import { execSync } from 'node:child_process';
 import { buildFounder, buildOrganization } from '@/lib/seo/jsonld';
 import { routing } from '@/lib/i18n/routing';
+import { scheduledJobs } from '@/lib/ops/ingestion-policy';
 
 // About, privacy and cookie copy (Revamp R7) states facts about the code. These tests pin each fact
 // to its source, so changing the behaviour without changing the copy (or the reverse) fails here.
@@ -140,14 +141,10 @@ describe('facts the copy relies on', () => {
 
   it('refresh cadence: live 15 s; fixtures and standings 30 min; scorers daily; squads weekly', () => {
     expect(read('workers/live-poller/src/index.ts')).toMatch(/LIVE_INTERVAL_MS = 15_000/);
-    const crons = (
-      JSON.parse(read('vercel.json')) as { crons: { path: string; schedule: string }[] }
-    ).crons;
-    const at = (p: string) => crons.find((c) => c.path === `/api/cron/${p}`)?.schedule;
-    expect(at('fixtures-schedule')).toBe('0,30 * * * *');
-    expect(at('standings')).toBe('15,45 * * * *');
-    expect(at('top-scorers')).toMatch(/^\d+ \d+ \* \* \*$/);
-    expect(at('squads-refresh')).toMatch(/^\d+ \d+ \* \* \d$/);
+    expect(scheduledJobs['fixtures-schedule'].cron).toBe('0,30 * * * *');
+    expect(scheduledJobs.standings.cron).toBe('15,45 * * * *');
+    expect(scheduledJobs['top-scorers'].cron).toBe('0 5 * * *');
+    expect(scheduledJobs['squads-refresh'].cron).toBe('0 4 * * SUN');
   });
 });
 

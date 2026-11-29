@@ -7,7 +7,7 @@ import { syncRoundNumbers } from '@/lib/ingestion/rounds-sync';
  * Fills fixtures.round_number for rows the expanded parser can now score
  * (e.g. "Knockout Round Play-offs"). No paid API call.
  *
- * Infra: register this route after deploy (daily is enough). Not in vercel.json.
+ * Manual route. Scheduled reference-data sync also handles rounds.
  */
 export async function GET(request: Request) {
   if (!verifyCronSecret(request)) {
