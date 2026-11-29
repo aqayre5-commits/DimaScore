@@ -14,13 +14,15 @@ import { join } from 'node:path';
 
 const root = '.open-next/server-functions/default';
 const marker = 'registering as cross-request invocation leader';
-// minified:   let f3=T2&&!0;try{for(;S3===void 0;){let d5,e3=f3?void 0:
-//             let f=T&&!0;try{for(;void 0===S;){let d,e=f?void 0:
-const minified = /let ([\w$]+)=[\w$]+&&!0;(try\{for\(;(?:[\w$]+===void 0|void 0===[\w$]+);\)\{let [\w$]+,[\w$]+=\1\?void 0:)/g;
-// unminified: const skipCrossRequestDedupe = isPrivate && !process.env.__NEXT_DEV_SERVER;
-const plain = /const skipCrossRequestDedupe = isPrivate && !process\.env\.__NEXT_DEV_SERVER;/g;
-// already patched (re-run of the script on the same output)
-const done = /let ([\w$]+)=!0;try\{for\(;(?:[\w$]+===void 0|void 0===[\w$]+);\)\{let [\w$]+,[\w$]+=\1\?void 0:|const skipCrossRequestDedupe = true;/;
+// Next 16.4 also skips draft-mode requests and declares another variable before the lookup.
+// Match the flag only when the next loop uses that exact variable to guard its lookup.
+const minified =
+  /let ([\w$]+)=[\w$]+&&!0(?:\|\|[\w$]+\.isDraftMode)?;(try\{for\(;(?:[\w$]+===void 0|void 0===[\w$]+);\)\{let (?:[\w$]+,)+[\w$]+=\1\?void 0:)/g;
+const plain =
+  /const skipCrossRequestDedupe = isPrivate && !process\.env\.__NEXT_DEV_SERVER(?: \|\| workStore\.isDraftMode)?;/g;
+// Already patched (re-run of the script on the same output).
+const done =
+  /let ([\w$]+)=!0;try\{for\(;(?:[\w$]+===void 0|void 0===[\w$]+);\)\{let (?:[\w$]+,)+[\w$]+=\1\?void 0:|const skipCrossRequestDedupe = true;/;
 
 function* walk(dir) {
   for (const name of readdirSync(dir)) {
@@ -50,15 +52,21 @@ for (const file of walk(root)) {
     continue;
   }
   if (n === 0) {
-    console.error(`[patch-use-cache] ${file}: cross-request dedupe code not found; refusing to build`);
+    console.error(
+      `[patch-use-cache] ${file}: cross-request dedupe code not found; refusing to build`,
+    );
     process.exit(1);
   }
   writeFileSync(file, out);
   patched += n;
-  console.log(`[patch-use-cache] ${file}: disabled cross-request "use cache" sharing (${n} site${n > 1 ? 's' : ''})`);
+  console.log(
+    `[patch-use-cache] ${file}: disabled cross-request "use cache" sharing (${n} site${n > 1 ? 's' : ''})`,
+  );
 }
 if (files === 0) {
-  console.error('[patch-use-cache] no bundled "use cache" wrapper found under ' + root + '; refusing to build');
+  console.error(
+    '[patch-use-cache] no bundled "use cache" wrapper found under ' + root + '; refusing to build',
+  );
   process.exit(1);
 }
 console.log(`[patch-use-cache] done: ${patched} site(s) in ${files} file(s)`);

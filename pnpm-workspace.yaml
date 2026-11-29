@@ -6,14 +6,11 @@ allowBuilds:
   sharp: false
   unrs-resolver: false
   workerd: true
-minimumReleaseAgeExclude:
-  - '@next/env@16.3.7'
-  - '@next/swc-darwin-arm64@16.3.7'
-  - '@next/swc-darwin-x64@16.3.7'
-  - '@next/swc-linux-arm64-gnu@16.3.7'
-  - '@next/swc-linux-arm64-musl@16.3.7'
-  - '@next/swc-linux-x64-gnu@16.3.7'
-  - '@next/swc-linux-x64-musl@16.3.7'
-  - '@next/swc-win32-arm64-msvc@16.3.7'
-  - '@next/swc-win32-x64-msvc@16.3.7'
-  - next@16.3.7
+overrides:
+  '@babel/core@^7': 7.29.16
+  browserslist@^4: 4.28.7
+  'next>baseline-browser-mapping': 2.11.0
+  source-map-js@^1: 1.2.4
+  'express>body-parser': 2.4.0
+  'express>proxy-addr': 2.0.8
+  'body-parser>qs': 6.16.1

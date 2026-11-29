@@ -41,6 +41,8 @@ const nextConfig: NextConfig = {
       process.env.VERCEL_GIT_COMMIT_SHA || process.env.NEXT_PUBLIC_BUILD_ID_SHA || 'dev',
   },
   cacheComponents: true,
+  // Preserve the existing link prefetch behavior during the Next.js upgrade.
+  partialPrefetching: false,
   cacheLife: {
     match: { revalidate: 30, expire: 3600 },
     // Shared league-season lookup — short so AR/EN/FR static routes cannot pin a finished year.
