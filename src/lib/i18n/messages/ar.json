@@ -281,6 +281,10 @@
     "rank": "#",
     "noResults": "لم يتم العثور على دول",
     "matchOfDay": "مباراة اليوم",
+    "featuredMatchNotice": {
+      "varGoalDisallowed": "هدف ملغى",
+      "varPenaltyAwarded": "ركلة جزاء مُحتسبة"
+    },
     "nextBigMatches": "أبرز المباريات القادمة",
     "tagAtlasLions": "أسود الأطلس",
     "tagAtlasClub": "نادٍ مغربي",

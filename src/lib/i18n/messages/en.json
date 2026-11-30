@@ -281,6 +281,10 @@
     "rank": "#",
     "noResults": "No countries found",
     "matchOfDay": "Match of the day",
+    "featuredMatchNotice": {
+      "varGoalDisallowed": "Goal disallowed",
+      "varPenaltyAwarded": "Penalty awarded"
+    },
     "nextBigMatches": "Next big matches",
     "tagAtlasLions": "Atlas Lions",
     "tagAtlasClub": "Atlas club",

@@ -22,6 +22,7 @@ import {
   UpcomingCard,
 } from '@/components/league/template/CompetitionBits';
 import { StagePicker } from '@/components/league/template/StagePicker';
+import { FeaturedMatchNotice } from './FeaturedMatchNotice';
 import {
   filterHome,
   groupByCompetition,
@@ -163,7 +164,10 @@ function Hero({
     fixture.statusCode === 'HT' ? (
       labels.halfTime
     ) : fixture.minute != null ? (
-      `${labels.liveTag} ${formatLiveMinute(fixture.minute, fixture.extraMinute, locale)}`
+      <>
+        {labels.liveTag}{' '}
+        <bdi dir="ltr">{formatLiveMinute(fixture.minute, fixture.extraMinute, locale)}</bdi>
+      </>
     ) : (
       labels.liveTag
     )
@@ -209,13 +213,21 @@ function Hero({
   return (
     <article className="hero">
       <div className="herotop">
-        {comp?.href ? (
-          <IntentLink href={comp.href} className="league-title">
-            {comp.name}
-          </IntentLink>
-        ) : (
-          <span className="league-title">{comp?.name}</span>
-        )}
+        <div className="hero-competition">
+          {comp?.href ? (
+            <IntentLink href={comp.href} className="league-title">
+              {comp.name}
+            </IntentLink>
+          ) : (
+            <span className="league-title">{comp?.name}</span>
+          )}
+          {round && (
+            <span className="hero-round">
+              {comp?.name && <span aria-hidden="true">·</span>}
+              <bdi>{round}</bdi>
+            </span>
+          )}
+        </div>
         <span className={`live-tag${live && !fixture.awaitingUpdate ? '' : ' neutral'}`}>
           {tag}
         </span>
@@ -238,7 +250,7 @@ function Hero({
         {team('away')}
       </div>
       <div className="herobottom">
-        <span className="event">{round}</span>
+        <FeaturedMatchNotice key={fixture.id} fixture={fixture} locale={locale} />
         <MatchLink
           matchId={String(fixture.id)}
           href={href}

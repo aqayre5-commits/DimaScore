@@ -281,6 +281,10 @@
     "rank": "#",
     "noResults": "Aucun pays trouvé",
     "matchOfDay": "Match du jour",
+    "featuredMatchNotice": {
+      "varGoalDisallowed": "But annulé",
+      "varPenaltyAwarded": "Penalty accordé"
+    },
     "nextBigMatches": "Prochains grands matchs",
     "tagAtlasLions": "Lions de l'Atlas",
     "tagAtlasClub": "Club marocain",

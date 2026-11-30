@@ -11,6 +11,8 @@ export interface HomeFixture extends FixtureWithTeams {
   competitionId: number;
   seasonYear: number;
   minute: number | null;
+  scoreRevision?: number;
+  eventsRevision?: number;
 }
 
 export interface HomeCompetition {

@@ -106,6 +106,9 @@
   justify-content: space-between;
   gap: 8px;
 }
+.mc .ds-home .herotop {
+  align-items: baseline;
+}
 .mc .ds-home .league-title {
   font-weight: 760;
   letter-spacing: -0.04em;
@@ -113,7 +116,23 @@
   line-height: 1.25;
   min-width: 0;
 }
+.mc .ds-home .hero-competition {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.12em 0.4em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mc .ds-home .hero-round {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4em;
+  color: var(--muted);
+  font-size: clamp(12px, 1.15vw, 17px);
+}
 .mc .ds-home .live-tag {
+  flex-shrink: 0;
   color: var(--green);
   font-weight: 760;
   letter-spacing: -0.03em;
@@ -127,7 +146,8 @@
 .mc .ds-home .herocore {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
+  align-content: center;
+  align-items: start;
   gap: 8px;
   text-align: center;
   padding: 20px 4px 23px;
@@ -146,11 +166,14 @@
   letter-spacing: -0.04em;
   line-height: 1.18;
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 /* The digits follow the teams — home score beside the home team, mirrored in Arabic. */
 .mc .ds-home .bigscore {
   display: inline-flex;
+  align-items: center;
   justify-content: center;
+  min-block-size: var(--crest);
   gap: 0.12em;
   font-size: clamp(50px, 4.4vw, 71px);
   font-weight: 780;
@@ -164,13 +187,27 @@
   min-height: 58px;
   font-size: var(--row-size);
 }
-.mc .ds-home .event {
+.mc .ds-home .hero-events {
   display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 12px;
-  letter-spacing: -0.025em;
+  align-items: center;
+  gap: 0.4em;
+  min-width: 0;
+  font-size: clamp(12px, 1.15vw, 17px);
+  line-height: 1.3;
+  font-weight: 620;
+  overflow-wrap: anywhere;
+}
+.mc .ds-home .hero-event-icon {
+  flex: none;
+}
+.mc .ds-home .hero-event-minute {
   color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.mc .ds-home .herobottom > .link {
+  flex-shrink: 0;
+  margin-inline-start: auto;
 }
 .mc .ds-home .link {
   display: inline-flex;
@@ -397,9 +434,6 @@
   .mc .ds-home .herobottom {
     font-size: 13px;
     min-height: 40px;
-  }
-  .mc .ds-home .event {
-    gap: 8px;
   }
   .mc .ds-home .soon .upgrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
