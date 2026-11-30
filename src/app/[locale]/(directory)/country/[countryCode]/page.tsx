@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
-import { CountryDirectoryPage, countryDirectoryMetadata } from '@/components/directory/CountryDirectoryPage';
+import { CountryDirectoryPage } from '@/components/directory/CountryDirectoryPage';
+import { countryDirectoryMetadata } from '@/lib/seo/country-directory-metadata';
 import { getDirectoryCountry } from '@/lib/directory/country';
 import { requireLocale } from '@/lib/i18n/require-locale';
 import type { CountryDirectoryQuery } from '@/lib/seo/country-directory-url';

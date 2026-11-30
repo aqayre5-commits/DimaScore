@@ -6,6 +6,7 @@ import {
   countryDirectorySelection,
   countryDirectoryView,
   normalizeCountryDirectoryCode,
+  isCountryDirectoryPath,
 } from '@/lib/seo/country-directory-url';
 
 describe('country directory paths', () => {
@@ -21,6 +22,15 @@ describe('country directory paths', () => {
     expect(normalizeCountryDirectoryCode('GB-CAN')).toBeNull();
     expect(normalizeCountryDirectoryCode('FR/DE')).toBeNull();
     expect(() => countryDirectoryPath('en', '../fr')).toThrow(RangeError);
+  });
+
+  it('recognizes each directory pathname for intent-only chrome links', () => {
+    expect(['/en/countries', '/fr/edition/maroc', '/ar/country/fr/', '/en/country/gb-eng'].every(
+      isCountryDirectoryPath,
+    )).toBe(true);
+    expect(['/en', '/en/competition/france/ligue-1', '/en/edition/autre', '/en/country/fr/teams'].some(
+      isCountryDirectoryPath,
+    )).toBe(false);
   });
 
   it('builds the same shareable Matches controls on every country path', () => {

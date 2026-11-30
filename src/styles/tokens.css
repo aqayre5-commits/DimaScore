@@ -97,6 +97,6 @@
 
   /* Fonts */
   --font-sans: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
-  --font-arabic: 'IBM Plex Sans Arabic', ui-sans-serif, system-ui, sans-serif;
+  --font-arabic: var(--font-noto-kufi-arabic, system-ui, sans-serif);
   --font-display: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
 }

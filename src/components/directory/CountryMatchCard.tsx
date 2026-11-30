@@ -1,0 +1,161 @@
+import Link from 'next/link';
+import { useTranslations } from 'next-intl';
+import { MatchLink } from '@/components/shared/MatchLink';
+import { TeamMark } from '@/components/shared/TeamMark';
+import { editionYearLabel } from '@/lib/competitions/group-stage';
+import type { CountryDirectoryFixture } from '@/lib/directory/country';
+import type { Locale } from '@/lib/i18n/config';
+import { localizeRound } from '@/lib/i18n/feed-labels';
+import { flagImageSrc } from '@/lib/logos/flag-src';
+import { previewFromFixtureRow } from '@/lib/match-header-preview';
+import { formatLiveMinute, presentMatchStatus, SCORED_STATUSES_ARRAY } from '@/lib/match-status';
+import { matchHref } from '@/lib/seo/match-slug';
+import { getTeamDisplayName } from '@/lib/utils/team-name';
+
+export const countryMatchLocale = { en: 'en-GB', fr: 'fr-FR', ar: 'ar-MA' } satisfies Record<Locale, string>;
+
+const FULL_TIME = { en: 'FT', fr: 'TER', ar: 'نهاية' } satisfies Record<Locale, string>;
+const SCORED = new Set<string>(SCORED_STATUSES_ARRAY);
+
+export function CountryMatchChevron() {
+  return (
+    <svg className="country-match-chevron" viewBox="0 0 20 20" aria-hidden="true">
+      <path d="m7 4 6 6-6 6" fill="none" stroke="currentColor" strokeWidth="1.7" />
+    </svg>
+  );
+}
+
+export function CountryCompetitionLine({
+  fixture,
+  locale,
+  squadLabel,
+}: {
+  fixture: CountryDirectoryFixture;
+  locale: Locale;
+  squadLabel?: string;
+}) {
+  const round = fixture.round ? localizeRound(fixture.round, locale) : null;
+  const edition = editionYearLabel(fixture.competitionId, fixture.seasonYear);
+
+  return (
+    <div className="country-comp-line">
+      {fixture.competitionHref ? (
+        <Link href={fixture.competitionHref} prefetch={false}>
+          {fixture.competitionLabel}
+        </Link>
+      ) : (
+        <strong>{fixture.competitionLabel}</strong>
+      )}
+      <bdi>{Number(edition).toLocaleString(countryMatchLocale[locale], { useGrouping: false })}</bdi>
+      {round && <span>{round}</span>}
+      {squadLabel && <bdi className="country-match-squad">{squadLabel}</bdi>}
+    </div>
+  );
+}
+
+export function CountryDirectoryMatchCard({
+  fixture,
+  locale,
+}: {
+  fixture: CountryDirectoryFixture;
+  locale: Locale;
+}) {
+  const t = useTranslations('matchDetail');
+  const score = { home: fixture.homeScore, away: fixture.awayScore };
+  const statusCode = fixture.statusCode.toUpperCase();
+  const display = presentMatchStatus(statusCode, score);
+  const knownScore = score.home != null && score.away != null;
+  const showShootout =
+    knownScore &&
+    statusCode === 'PEN' &&
+    fixture.homeScorePen != null &&
+    fixture.awayScorePen != null;
+  const kickoff =
+    statusCode === 'NS' && display.kind === 'scheduled' && !fixture.awaitingUpdate
+      ? fixture.localKickoff
+      : null;
+  let status = kickoff ?? t('tbd');
+  if (fixture.awaitingUpdate || (!knownScore && SCORED.has(statusCode))) {
+    status = t('awaitingUpdate');
+  } else if (display.kind === 'live') {
+    status =
+      statusCode === 'HT' || statusCode === 'BT'
+        ? t('halfTime')
+        : statusCode === 'P'
+          ? t('penalties')
+          : (formatLiveMinute(fixture.minute, fixture.extraMinute, countryMatchLocale[locale]) ?? t('live'));
+  } else if (display.kind === 'status') {
+    status = display.labelKey === 'fullTime' ? FULL_TIME[locale] : t(display.labelKey);
+  }
+
+  const teams = [
+    { key: 'home', team: fixture.homeTeam, goals: score.home, pens: fixture.homeScorePen },
+    { key: 'away', team: fixture.awayTeam, goals: score.away, pens: fixture.awayScorePen },
+  ].map((side) => ({
+    ...side,
+    label: getTeamDisplayName(side.team, locale),
+    mark:
+      side.team?.countryCode === 'MA' && side.team.isNational
+        ? '/flags/ma.svg'
+        : flagImageSrc(side.team ?? {}),
+  }));
+  const accessibleStatus = display.kind === 'status' ? t(display.labelKey) : status;
+  const accessibleScore = teams
+    .map(({ label, goals, pens }) =>
+      [label, knownScore ? goals : null, showShootout ? `(${pens})` : null]
+        .filter((part) => part != null)
+        .join(' '),
+    )
+    .join(' · ');
+
+  return (
+    <MatchLink
+      href={matchHref(locale, {
+        id: fixture.id,
+        homeSlug: fixture.homeTeam?.slug,
+        awaySlug: fixture.awayTeam?.slug,
+      })}
+      matchId={String(fixture.id)}
+      preview={previewFromFixtureRow({
+        ...fixture,
+        competition: { name: fixture.competition.name, slug: fixture.competition.slug },
+      })}
+      className="country-match-card"
+      ariaLabel={`${accessibleStatus} · ${accessibleScore}`}
+    >
+      <span
+        className={`country-kick${display.kind === 'live' && !fixture.awaitingUpdate ? ' is-live' : ''}`}
+      >
+        {kickoff ? (
+          <time dateTime={fixture.kickoffAt.toISOString()}>
+            <bdi>{kickoff}</bdi>
+          </time>
+        ) : (
+          <bdi>{status}</bdi>
+        )}
+      </span>
+      <span className="country-game-teams">
+        {teams.map(({ key, label, goals, pens, mark }) => (
+          <span className="country-game-team" key={key}>
+            <TeamMark
+              className="country-team-mark"
+              size={21}
+              src={mark}
+              status={mark ? 'ok' : 'missing'}
+              isNational={false}
+              name={label}
+            />
+            <bdi className="country-match-team-name">{label}</bdi>
+            {knownScore && (
+              <bdi className="country-score">
+                {goals?.toLocaleString(countryMatchLocale[locale])}
+                {showShootout && <small> ({pens?.toLocaleString(countryMatchLocale[locale])})</small>}
+              </bdi>
+            )}
+          </span>
+        ))}
+      </span>
+      <CountryMatchChevron />
+    </MatchLink>
+  );
+}

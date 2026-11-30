@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
+import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -14,11 +15,18 @@ import {
   buildCompetitionHref,
 } from '@/lib/constants/competitions-mega-menu';
 import { SearchTrigger } from './SearchTrigger';
-import { LangSwitcher } from './LangSwitcher';
+import { DesktopLangSwitcher } from './DesktopLangSwitcher';
 import { ThemeToggle } from './ThemeToggle';
 import { MobileDrawer } from './MobileDrawer';
-import { MobileCompetitionPicker } from './MobileCompetitionPicker';
 import { IntentLink } from '@/components/shared/IntentLink';
+import { isCountryDirectoryPath } from '@/lib/seo/country-directory-url';
+
+const MobileCompetitionPicker = dynamic(() =>
+  import('./MobileCompetitionPicker').then((module) => module.MobileCompetitionPicker),
+);
+
+/** Pages that register a competition context. */
+const PICKER_PATH = /^\/(?:[a-z]{2}\/?)?$|^\/(?:[a-z]{2}\/)?(?:match|competition)\//;
 
 function MoreMegaMenu({ locale, onClose }: { locale: Locale; onClose: () => void }) {
   const t = useTranslations('megaMenu');
@@ -72,6 +80,7 @@ export function Topbar() {
   const tTopNav = useTranslations('topNav');
   const locale = useLocale() as Locale;
   const pathname = usePathname();
+  const DestinationLink = isCountryDirectoryPath(pathname) ? IntentLink : Link;
   const [moreOpen, setMoreOpen] = useState(false);
   const topNavEntries = getTopNavEntries();
 
@@ -87,7 +96,7 @@ export function Topbar() {
         </div>
 
         {/* Logo */}
-        <Link href={`/${locale}`} className="me-3 inline-flex items-center gap-2 text-lg font-bold">
+        <DestinationLink href={`/${locale}`} className="me-3 inline-flex items-center gap-2 text-lg font-bold">
           <Image
             src="/master-logo-transparent.png"
             alt=""
@@ -100,7 +109,7 @@ export function Topbar() {
             <span className="text-brand-green">Dima</span>
             <span className="text-brand-red">Score</span>
           </span>
-        </Link>
+        </DestinationLink>
 
         {/* Desktop nav — 11 direct competition links + More */}
         <div className="hidden items-center gap-0 lg:flex">
@@ -147,12 +156,12 @@ export function Topbar() {
           </Link>
 
           {/* Following — personalized matches (Your matches group on the homepage). */}
-          <Link
+          <DestinationLink
             href={`/${locale}#matches`}
             className="rounded-md px-2 py-1.5 text-xs font-medium text-text-secondary transition-colors hover:text-accent-azure-ink"
           >
             {t('following')}
-          </Link>
+          </DestinationLink>
         </div>
 
         {/* Spacer */}
@@ -161,10 +170,10 @@ export function Topbar() {
         {/* Right actions */}
         <div className="flex items-center gap-1">
           {/* Mobile only: competition picker (template top bar "PL ▾"); match/competition pages. */}
-          <MobileCompetitionPicker />
+          {PICKER_PATH.test(pathname) && <MobileCompetitionPicker />}
           <SearchTrigger />
           <div className="hidden items-center gap-1 md:flex">
-            <LangSwitcher />
+            <DesktopLangSwitcher />
             <ThemeToggle />
           </div>
         </div>

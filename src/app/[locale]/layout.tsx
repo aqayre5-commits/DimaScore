@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { IBM_Plex_Sans, IBM_Plex_Sans_Arabic } from 'next/font/google';
-import { NextIntlClientProvider } from 'next-intl';
+import { latinFontStyle } from './latin-font';
 import { setRequestLocale } from 'next-intl/server';
 import { requireLocale } from '@/lib/i18n/require-locale';
 import { locales, isRtl } from '@/lib/i18n/config';
@@ -8,26 +7,29 @@ import type { Locale } from '@/lib/i18n/config';
 import { BASE_URL } from '@/lib/constants/site';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { buildGraph, buildOrganization, buildWebSite } from '@/lib/seo/jsonld';
-import { pickClientMessages } from '@/lib/i18n/client-messages';
-import '../globals.css';
 
-const ibmPlexSans = IBM_Plex_Sans({
-  variable: '--font-ibm-plex-sans',
-  subsets: ['latin'],
-  display: 'swap',
-  preload: false,
-});
-
-const ibmPlexSansArabic = IBM_Plex_Sans_Arabic({
-  variable: '--font-ibm-plex-arabic',
-  // Two static faces keep Arabic body and emphasis readable without a download
-  // per intermediate UI weight. Latin Plex Sans is variable.
-  weight: ['400', '700'],
-  subsets: ['arabic'],
-  display: 'swap',
-  // Only used on the Arabic locale — don't preload it on en/fr pages.
-  preload: false,
-});
+// iDeen's regular Arabic face. The browser synthesizes emphasis from this one file.
+const arabicFont = '/fonts/noto-kufi-arabic/notokufiarabic-400.woff2';
+const arabicCoreFont = '/fonts/noto-kufi-arabic/notokufiarabic-400-core.woff2';
+const arabicFontStyle = `
+  @font-face {
+    font-family: "Noto Kufi Arabic Core";
+    src: url("${arabicCoreFont}") format("woff2");
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    unicode-range: U+0020, U+00A0, U+0600-06FF, U+200C-200E, U+2010-2011, U+204F, U+2E41;
+  }
+  @font-face {
+    font-family: "Noto Kufi Arabic";
+    src: url("${arabicFont}") format("woff2");
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    unicode-range: U+0750-077F, U+0870-08FF, U+FB50-FDFF, U+FE70-FEFC;
+  }
+  html { --font-noto-kufi-arabic: "Noto Kufi Arabic Core", "Noto Kufi Arabic", system-ui, sans-serif; }
+`;
 
 export function generateStaticParams() {
   return locales.map((locale) => ({ locale }));
@@ -124,22 +126,26 @@ export default async function LocaleLayout({
   const dir = isRtl(typedLocale) ? 'rtl' : 'ltr';
   const fontClass =
     typedLocale === 'ar'
-      ? `${ibmPlexSansArabic.variable} font-[family-name:var(--font-ibm-plex-arabic)]`
-      : `${ibmPlexSans.variable} font-[family-name:var(--font-ibm-plex-sans)]`;
-
-  // Only the namespaces client components read (see client-messages.ts) go into the payload.
-  const messages = pickClientMessages((await import(`@/lib/i18n/messages/${locale}.json`)).default);
+      ? 'font-[family-name:var(--font-arabic)]'
+      : 'font-[family-name:var(--font-ibm-plex-sans)]';
 
   return (
     <html
       lang={locale}
       dir={dir}
-      className={`${ibmPlexSans.variable} ${ibmPlexSansArabic.variable} h-full antialiased`}
+      className="h-full antialiased"
       suppressHydrationWarning
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <style dangerouslySetInnerHTML={{ __html: themeBootStyle }} />
+        {typedLocale === 'ar' && (
+          <>
+            <link rel="preload" href={arabicCoreFont} as="font" type="font/woff2" crossOrigin="anonymous" />
+            <style dangerouslySetInnerHTML={{ __html: arabicFontStyle }} />
+          </>
+        )}
+        {typedLocale !== 'ar' && <style dangerouslySetInnerHTML={{ __html: latinFontStyle }} />}
         <link rel="preconnect" href="https://media.api-sports.io" />
         <link rel="dns-prefetch" href="https://media.api-sports.io" />
       </head>
@@ -147,9 +153,7 @@ export default async function LocaleLayout({
         className={`${fontClass} flex min-h-full flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))] text-text-primary md:pb-0`}
       >
         <JsonLd graph={buildGraph(buildOrganization(baseUrl), buildWebSite(baseUrl, locale))} />
-        <NextIntlClientProvider locale={locale} messages={messages}>
-          {children}
-        </NextIntlClientProvider>
+        {children}
       </body>
     </html>
   );

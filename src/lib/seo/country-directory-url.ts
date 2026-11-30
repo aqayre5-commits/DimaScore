@@ -21,6 +21,11 @@ export function countriesDirectoryPath(locale: Locale): string {
   return `/${locale}/countries`;
 }
 
+/** True for the localized index and the canonical country detail routes. */
+export function isCountryDirectoryPath(pathname: string): boolean {
+  return /^\/(?:en|fr|ar)\/(?:countries|edition\/maroc|country\/(?:[a-z]{2}|gb-(?:eng|sct|wls|nir)))\/?$/.test(pathname);
+}
+
 export function countryDirectoryPath(locale: Locale, countryCode: string): string {
   const code = normalizeCountryDirectoryCode(countryCode);
   if (!code) throw new RangeError('Invalid football country code');

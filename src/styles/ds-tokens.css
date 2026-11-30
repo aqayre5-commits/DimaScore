@@ -103,7 +103,7 @@ html, body {
 }
 
 [dir='rtl'] :is(.mc, .pl) {
-  --font: var(--mc-font), var(--font-ibm-plex-arabic), Arial, sans-serif;
+  --font: var(--mc-font), var(--font-arabic), Arial, sans-serif;
 }
 
 @media (max-width: 359px) {

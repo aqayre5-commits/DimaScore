@@ -3,7 +3,12 @@ import type { CountryDirectoryFixture } from './country';
 
 const liveCodes = new Set<string>(LIVE_CODES_ARRAY);
 
-export function countryResult(fixture: CountryDirectoryFixture): boolean {
+type HighlightCandidate = Pick<
+  CountryDirectoryFixture,
+  'kickoffAt' | 'statusCode' | 'homeScore' | 'awayScore'
+>;
+
+export function countryResult(fixture: HighlightCandidate): boolean {
   return isScoredResult(presentMatchStatus(fixture.statusCode, {
     home: fixture.homeScore,
     away: fixture.awayScore,
@@ -30,7 +35,7 @@ export function countryHighlights(fixtures: CountryDirectoryFixture[], now: numb
   } as const;
 }
 
-export function countryHighlightCandidates(fixtures: CountryDirectoryFixture[], now: number) {
+export function countryHighlightCandidates<T extends HighlightCandidate>(fixtures: T[], now: number) {
   const byKickoff = [...fixtures].sort((a, b) => Number(a.kickoffAt) - Number(b.kickoffAt));
   return [
     ...byKickoff.filter((fixture) => liveCodes.has(fixture.statusCode)),

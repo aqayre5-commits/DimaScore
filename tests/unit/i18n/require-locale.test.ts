@@ -41,8 +41,12 @@ describe('FIFA ranking resolver with an invalid locale tag', () => {
 });
 
 describe('[locale] route entry points validate the locale before using it', () => {
-  const root = path.resolve(__dirname, '../../../src/app/[locale]');
-  const files = ['layout.tsx', '(app)/layout.tsx', '(app)/page.tsx'];
+  const root = path.resolve(__dirname, '../../../src');
+  const files = [
+    'app/[locale]/layout.tsx',
+    'app/[locale]/(app)/page.tsx',
+    'components/providers/LocaleAppLayout.tsx',
+  ];
 
   it.each(files)('%s uses requireLocale and never casts the raw param', (file) => {
     const src = readFileSync(path.join(root, file), 'utf8');
@@ -51,7 +55,7 @@ describe('[locale] route entry points validate the locale before using it', () =
   });
 
   it('root layout generateMetadata validates the locale', () => {
-    const src = readFileSync(path.join(root, 'layout.tsx'), 'utf8');
+    const src = readFileSync(path.join(root, 'app/[locale]/layout.tsx'), 'utf8');
     const meta = src.slice(src.indexOf('export async function generateMetadata'));
     expect(meta.slice(0, 300)).toContain('requireLocale(');
   });

@@ -1,15 +1,19 @@
+import { Suspense } from 'react';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { ChevronRight, Trophy } from 'lucide-react';
 import { editionYearLabel } from '@/lib/competitions/group-stage';
 import {
-  getCountryDirectory,
+  countryRanking,
+  loadCountryDirectory,
+  loadCountryDirectoryCompetitions,
+  loadCountryDirectoryFixtures,
+  loadCountryDirectoryTeams,
   type DirectoryCountry,
   type CountryDirectoryCompetition,
   type CountryDirectoryFixture,
   type CountryDirectoryTeam,
 } from '@/lib/directory/country';
-import { countryHighlightCandidates } from '@/lib/directory/country-highlights';
 import type { Locale } from '@/lib/i18n/config';
 import {
   countryDirectoryHref,
@@ -17,11 +21,13 @@ import {
   countryDirectorySelection,
   countryDirectoryView,
   type CountryDirectoryQuery,
+  type CountryDirectorySelection,
+  type CountryDirectoryView,
 } from '@/lib/seo/country-directory-url';
 import { CountryFollow } from './CountryFollow';
 import { CountryHighlights } from './CountryHighlights';
 import { DirectoryFlag } from './DirectoryFlag';
-import { CountryMatches } from './CountryMatches';
+import { CountryMatches } from './LazyCountryMatches';
 
 type Labels = Awaited<ReturnType<typeof getTranslations<'countryDirectory'>>>;
 const tabs = ['overview', 'matches', 'teams', 'competitions'] as const;
@@ -185,7 +191,7 @@ function Rankings({
   teams,
   t,
 }: {
-  ranking: NonNullable<Awaited<ReturnType<typeof getCountryDirectory>>>['ranking'];
+  ranking: ReturnType<typeof countryRanking>;
   locale: Locale;
   country: DirectoryCountry;
   teams: CountryDirectoryTeam[];
@@ -230,6 +236,59 @@ function Rankings({
   );
 }
 
+function FollowControl({
+  teams,
+  country,
+  t,
+}: {
+  teams: CountryDirectoryTeam[];
+  country: DirectoryCountry;
+  t: Labels;
+}) {
+  return (
+    <CountryFollow
+      teams={teams.filter((team) => team.category === 'senior').map((team) => ({
+        ...team,
+        label: t(team.isWomen ? 'womenRanking' : 'menRanking', { country: country.name }),
+      }))}
+      follow={t('follow')}
+      following={t('following')}
+      label={t('teams')}
+    />
+  );
+}
+
+function DirectoryTabs({
+  view,
+  selection,
+  basePath,
+  country,
+  t,
+}: {
+  view: CountryDirectoryView;
+  selection: CountryDirectorySelection;
+  basePath: string;
+  country: DirectoryCountry;
+  t: Labels;
+}) {
+  return (
+    <nav className="country-tabs" aria-label={t('sections', { country: country.name })}>
+      {tabs.map((tab) => (
+        <Link
+          key={tab}
+          href={countryDirectoryHref(basePath, tab, tab === 'matches' && view === tab ? selection : undefined)}
+          prefetch={false}
+          scroll={false}
+          aria-current={tab === view ? 'page' : undefined}
+          data-country-view={tab}
+        >
+          {t(tab)}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
 export async function CountryDirectoryContent({
   locale,
   country,
@@ -243,71 +302,82 @@ export async function CountryDirectoryContent({
   const view = countryDirectoryView(query);
   const selection = countryDirectorySelection(query);
   const basePath = countryDirectoryPath(locale, country.code);
+  const translations = getTranslations({ locale, namespace: 'countryDirectory' });
+
+  if (view === 'overview') {
+    const schedule = loadCountryDirectoryFixtures(country.code, locale, { highlightsOnly: true });
+    const teams = loadCountryDirectoryTeams(country.code, locale);
+    const domestic = loadCountryDirectoryCompetitions(country.code, locale);
+    const t = await translations;
+    const highlights = schedule.then(({ fixtures, now }) => ({
+      fixtures,
+      now,
+      labels: {
+        liveMatch: t('liveMatch'),
+        nextMatch: t('nextMatch'),
+        latestMatch: t('latestMatch'),
+        recent: t('recent'),
+        allMatches: t('allMatches'),
+        noFixtures: t('noFixtures'),
+        noRecent: t('noRecent'),
+        localTime: t(country.code === 'MA' ? 'localTime' : 'utcTime'),
+      },
+      locale,
+      basePath,
+    }));
+
+    return (
+      <>
+        <Suspense>
+          {teams.then((rows) => <FollowControl teams={rows} country={country} t={t} />)}
+        </Suspense>
+        <DirectoryTabs view={view} selection={selection} basePath={basePath} country={country} t={t} />
+        <div className="country-layout">
+          <div className="country-column">
+            <Suspense fallback={<div className="country-feature-placeholder" aria-hidden="true" />}>
+              {highlights.then((props) => <CountryHighlights {...props} section="feature" />)}
+            </Suspense>
+            <Suspense>
+              {teams.then((rows) => <NationalTeams teams={rows} country={country} t={t} />)}
+            </Suspense>
+          </div>
+          <div className="country-column">
+            <Suspense>
+              {domestic.then((rows) => <DomesticCompetitions competitions={rows} t={t} />)}
+            </Suspense>
+            <Suspense>
+              {highlights.then((props) => <CountryHighlights {...props} section="recent" />)}
+            </Suspense>
+            <Suspense>
+              {Promise.all([teams, schedule]).then(([rows, { now }]) => (
+                <Rankings
+                  country={country}
+                  teams={rows}
+                  locale={locale}
+                  ranking={countryRanking(country.code, now)}
+                  t={t}
+                />
+              ))}
+            </Suspense>
+          </div>
+        </div>
+      </>
+    );
+  }
+
   const [data, t] = await Promise.all([
-    getCountryDirectory(country.code, locale, view === 'matches' ? selection.day : undefined),
-    getTranslations({ locale, namespace: 'countryDirectory' }),
+    loadCountryDirectory(country, locale, view === 'matches' ? selection.day : undefined),
+    translations,
   ]);
-  const { fixtures, teams, domesticCompetitions, ranking, now } = data ?? {
-    fixtures: [], teams: [], domesticCompetitions: [], ranking: null, now: 0,
-  };
+  const { fixtures, teams, domesticCompetitions, ranking, now } = data;
   const localTime = t(country.code === 'MA' ? 'localTime' : 'utcTime');
   const domestic = <DomesticCompetitions competitions={domesticCompetitions} t={t} />;
   const national = <NationalTeams teams={teams} country={country} t={t} />;
-  const highlights = view === 'overview' ? {
-    fixtures: countryHighlightCandidates(fixtures, now),
-    labels: {
-      liveMatch: t('liveMatch'),
-      nextMatch: t('nextMatch'),
-      latestMatch: t('latestMatch'),
-      recent: t('recent'),
-      allMatches: t('allMatches'),
-      noFixtures: t('noFixtures'),
-      noRecent: t('noRecent'),
-      localTime,
-    },
-    locale,
-    basePath,
-    now,
-  } : null;
 
   return (
     <>
-      <CountryFollow
-        teams={teams.filter((team) => team.category === 'senior').map((team) => ({
-          ...team,
-          label: t(team.isWomen ? 'womenRanking' : 'menRanking', { country: country.name }),
-        }))}
-        follow={t('follow')}
-        following={t('following')}
-        label={t('teams')}
-      />
-      <nav className="country-tabs" aria-label={t('sections', { country: country.name })}>
-        {tabs.map((tab) => (
-          <Link
-            key={tab}
-            href={countryDirectoryHref(basePath, tab, tab === 'matches' && view === tab ? selection : undefined)}
-            prefetch={false}
-            scroll={false}
-            aria-current={tab === view ? 'page' : undefined}
-            data-country-view={tab}
-          >
-            {t(tab)}
-          </Link>
-        ))}
-      </nav>
-      {highlights && (
-        <div className="country-layout">
-          <div className="country-column">
-            <CountryHighlights {...highlights} section="feature" />
-            {national}
-          </div>
-          <div className="country-column">
-            {domestic}
-            <CountryHighlights {...highlights} section="recent" />
-            <Rankings country={country} teams={teams} locale={locale} ranking={ranking} t={t} />
-          </div>
-        </div>
-      )}
+      <FollowControl teams={teams} country={country} t={t} />
+      <DirectoryTabs view={view} selection={selection} basePath={basePath} country={country} t={t} />
       {view === 'matches' && (
         <div className="country-layout">
           <CountryMatches locale={locale} fixtures={fixtures} squads={teams} initialSelection={selection} now={now} basePath={basePath} timeZoneLabel={localTime} />

@@ -13,7 +13,7 @@ import { countryDirectoryHref } from '@/lib/seo/country-directory-url';
 import {
   CountryCompetitionLine,
   CountryDirectoryMatchCard,
-} from './CountryMatches';
+} from './CountryMatchCard';
 
 interface HighlightsLabels {
   liveMatch: string;

@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { CountryDirectoryMatchCard } from '@/components/directory/CountryMatches';
+import { CountryDirectoryMatchCard } from '@/components/directory/CountryMatchCard';
 import type { CountryDirectoryFixture } from '@/lib/directory/country';
 import { countryFixturePhase, updatedCountryFixture } from '@/lib/directory/country-live';
 import type { LiveFixturePatch } from '@/lib/realtime/live-types';

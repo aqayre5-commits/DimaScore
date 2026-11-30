@@ -1,0 +1,18 @@
+@import "../styles/tokens.css";
+@import "../styles/ds-tokens.css";
+@import "tailwindcss" source(none);
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "./site-styles.css";
+@import "../components/directory/country-directory.css";
+
+@source "./[locale]/layout.tsx";
+@source "./[locale]/error.tsx";
+@source "./[locale]/not-found.tsx";
+@source "./[locale]/(directory)";
+@source "../components/chrome";
+@source "../components/directory";
+@source "../components/providers";
+@source "../components/ui";
+@source "../components/shared";
+@source "../components/league/LeagueLeftRail.tsx";

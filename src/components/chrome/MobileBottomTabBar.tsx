@@ -10,6 +10,8 @@ import { cn } from '@/lib/utils';
 import { type Locale } from '@/lib/i18n/config';
 import { getTopNavEntries, buildCompetitionHref } from '@/lib/constants/competitions-mega-menu';
 import { SettingsSheet } from './SettingsSheet';
+import { IntentLink } from '@/components/shared/IntentLink';
+import { isCountryDirectoryPath } from '@/lib/seo/country-directory-url';
 
 const SearchModal = dynamic(() => import('./SearchModal').then((m) => m.SearchModal), {
   ssr: false,
@@ -26,6 +28,7 @@ export function MobileBottomTabBar() {
   const t = useTranslations('mobileTabBar');
   const locale = useLocale() as Locale;
   const pathname = usePathname();
+  const DestinationLink = isCountryDirectoryPath(pathname) ? IntentLink : Link;
   const [searchOpen, setSearchOpen] = useState(false);
 
   const wcEntry = getTopNavEntries().find((e) => e.competitionId === 1);
@@ -40,21 +43,21 @@ export function MobileBottomTabBar() {
       className="fixed inset-x-0 bottom-0 z-40 flex min-h-14 items-center border-t border-border-subtle bg-bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
       <div className="mx-auto flex w-full max-w-md items-center justify-around">
-        <Link
+        <DestinationLink
           href={`/${locale}`}
           className={cn(tabClass, isHome ? 'text-accent-azure-ink' : 'text-text-tertiary')}
         >
           <Home className="size-5" />
           <span className="text-xs font-medium">{t('home')}</span>
-        </Link>
+        </DestinationLink>
 
-        <Link
+        <DestinationLink
           href={wcHref}
           className={cn(tabClass, isWc ? 'text-accent-azure-ink' : 'text-text-tertiary')}
         >
           <Trophy className="size-5" />
           <span className="text-xs font-medium">{t('wc26')}</span>
-        </Link>
+        </DestinationLink>
 
         <button
           type="button"

@@ -233,6 +233,7 @@ main:has(.country-directory) { background: #11221b; }
 .country-match-note svg { inline-size: 13px; block-size: 13px; }
 .country-empty { border: 1px solid var(--edge); border-radius: var(--radius); padding: 15px; color: var(--muted); }
 .country-body-placeholder { min-block-size: 280px; }
+.country-feature-placeholder { min-block-size: 244px; }
 [dir='rtl'] .country-directory :is(h1, h2) { letter-spacing: normal; }
 
 @media (max-width: 900px) {
@@ -252,6 +253,7 @@ main:has(.country-directory) { background: #11221b; }
   .country-tabs a { min-block-size: 44px; padding: 3px; text-align: center; font-size: 12px; line-height: 1.2; }
   .country-layout { display: flex; flex-direction: column; gap: 20px; padding-block: 16px 25px; }
   .country-column { gap: 20px; }
+  .country-feature-placeholder { min-block-size: 212px; }
   .country-block-head { margin-block-end: 7px; }
   .country-inline-link { font-size: 12px; }
   .country-match-note { padding: 7px 9px; }
@@ -286,4 +288,184 @@ main:has(.country-directory) { background: #11221b; }
 
 .country-directory-row[data-has-page='false']:hover {
   background: transparent;
+}
+
+.country-comp-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  margin-block-end: 6px;
+  min-block-size: 28px;
+  color: var(--muted, #53625d);
+  font-size: 12px;
+  font-weight: 580;
+}
+
+.country-comp-line :is(a, strong) {
+  color: var(--ink, currentColor);
+  font-size: 13px;
+  font-weight: 740;
+  overflow-wrap: anywhere;
+}
+
+.country-comp-line a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 25px;
+}
+
+.country-comp-line a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.country-match-squad {
+  margin-inline-start: auto;
+  border-radius: 5px;
+  padding: 2px 7px;
+  color: var(--green, #14644a);
+  background: var(--mint, transparent);
+  font-size: 11px;
+}
+
+.country-match-card {
+  display: grid;
+  grid-template-columns: minmax(54px, 16%) minmax(0, 1fr) 16px;
+  gap: 10px;
+  align-items: center;
+  min-inline-size: 0;
+  min-block-size: 76px;
+  padding: 10px 13px;
+  border: 1px solid var(--edge, #9aaea5);
+  border-radius: var(--radius, 8px);
+  background: var(--bg, transparent);
+  color: var(--ink, currentColor);
+}
+
+.country-match-card + .country-match-card {
+  margin-block-start: 6px;
+}
+
+.country-match-card:hover {
+  background: var(--surface, transparent);
+}
+
+.country-feature .country-match-card {
+  grid-template-columns: minmax(94px, 22%) minmax(0, 1fr) 16px;
+  min-block-size: 122px;
+  border: 0;
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+
+.country-feature .country-kick {
+  display: grid;
+  align-self: stretch;
+  place-items: center;
+  padding: 4px;
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: clamp(20px, 2.1vw, 27px);
+}
+
+.country-feature .country-game-team {
+  grid-template-columns: 29px minmax(0, 1fr) minmax(0, max-content);
+  font-size: clamp(16px, 1.6vw, 21px);
+}
+
+.country-feature .country-team-mark {
+  inline-size: 29px;
+  block-size: 21px;
+}
+
+.country-kick {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 750;
+  line-height: 1.12;
+  font-variant-numeric: tabular-nums;
+}
+
+.country-kick.is-live {
+  color: var(--red, #b12038);
+}
+
+.country-game-teams {
+  display: grid;
+  gap: 5px;
+  min-inline-size: 0;
+}
+
+.country-game-team {
+  display: grid;
+  grid-template-columns: 21px minmax(0, 1fr) minmax(0, max-content);
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 1.25;
+  font-weight: 680;
+  min-inline-size: 0;
+}
+
+.country-team-mark {
+  inline-size: 21px;
+  block-size: 16px;
+  object-fit: contain;
+}
+
+.country-match-team-name {
+  overflow-wrap: anywhere;
+}
+
+.country-score {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  font-weight: 760;
+}
+
+.country-score small {
+  font-size: 0.8em;
+}
+
+.country-match-chevron {
+  inline-size: 14px;
+  block-size: 16px;
+  color: var(--muted, currentColor);
+}
+
+[dir='rtl'] .country-match-chevron {
+  transform: scaleX(-1);
+}
+
+.country-match-card:focus-visible {
+  outline: 2px solid var(--green, currentColor);
+  outline-offset: 2px;
+}
+
+@media (max-width: 700px) {
+  .country-match-card {
+    grid-template-columns: minmax(47px, 17%) minmax(0, 1fr) 13px;
+    gap: 7px;
+    padding: 8px 9px;
+  }
+
+  .country-game-team {
+    gap: 6px;
+  }
+
+  .country-feature .country-match-card {
+    grid-template-columns: 67px minmax(0, 1fr) 13px;
+    min-block-size: 95px;
+  }
+
+  .country-feature .country-game-team {
+    grid-template-columns: 21px minmax(0, 1fr) minmax(0, max-content);
+  }
+
+  .country-feature .country-team-mark {
+    inline-size: 21px;
+    block-size: 16px;
+  }
 }

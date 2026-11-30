@@ -1,8 +1,8 @@
+import { countryDirectoryMetadata } from '@/lib/seo/country-directory-metadata';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import {
   CountryDirectoryPage,
-  countryDirectoryMetadata,
   type DirectoryPageParams,
 } from '@/components/directory/CountryDirectoryPage';
 import { requireLocale } from '@/lib/i18n/require-locale';

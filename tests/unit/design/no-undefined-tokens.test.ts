@@ -7,11 +7,11 @@ import path from 'node:path';
  * of bug): Tailwind silently emits nothing for a `{util}-{family}-{name}` class whose
  * `{family}-{name}` isn't a defined `--color-*` token, so the element renders unstyled.
  *
- * This extracts the defined color tokens from tokens.css + globals.css, then scans src for themed
+ * This extracts the defined color tokens from tokens.css and site-styles.css, then scans src for themed
  * color classes (families: text/bg/border/accent/score) and fails on any that don't resolve.
  */
 const ROOT = path.resolve(__dirname, '../../..');
-const CSS_FILES = ['src/styles/tokens.css', 'src/app/globals.css'];
+const CSS_FILES = ['src/styles/tokens.css', 'src/app/site-styles.css'];
 const FAMILIES = ['text', 'bg', 'border', 'accent', 'score'];
 // Utilities that take a color token.
 const UTIL =

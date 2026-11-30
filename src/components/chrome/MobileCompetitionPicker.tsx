@@ -14,9 +14,6 @@ const SearchModal = dynamic(() => import('./SearchModal').then((m) => m.SearchMo
   ssr: false,
 });
 
-/** Pages that register a competition context. */
-const PICKER_PATH = /^\/(?:[a-z]{2}\/?)?$|^\/(?:[a-z]{2}\/)?(?:match|competition)\//;
-
 /**
  * Mobile navbar competition picker (template top bar: "PL ▾"). Below 768px only, where the match
  * page has no left rail. Shows the current competition's short name (full name from 440px, as in
@@ -40,8 +37,6 @@ export function MobileCompetitionPicker() {
     setSheetPath(pathname);
     setOpen(false);
   }
-
-  if (!PICKER_PATH.test(pathname)) return null;
 
   const full = nav ? (nav.current?.label ?? tTop('competitions')) : null;
   const short = nav ? (nav.current?.short ?? tTop('competitions')) : null;

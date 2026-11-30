@@ -39,6 +39,7 @@ import { flagImageSrc } from '@/lib/logos/flag-src';
 import { hubPath } from '@/lib/team/hub-paths';
 import { SITE_TZ, toSiteDateKey } from '@/lib/utils/date';
 import { getTeamDisplayName } from '@/lib/utils/team-name';
+import { countryHighlightCandidates } from './country-highlights';
 
 const MOROCCO = 'MA';
 const RECENT_DAYS = 90;
@@ -487,26 +488,50 @@ export async function getCountryDirectory(
   return country ? loadCountryDirectory(country, locale, day) : null;
 }
 
-export async function loadCountryDirectory(
-  country: DirectoryCountry,
+export async function loadCountryDirectoryFixtures(
+  code: string,
   locale: Locale,
-  day?: string,
-): Promise<CountryDirectoryData> {
-  const { code } = country;
-  const [nationalTeams, { now, nationalFixtures }, domestic] = await Promise.all([
-    getCountryTeams(code),
-    getFixtureWindow(code, countryDirectoryDay(day)),
-    getCountryCompetitions(code),
-  ]);
+  { day, highlightsOnly }: { day?: string; highlightsOnly?: boolean } = {},
+): Promise<Pick<CountryDirectoryData, 'now' | 'fixtures'>> {
+  const { now, nationalFixtures } = await getFixtureWindow(code, countryDirectoryDay(day));
+  const visibleFixtures = highlightsOnly
+    ? countryHighlightCandidates(nationalFixtures, now)
+    : nationalFixtures;
   const linkedIds = [
     ...new Set(
-      nationalFixtures.map(({ competition }) => competition.id).filter(findEntryByCompetitionId),
+      visibleFixtures.map(({ competition }) => competition.id).filter(findEntryByCompetitionId),
     ),
   ].sort((a, b) => a - b);
   const snapshots = linkedIds.length
     ? await getDirectorySeasons(linkedIds)
     : new Map<number, SeasonSnapshot>();
+  const editionDate = new Date(now);
 
+  return {
+    now,
+    fixtures: visibleFixtures.map((fixture) => {
+      const competitionId = fixture.competition.id;
+      return {
+        ...fixture,
+        competitionId,
+        competitionLabel: getLocalizedCompetitionName(fixture.competition, locale),
+        competitionHref: countryCompetitionHref(
+          locale,
+          competitionId,
+          fixture.seasonYear,
+          snapshots.get(competitionId),
+          editionDate,
+        ),
+      };
+    }),
+  };
+}
+
+export async function loadCountryDirectoryTeams(
+  code: string,
+  locale: Locale,
+): Promise<CountryDirectoryTeam[]> {
+  const nationalTeams = await getCountryTeams(code);
   const directoryTeams = nationalTeams.map((team): CountryDirectoryTeam => {
     const name = getTeamDisplayName(team, locale);
     return {
@@ -535,46 +560,55 @@ export async function loadCountryDirectory(
       a.id - b.id,
   );
 
+  return directoryTeams;
+}
+
+export async function loadCountryDirectoryCompetitions(
+  code: string,
+  locale: Locale,
+): Promise<CountryDirectoryCompetition[]> {
+  const domestic = await getCountryCompetitions(code);
+  return domestic.flatMap((competition): CountryDirectoryCompetition[] => {
+    const entry = findEntryByCompetitionId(competition.id);
+    // A host country does not convert a known international tournament into a domestic cup.
+    if (
+      entry ? INTERNATIONAL_COUNTRY_KEYS.has(entry.countryKey) : !competition.hasLocalClubFixture
+    )
+      return [];
+    return [
+      {
+        id: competition.id,
+        name: getLocalizedCompetitionName(competition, locale),
+        href: entry ? canonicalCompetitionPath(entry, locale) : null,
+        logoUrl: resolveCompetitionLogo(
+          competition.id,
+          competition.logoUrl,
+          competition.logoStatus,
+        ),
+        kind: competition.type === 'League' ? 'league' : 'cup',
+      },
+    ];
+  });
+}
+
+export async function loadCountryDirectory(
+  country: DirectoryCountry,
+  locale: Locale,
+  day?: string,
+): Promise<CountryDirectoryData> {
+  const { code } = country;
+  const [{ now, fixtures }, teams, domesticCompetitions] = await Promise.all([
+    loadCountryDirectoryFixtures(code, locale, { day }),
+    loadCountryDirectoryTeams(code, locale),
+    loadCountryDirectoryCompetitions(code, locale),
+  ]);
+
   return {
     country,
     now,
-    fixtures: nationalFixtures.map((fixture) => {
-      const competitionId = fixture.competition.id;
-      return {
-        ...fixture,
-        competitionId,
-        competitionLabel: getLocalizedCompetitionName(fixture.competition, locale),
-        competitionHref: countryCompetitionHref(
-          locale,
-          competitionId,
-          fixture.seasonYear,
-          snapshots.get(competitionId),
-          new Date(now),
-        ),
-      };
-    }),
-    teams: directoryTeams,
-    domesticCompetitions: domestic.flatMap((competition): CountryDirectoryCompetition[] => {
-      const entry = findEntryByCompetitionId(competition.id);
-      // A host country does not convert a known international tournament into a domestic cup.
-      if (
-        entry ? INTERNATIONAL_COUNTRY_KEYS.has(entry.countryKey) : !competition.hasLocalClubFixture
-      )
-        return [];
-      return [
-        {
-          id: competition.id,
-          name: getLocalizedCompetitionName(competition, locale),
-          href: entry ? canonicalCompetitionPath(entry, locale) : null,
-          logoUrl: resolveCompetitionLogo(
-            competition.id,
-            competition.logoUrl,
-            competition.logoStatus,
-          ),
-          kind: competition.type === 'League' ? 'league' : 'cup',
-        },
-      ];
-    }),
+    fixtures,
+    teams,
+    domesticCompetitions,
     ranking: countryRanking(code, now),
   };
 }

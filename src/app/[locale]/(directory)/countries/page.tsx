@@ -2,13 +2,13 @@ import { Suspense } from 'react';
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
-import { directoryIndexMetadata, type DirectoryPageParams } from '@/components/directory/CountryDirectoryPage';
+import type { DirectoryPageParams } from '@/components/directory/CountryDirectoryPage';
+import { directoryIndexMetadata } from '@/lib/seo/country-directory-metadata';
 import { DirectoryFlag } from '@/components/directory/DirectoryFlag';
 import { getDirectoryCountries } from '@/lib/directory/country';
 import { countryDirectoryPath } from '@/lib/seo/country-directory-url';
 import { requireLocale } from '@/lib/i18n/require-locale';
 import type { Locale } from '@/lib/i18n/config';
-import '@/components/directory/country-directory.css';
 
 export async function generateMetadata({ params }: { params: DirectoryPageParams }) {
   return directoryIndexMetadata(requireLocale((await params).locale));
