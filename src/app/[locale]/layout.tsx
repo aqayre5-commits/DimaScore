@@ -28,7 +28,10 @@ const arabicFontStyle = `
     font-display: swap;
     unicode-range: U+0750-077F, U+0870-08FF, U+FB50-FDFF, U+FE70-FEFC;
   }
-  html { --font-noto-kufi-arabic: "Noto Kufi Arabic Core", "Noto Kufi Arabic", system-ui, sans-serif; }
+  html {
+    --font-arabic-faces: "Noto Kufi Arabic Core", "Noto Kufi Arabic";
+    --font-noto-kufi-arabic: var(--font-arabic-faces), system-ui, sans-serif;
+  }
 `;
 
 export function generateStaticParams() {

@@ -1473,7 +1473,7 @@
   color-scheme: light;
 }
 [dir='rtl'] .mc {
-  --font: var(--mc-font), var(--font-arabic), Arial, sans-serif;
+  --font: var(--font-arabic-faces, var(--mc-font)), var(--mc-font), Arial, sans-serif;
 }
 html:not([data-theme='light']) .mc {
   color-scheme: dark;
