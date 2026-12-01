@@ -26,6 +26,8 @@ import {
 import {
   CompetitionIdentity,
   FeaturedMatch,
+  HomeFeaturedMatch,
+  type HomeFeaturedLabels,
   UpcomingRail,
   CompetitionMatchRow,
   StandingsTable,
@@ -38,6 +40,7 @@ import {
   usePatchedFixtures,
 } from './CompetitionBits';
 import '../competition-page.css';
+import '@/components/home/home-page.css';
 
 export interface CompetitionTabHashes {
   overview: string;
@@ -55,6 +58,11 @@ export interface CompetitionTopMatches {
   order: number[];
   elsewhere: FixtureWithTeams[];
   kinds: Record<number, string>;
+}
+
+export interface CompetitionHomeCards extends HomeFeaturedLabels {
+  comingUp: string;
+  snapshotTime: number;
 }
 
 const NO_FIXTURES: FixtureWithTeams[] = [];
@@ -95,6 +103,7 @@ export interface CompetitionPageProps {
   }[];
   tableCaption?: string;
   todayKey: string;
+  homeCards?: CompetitionHomeCards;
   statsPlayerCount?: number;
   statsThroughLabel?: string | null;
 }
@@ -160,6 +169,7 @@ export function CompetitionPage({
   clubs,
   tableCaption,
   todayKey,
+  homeCards,
   statsPlayerCount = 0,
   statsThroughLabel = null,
 }: CompetitionPageProps) {
@@ -169,15 +179,37 @@ export function CompetitionPage({
   const timeZone = useViewerTimeZone();
   const [tab, setTab] = useState<TabKey>(initialTab);
 
-  const now = useMemo(() => new Date(todayKey + 'T12:00:00Z'), [todayKey]);
+  const usesHomeCards = homeCards != null;
+  const snapshotTime = homeCards?.snapshotTime;
+  const [browserTime, setBrowserTime] = useState<number>();
+  useEffect(() => {
+    if (!usesHomeCards) return;
+    const update = () => setBrowserTime(Date.now());
+    const start = window.setTimeout(update, 0);
+    const interval = window.setInterval(update, 60_000);
+    return () => {
+      window.clearTimeout(start);
+      window.clearInterval(interval);
+    };
+  }, [usesHomeCards]);
+  const now = useMemo(
+    () => new Date(browserTime ?? snapshotTime ?? todayKey + 'T12:00:00Z'),
+    [browserTime, snapshotTime, todayKey],
+  );
   const featured = useMemo(() => pickFeaturedMatch(patched, now), [patched, now]);
   const patchedElsewhere = usePatchedFixtures(topMatches?.elsewhere ?? NO_FIXTURES);
   const keyMatches = useMemo(() => {
-    const keys = pickKeyMatches(patched, 3, now);
+    const upcoming = (f: FixtureWithTeams) =>
+      (f.statusCode === 'NS' || f.statusCode === 'TBD') &&
+      !f.awaitingUpdate &&
+      new Date(f.kickoffAt).getTime() > now.getTime();
+    const keys = usesHomeCards
+      ? pickKeyMatches(patched.filter(upcoming), 4, now)
+      : pickKeyMatches(patched, 3, now);
     const legacy = (() => {
-      if (!featured) return keys;
+      if (!featured) return keys.slice(0, 3);
       const rest = keys.filter((f) => f.id !== featured.id);
-      const filled = rest.length >= 2 ? rest : keys;
+      const filled = usesHomeCards || rest.length >= 2 ? rest : keys;
       return filled.slice(0, 3);
     })();
     if (!topMatches) return legacy;
@@ -190,12 +222,13 @@ export function CompetitionPage({
           !!f &&
           f.id !== featured?.id &&
           isListedFixture(f.statusCode) &&
-          !isFinishedStatus(f.statusCode),
+          !isFinishedStatus(f.statusCode) &&
+          (!usesHomeCards || upcoming(f)),
       );
     if (ranked.length >= 2) return ranked.slice(0, 3);
     const seen = new Set(ranked.map((f) => f.id));
     return [...ranked, ...legacy.filter((f) => !seen.has(f.id))].slice(0, 3);
-  }, [patched, patchedElsewhere, topMatches, featured, now]);
+  }, [patched, patchedElsewhere, topMatches, featured, now, usesHomeCards]);
 
   const days = useMemo(() => uniqueDayKeys(patched, timeZone), [patched, timeZone]);
   const [day, setDay] = useState(() => defaultDayKey(patched, now));
@@ -286,18 +319,27 @@ export function CompetitionPage({
   }
 
   const todayLabel = t('today');
-  const upcomingHeading = t('upcoming');
+  const upcomingKinds = homeCards
+    ? {
+        ...Object.fromEntries(keyMatches.map((match) => [match.id, competitionName])),
+        ...topMatches?.kinds,
+      }
+    : topMatches?.kinds;
   const rail = (
     <UpcomingRail
       fixtures={keyMatches}
       locale={locale}
-      heading={upcomingHeading}
-      kinds={topMatches?.kinds}
+      heading={homeCards?.comingUp ?? t('upcoming')}
+      kinds={upcomingKinds}
     />
   );
 
   return (
-    <div className={`pl pl-page ${mcFont.variable}`} data-pl-root data-season={seasonLabel}>
+    <div
+      className={`pl pl-page ${mcFont.variable}${homeCards ? ' pl-home-cards' : ''}`}
+      data-pl-root
+      data-season={seasonLabel}
+    >
       <CompetitionIdentity
         competitionId={competitionId}
         name={competitionName}
@@ -337,12 +379,23 @@ export function CompetitionPage({
           <div className="pl-layout pl-overview">
             <section className="pl-feature">
               {featured ? (
-                <FeaturedMatch
-                  fixture={featured}
-                  locale={locale}
-                  competitionName={competitionName}
-                  roundLabel={featured.round ? localizeRound(featured.round, locale) : null}
-                />
+                homeCards ? (
+                  <HomeFeaturedMatch
+                    fixture={featured}
+                    locale={locale}
+                    competitionName={competitionName}
+                    labels={homeCards}
+                    now={now.getTime()}
+                    showEventTeam
+                  />
+                ) : (
+                  <FeaturedMatch
+                    fixture={featured}
+                    locale={locale}
+                    competitionName={competitionName}
+                    roundLabel={featured.round ? localizeRound(featured.round, locale) : null}
+                  />
+                )
               ) : (
                 <p className="pl-empty">{t('noFixturesAvailable')}</p>
               )}
@@ -370,7 +423,12 @@ export function CompetitionPage({
                 <p className="pl-empty">{t('noFixturesOnDay')}</p>
               ) : (
                 dayFixtures.map((f) => (
-                  <CompetitionMatchRow key={f.id} fixture={f} locale={locale} />
+                  <CompetitionMatchRow
+                    key={f.id}
+                    fixture={f}
+                    locale={locale}
+                    minute={homeCards ? f.minute : undefined}
+                  />
                 ))
               )}
             </section>
@@ -450,7 +508,12 @@ export function CompetitionPage({
                       {formatDateLabel(g.key, locale, todayLabel, timeZone)}
                     </h3>
                     {g.fixtures.map((f) => (
-                      <CompetitionMatchRow key={f.id} fixture={f} locale={locale} />
+                      <CompetitionMatchRow
+                        key={f.id}
+                        fixture={f}
+                        locale={locale}
+                        minute={homeCards ? f.minute : undefined}
+                      />
                     ))}
                   </div>
                 ))

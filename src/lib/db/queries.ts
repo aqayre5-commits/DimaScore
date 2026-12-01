@@ -22,6 +22,8 @@ import { KNOCKOUT_ROUND_NAMES } from '@/lib/ingestion/round';
 export interface FixtureWithTeams {
   id: number;
   liveRevision?: number;
+  scoreRevision?: number;
+  eventsRevision?: number;
   awaitingUpdate?: boolean;
   standingHomePlayed?: number | null;
   standingAwayPlayed?: number | null;

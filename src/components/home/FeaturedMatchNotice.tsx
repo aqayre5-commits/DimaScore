@@ -4,14 +4,16 @@ import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { EventIcon } from '@/components/match/centre/icons';
+import { TeamMark } from '@/components/shared/TeamMark';
 import { fetchMatchEvents } from '@/lib/api/match';
 import type { MatchEvent } from '@/lib/db/queries/match-detail';
-import type { HomeFixture } from '@/lib/home/model';
+import type { FixtureWithTeams } from '@/lib/db/queries';
 import type { Locale } from '@/lib/i18n/config';
 import { goalMarker } from '@/lib/i18n/feed-labels';
 import { formatLiveMinute, isLive } from '@/lib/match-status';
 import { chronological, eventKind, isGoalKind, isShootout } from '@/lib/match/match-view';
 import { qk } from '@/lib/query-keys';
+import { getTeamDisplayName } from '@/lib/utils/team-name';
 
 const NOTICE_MS = 30_000;
 const EVENT_POLL_MS = 30_000;
@@ -72,11 +74,19 @@ function updateNotice(state: NoticeState, snapshot: MatchEvent[]): NoticeState {
   };
 }
 
-export function FeaturedMatchNotice({ fixture, locale }: { fixture: HomeFixture; locale: Locale }) {
+export function FeaturedMatchNotice({
+  fixture,
+  locale,
+  showTeam = false,
+}: {
+  fixture: FixtureWithTeams;
+  locale: Locale;
+  showTeam?: boolean;
+}) {
   const t = useTranslations('homepage.featuredMatchNotice');
   const tEvents = useTranslations('matchCentre.events');
   const id = String(fixture.id);
-  const live = isLive(fixture.statusCode);
+  const live = !fixture.awaitingUpdate && isLive(fixture.statusCode);
   const finished = ['FT', 'AET', 'PEN'].includes(fixture.statusCode);
   const scoreRevision = fixture.scoreRevision ?? 0;
   const eventsRevision = fixture.eventsRevision ?? 0;
@@ -112,6 +122,9 @@ export function FeaturedMatchNotice({ fixture, locale }: { fixture: HomeFixture;
   const display = varDecision ? null : EVENT_DISPLAY[kind];
   const label = tEvents(display?.label ?? 'var');
   const marker = display && 'marker' in display ? goalMarker(display.marker, locale) : null;
+  const team = showTeam
+    ? [fixture.homeTeam, fixture.awayTeam].find((side) => side?.id === event.teamId)
+    : null;
   return (
     <div className="hero-events">
       {minute && (
@@ -126,6 +139,23 @@ export function FeaturedMatchNotice({ fixture, locale }: { fixture: HomeFixture;
           VAR
         </span>
       )}
+      {team && (
+        <TeamMark
+          key={team.id}
+          className="hero-event-team"
+          teamId={team.id}
+          src={team.logoUrl}
+          status={team.logoStatus}
+          isNational={team.isNational}
+          countryCode={team.countryCode}
+          name={team.name}
+          shortName={team.shortName}
+          code={team.code}
+          primary={team.primaryColor}
+          secondary={team.secondaryColor}
+          size={18}
+        />
+      )}
       <span className="hero-event-label sr-only">{label} </span>
       <span className="hero-event-detail">
         {varDecision ? t(kind) : <bdi>{name ?? tEvents('unknownPlayer')}</bdi>}
@@ -137,6 +167,7 @@ export function FeaturedMatchNotice({ fixture, locale }: { fixture: HomeFixture;
         )}
         {kind === 'missedPenalty' && <span aria-hidden="true"> · {label}</span>}
       </span>
+      {team && <span className="sr-only">{` · ${getTeamDisplayName(team, locale)}`}</span>}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import type { Locale } from '@/lib/i18n/config';
 import {
   CompetitionPage,
   type CompetitionTopMatches,
+  type CompetitionHomeCards,
 } from '@/components/league/template/CompetitionPage';
 import { DARK_LOGOS, countryFlag } from '@/lib/competitions/artwork';
 import { resolveCompetitionHeaderLogo } from '@/lib/constants/competition-logos';
@@ -89,10 +90,27 @@ async function getCachedLeagueData(
   };
 }
 
-async function getSiteTodayKey() {
+async function getSiteTime() {
   'use cache';
   cacheLife('minutes');
-  return toSiteDateKey(new Date());
+  return Date.now();
+}
+
+async function getHomeCardLabels(locale: string) {
+  const [tHome, tHomepage, tMatch] = await Promise.all([
+    getTranslations({ locale, namespace: 'home' }),
+    getTranslations({ locale, namespace: 'homepage' }),
+    getTranslations({ locale, namespace: 'matchDetail' }),
+  ]);
+  return {
+    comingUp: tHome('comingUp'),
+    matchCentre: tHome('matchCentre'),
+    today: tHomepage('today'),
+    tomorrow: tHomepage('tomorrow'),
+    liveTag: tMatch('live'),
+    halfTime: tMatch('halfTime'),
+    fullTime: tMatch('fullTime'),
+  };
 }
 
 const LEAGUE_TAB_HASHES: Record<
@@ -137,7 +155,7 @@ export async function renderLeaguePage(
   const requestedRound = roundMatch ? Number(roundMatch[1]) : null;
   // Independent reads (translation bundles, season snapshot, rail, today key) run together; only the
   // league data below needs the resolved season year. This used to be six awaits in series.
-  const [tBc, tL, tMenu, season, todayKey, railProps] = await Promise.all([
+  const [tBc, tL, tMenu, season, snapshotTime, railProps, homeCardLabels] = await Promise.all([
     getTranslations({ locale: rawLocale, namespace: 'breadcrumb' }),
     getTranslations({ locale: rawLocale, namespace: 'leaguePage' }),
     getTranslations({ locale: rawLocale, namespace: 'megaMenu' }),
@@ -145,9 +163,14 @@ export async function renderLeaguePage(
       competition.id,
       requestedYear != null && Number.isFinite(requestedYear) ? requestedYear : null,
     ),
-    getSiteTodayKey(),
+    getSiteTime(),
     getRailProps(locale, competition.id),
+    competition.id === 39 ? getHomeCardLabels(rawLocale) : null,
   ]);
+  const todayKey = toSiteDateKey(new Date(snapshotTime));
+  const homeCards: CompetitionHomeCards | undefined = homeCardLabels
+    ? { ...homeCardLabels, snapshotTime }
+    : undefined;
   const { seasonYear, seasons: availableSeasons, currentSeasonYear } = season;
 
   if (!seasonYear) {
@@ -221,7 +244,10 @@ export async function renderLeaguePage(
   // template's own pick). The hero is the same featured match the page computes.
   let topMatches: CompetitionTopMatches | undefined;
   if (currentSeasonYear != null && seasonYear === currentSeasonYear) {
-    const hero = pickFeaturedMatch(fixtures, new Date(todayKey + 'T12:00:00Z'));
+    const hero = pickFeaturedMatch(
+      fixtures,
+      new Date(homeCards?.snapshotTime ?? todayKey + 'T12:00:00Z'),
+    );
     const top = await getCompetitionTopMatches({
       competition: { id: competition.id, type: competition.type },
       seasonYear,
@@ -337,6 +363,7 @@ export async function renderLeaguePage(
                 season: seasonLabel,
               })}
               todayKey={todayKey}
+              homeCards={homeCards}
               statsPlayerCount={statsMeta.playerCount}
               statsThroughLabel={statsThroughLabel}
             />

@@ -15,7 +15,8 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.mc .ds-home h2 {
+.mc .ds-home h2,
+.mc .pl-home-cards .pl-coming > h2 {
   margin: 0;
   font-size: var(--title-size);
   font-weight: 760;
@@ -92,31 +93,31 @@
 }
 
 /* ── Featured match ── */
-.mc .ds-home .hero {
+.mc :is(.ds-home, .pl-home-cards) .hero {
   border: 1px solid var(--border);
   border-radius: var(--card-radius);
   background: transparent;
   padding: 10px var(--card-inset) 0;
 }
-.mc .ds-home .herotop,
-.mc .ds-home .herobottom,
+.mc :is(.ds-home, .pl-home-cards) .herotop,
+.mc :is(.ds-home, .pl-home-cards) .herobottom,
 .mc .ds-home .sectionhead {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
-.mc .ds-home .herotop {
+.mc :is(.ds-home, .pl-home-cards) .herotop {
   align-items: baseline;
 }
-.mc .ds-home .league-title {
+.mc :is(.ds-home, .pl-home-cards) .league-title {
   font-weight: 760;
   letter-spacing: -0.04em;
   font-size: clamp(20px, 1.65vw, 26px);
   line-height: 1.25;
   min-width: 0;
 }
-.mc .ds-home .hero-competition {
+.mc :is(.ds-home, .pl-home-cards) .hero-competition {
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
@@ -124,14 +125,14 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.mc .ds-home .hero-round {
+.mc :is(.ds-home, .pl-home-cards) .hero-round {
   display: inline-flex;
   align-items: baseline;
   gap: 0.4em;
   color: var(--muted);
   font-size: clamp(12px, 1.15vw, 17px);
 }
-.mc .ds-home .live-tag {
+.mc :is(.ds-home, .pl-home-cards) .live-tag {
   flex-shrink: 0;
   color: var(--green);
   font-weight: 760;
@@ -140,10 +141,10 @@
   font-size: clamp(18px, 1.55vw, 24px);
   white-space: nowrap;
 }
-.mc .ds-home .live-tag.neutral {
+.mc :is(.ds-home, .pl-home-cards) .live-tag.neutral {
   color: var(--muted);
 }
-.mc .ds-home .herocore {
+.mc :is(.ds-home, .pl-home-cards) .herocore {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-content: center;
@@ -152,16 +153,16 @@
   text-align: center;
   padding: 20px 4px 23px;
 }
-.mc .ds-home .teamblock {
+.mc :is(.ds-home, .pl-home-cards) .teamblock {
   display: grid;
   justify-items: center;
   gap: 4px;
   min-width: 0;
 }
-.mc .ds-home .teamblock .mark {
+.mc :is(.ds-home, .pl-home-cards) .teamblock .mark {
   --m: var(--crest);
 }
-.mc .ds-home .teamblock strong {
+.mc :is(.ds-home, .pl-home-cards) .teamblock strong {
   font-size: clamp(20px, 1.85vw, 29px);
   letter-spacing: -0.04em;
   line-height: 1.18;
@@ -169,7 +170,7 @@
   text-wrap: balance;
 }
 /* The digits follow the teams — home score beside the home team, mirrored in Arabic. */
-.mc .ds-home .bigscore {
+.mc :is(.ds-home, .pl-home-cards) .bigscore {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -182,12 +183,12 @@
   letter-spacing: -0.06em;
   white-space: nowrap;
 }
-.mc .ds-home .herobottom {
+.mc :is(.ds-home, .pl-home-cards) .herobottom {
   border-top: 0;
   min-height: 58px;
   font-size: var(--row-size);
 }
-.mc .ds-home .hero-events {
+.mc :is(.ds-home, .pl-home-cards) .hero-events {
   display: flex;
   align-items: center;
   gap: 0.4em;
@@ -197,19 +198,26 @@
   font-weight: 620;
   overflow-wrap: anywhere;
 }
-.mc .ds-home .hero-event-icon {
+.mc :is(.ds-home, .pl-home-cards) .hero-event-icon,
+.mc .pl-home-cards .hero-event-team {
   flex: none;
 }
-.mc .ds-home .hero-event-minute {
+.mc .pl-home-cards .hero-event-team {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+}
+.mc :is(.ds-home, .pl-home-cards) .hero-event-minute {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.mc .ds-home .herobottom > .link {
+.mc :is(.ds-home, .pl-home-cards) .herobottom > .link {
   flex-shrink: 0;
   margin-inline-start: auto;
 }
-.mc .ds-home .link {
+.mc .ds-home .link,
+.mc .pl-home-cards .hero .link {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -219,30 +227,37 @@
   letter-spacing: -0.024em;
   white-space: nowrap;
 }
-.mc .ds-home .link:hover {
+.mc .ds-home .link:hover,
+.mc .pl-home-cards .hero .link:hover {
   background: var(--hover);
 }
-[dir='rtl'] .mc .ds-home .link .ic.forward {
+[dir='rtl'] .mc .ds-home .link .ic.forward,
+[dir='rtl'] .mc .pl-home-cards .hero .link .ic.forward {
   transform: scaleX(-1);
 }
 
 /* ── Coming up ── */
-.mc .ds-home .soon {
+.mc .ds-home .soon,
+.mc .pl-page.pl-home-cards .pl-coming {
   container-type: inline-size;
 }
-.mc .ds-home .soon .upgrid {
+.mc .ds-home .soon .upgrid,
+.mc .pl-page.pl-home-cards .pl-coming .upgrid {
   display: grid;
   gap: 8px;
   margin: 0;
 }
-.mc .ds-home .soon .sooncard {
+.mc .ds-home .soon .sooncard,
+.mc .pl-page.pl-home-cards .pl-coming .sooncard {
   border-radius: var(--card-radius);
   padding: 8px var(--card-inset) 10px;
 }
-.mc .ds-home .soon .sooncard:hover {
+.mc .ds-home .soon .sooncard:hover,
+.mc .pl-page.pl-home-cards .pl-coming .sooncard:hover {
   background: var(--hover);
 }
-.mc .ds-home .soon .sooncard .cardtop {
+.mc .ds-home .soon .sooncard .cardtop,
+.mc .pl-page.pl-home-cards .pl-coming .sooncard .cardtop {
   margin-bottom: 0;
   color: var(--ink);
   font-weight: 720;
@@ -250,20 +265,25 @@
   letter-spacing: -0.035em;
   line-height: 1.18;
 }
-.mc .ds-home .cardkind {
+.mc .ds-home .cardkind,
+.mc .pl-page.pl-home-cards .pl-coming .cardkind {
   color: var(--muted);
   font-size: clamp(13px, 1.1vw, 16px);
   line-height: 1.35;
   margin-bottom: 6px;
 }
-.mc .ds-home .soon .sooncard .teamline {
+.mc .ds-home .soon .sooncard .teamline,
+.mc .pl-page.pl-home-cards .pl-coming .sooncard .teamline {
   font-weight: 610;
   font-size: var(--row-size);
   letter-spacing: -0.026em;
 }
 .mc .ds-home .soon .sooncard .mark,
+.mc .pl-page.pl-home-cards .pl-coming .sooncard .mark,
 .mc .ds-home .soon .sooncard img.mark,
-.mc .ds-home .soon .sooncard svg.mark {
+.mc .pl-page.pl-home-cards .pl-coming .sooncard img.mark,
+.mc .ds-home .soon .sooncard svg.mark,
+.mc .pl-page.pl-home-cards .pl-coming .sooncard svg.mark {
   --m: var(--coming-crest, 28px);
   width: var(--m);
   height: var(--m);
@@ -411,52 +431,67 @@
   .mc .ds-home .overall.has-feature.no-coming {
     grid-template-areas: 'feature' 'matches' 'active';
   }
-  .mc .ds-home .hero {
+  .mc :is(.ds-home, .pl-home-cards) .hero {
     padding: 7px 9px 0;
     border-radius: 7px;
   }
-  .mc .ds-home .herotop .league-title,
-  .mc .ds-home .live-tag {
+  .mc :is(.ds-home, .pl-home-cards) .herotop .league-title,
+  .mc :is(.ds-home, .pl-home-cards) .live-tag {
     font-size: 16px;
   }
-  .mc .ds-home .herocore {
+  .mc :is(.ds-home, .pl-home-cards) .herocore {
     padding: 9px 0 10px;
   }
-  .mc .ds-home .teamblock {
+  .mc :is(.ds-home, .pl-home-cards) .teamblock {
     gap: 2px;
   }
-  .mc .ds-home .teamblock strong {
+  .mc :is(.ds-home, .pl-home-cards) .teamblock strong {
     font-size: 16px;
   }
-  .mc .ds-home .bigscore {
+  .mc :is(.ds-home, .pl-home-cards) .bigscore {
     font-size: 40px;
   }
-  .mc .ds-home .herobottom {
+  .mc :is(.ds-home, .pl-home-cards) .herobottom {
     font-size: 13px;
     min-height: 40px;
   }
-  .mc .ds-home .soon .upgrid {
+  .mc .ds-home .soon .upgrid,
+  .mc .pl-page.pl-home-cards .pl-coming .upgrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .mc .ds-home .soon .upgrid:has(> .sooncard:only-child) {
+  .mc .pl-page.pl-home-cards .pl-coming .upgrid {
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    overflow-x: visible;
+    overscroll-behavior-inline: auto;
+    scroll-snap-type: none;
+    padding-block: 0;
+  }
+  .mc .ds-home .soon .upgrid:has(> .sooncard:only-child),
+  .mc .pl-page.pl-home-cards .pl-coming .upgrid:has(> .sooncard:only-child) {
     grid-template-columns: minmax(0, 1fr);
   }
-  .mc .ds-home .soon .sooncard {
+  .mc .ds-home .soon .sooncard,
+  .mc .pl-page.pl-home-cards .pl-coming .sooncard {
     padding: 7px 9px 8px;
     border-radius: 6px;
   }
-  .mc .ds-home .soon .sooncard .cardtop {
+  .mc .ds-home .soon .sooncard .cardtop,
+  .mc .pl-page.pl-home-cards .pl-coming .sooncard .cardtop {
     font-size: 15px;
   }
-  .mc .ds-home .cardkind {
+  .mc .ds-home .cardkind,
+  .mc .pl-page.pl-home-cards .pl-coming .cardkind {
     font-size: 12px;
     margin-top: 2px;
   }
-  .mc .ds-home .soon .sooncard .teamline {
+  .mc .ds-home .soon .sooncard .teamline,
+  .mc .pl-page.pl-home-cards .pl-coming .sooncard .teamline {
     font-size: 14px;
     gap: 5px;
   }
-  .mc .ds-home .soon > h2 {
+  .mc .ds-home .soon > h2,
+  .mc .pl-page.pl-home-cards .pl-coming > h2 {
     margin-bottom: 8px;
   }
   .mc .ds-home .matches > .sectionhead {
@@ -478,15 +513,17 @@
   }
 }
 @container (max-width: 350px) {
-  .mc .ds-home .soon .upgrid {
+  .mc .ds-home .soon .upgrid,
+  .mc .pl-page.pl-home-cards .pl-coming .upgrid {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 359px) {
-  .mc .ds-home .teamblock strong {
+  .mc :is(.ds-home, .pl-home-cards) .teamblock strong {
     font-size: 14px;
   }
-  .mc .ds-home .soon .sooncard {
+  .mc .ds-home .soon .sooncard,
+  .mc .pl-page.pl-home-cards .pl-coming .sooncard {
     padding-inline: 6px;
   }
 }

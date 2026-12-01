@@ -56,6 +56,11 @@ export async function hydrateFixtures(
 
   return fixtures.map((f) => ({
     id: f.id,
+    liveRevision: f.liveRevision,
+    scoreRevision: f.scoreRevision,
+    eventsRevision: f.eventsRevision,
+    minute: f.minute,
+    extraMinute: f.extraMinute,
     round: f.round,
     roundNumber: f.roundNumber,
     kickoffAt: f.kickoffAt,

@@ -17,6 +17,8 @@ import { MatchLink } from '@/components/shared/MatchLink';
 import { IntentLink } from '@/components/shared/IntentLink';
 import { previewFromFixtureRow } from '@/lib/match-header-preview';
 import { LocalTime } from '@/components/shared/LocalTime';
+import { FeaturedMatchNotice } from '@/components/home/FeaturedMatchNotice';
+import { localizeRound } from '@/lib/i18n/feed-labels';
 import { SINGLE_YEAR_EDITION_IDS, editionYearLabel } from '@/lib/competitions/group-stage';
 import { formatSeason } from '@/lib/utils/date';
 import type { FixtureWithTeams, StandingRow } from '@/lib/db/queries';
@@ -363,6 +365,185 @@ function liveClock(fixture: FixtureWithTeams, locale: Locale): string {
     return locale === 'fr' ? 'MT' : locale === 'ar' ? 'استراحة' : 'HT';
   }
   return formatLiveMinute(fixture.minute, fixture.extraMinute, locale) ?? 'LIVE';
+}
+
+export interface HomeFeaturedLabels {
+  matchCentre: string;
+  today: string;
+  tomorrow: string;
+  liveTag: string;
+  halfTime: string;
+  fullTime: string;
+}
+
+function ArrowIcon() {
+  return (
+    <svg className="ic forward" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+      <path
+        d="M3 8h9.5M8.5 4l4 4-4 4"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function HomeFeaturedMatch({
+  fixture,
+  competitionName,
+  competitionHref,
+  locale,
+  labels,
+  now,
+  showEventTeam = false,
+}: {
+  fixture: FixtureWithTeams;
+  competitionName?: string;
+  competitionHref?: string | null;
+  locale: Locale;
+  labels: HomeFeaturedLabels;
+  now?: number;
+  showEventTeam?: boolean;
+}) {
+  const tStatus = useTranslations('matchDetail');
+  const presented = presentMatchStatus(fixture.statusCode, {
+    home: fixture.homeScore,
+    away: fixture.awayScore,
+  });
+  const live = presented.kind === 'live';
+  const hasScore = fixture.homeScore != null && fixture.awayScore != null;
+  const kickoff = asDate(fixture.kickoffAt);
+  const awaiting =
+    fixture.awaitingUpdate ||
+    (now != null &&
+      ((fixture.statusCode === 'NS' && kickoff.getTime() <= now) ||
+        (!hasScore && ['FT', 'AET', 'PEN'].includes(fixture.statusCode))));
+  const href = matchHref(locale, {
+    id: fixture.id,
+    homeSlug: fixture.homeTeam?.slug,
+    awaySlug: fixture.awayTeam?.slug,
+  });
+  const preview = previewFromFixtureRow({
+    homeTeam: fixture.homeTeam,
+    awayTeam: fixture.awayTeam,
+    homeScore: fixture.homeScore,
+    awayScore: fixture.awayScore,
+    statusCode: fixture.statusCode,
+    minute: fixture.minute,
+    extraMinute: fixture.extraMinute,
+    kickoffAt: kickoff,
+  });
+  const tag = awaiting ? (
+    tStatus('awaitingUpdate')
+  ) : live ? (
+    fixture.statusCode === 'HT' ? (
+      labels.halfTime
+    ) : fixture.minute != null ? (
+      <>
+        {labels.liveTag}{' '}
+        <bdi dir="ltr">{formatLiveMinute(fixture.minute, fixture.extraMinute, locale)}</bdi>
+      </>
+    ) : (
+      labels.liveTag
+    )
+  ) : presented.kind === 'status' ? (
+    presented.labelKey === 'fullTime' ? (
+      labels.fullTime
+    ) : (
+      tStatus(presented.labelKey)
+    )
+  ) : (
+    <LocalTime
+      date={kickoff}
+      locale={locale}
+      format="date"
+      todayLabel={labels.today}
+      tomorrowLabel={labels.tomorrow}
+    />
+  );
+  const names = `${teamName(fixture.homeTeam, locale)} v ${teamName(fixture.awayTeam, locale)}`;
+  const round = fixture.round ? localizeRound(fixture.round, locale) : null;
+  const team = (side: 'home' | 'away') => {
+    const t = side === 'home' ? fixture.homeTeam : fixture.awayTeam;
+    return (
+      <div className="teamblock">
+        <TeamMark
+          className="mark"
+          src={t?.logoUrl}
+          status={t?.logoStatus}
+          isNational={t?.isNational}
+          countryCode={t?.countryCode}
+          name={t?.name}
+          shortName={t?.shortName}
+          code={t?.code}
+          primary={t?.primaryColor}
+          secondary={t?.secondaryColor}
+        />
+        <strong>
+          <bdi>{teamName(t, locale)}</bdi>
+        </strong>
+      </div>
+    );
+  };
+  return (
+    <article className="hero" data-fixture-id={fixture.id}>
+      <div className="herotop">
+        <div className="hero-competition">
+          {competitionHref ? (
+            <IntentLink href={competitionHref} className="league-title">
+              {competitionName}
+            </IntentLink>
+          ) : (
+            <span className="league-title">{competitionName}</span>
+          )}
+          {round && (
+            <span className="hero-round">
+              {competitionName && <span aria-hidden="true">·</span>}
+              <bdi>{round}</bdi>
+            </span>
+          )}
+        </div>
+        <span className={`live-tag${live && !awaiting ? '' : ' neutral'}`}>{tag}</span>
+      </div>
+      <div className="herocore">
+        {team('home')}
+        <strong className="bigscore">
+          {hasScore ? (
+            <>
+              <span>{fixture.homeScore}</span>
+              <span aria-hidden="true">–</span>
+              <span>{fixture.awayScore}</span>
+            </>
+          ) : !awaiting && presented.kind === 'scheduled' ? (
+            <LocalTime date={kickoff} locale={locale} format="time" />
+          ) : (
+            <span aria-hidden="true">–</span>
+          )}
+        </strong>
+        {team('away')}
+      </div>
+      <div className="herobottom">
+        <FeaturedMatchNotice
+          key={fixture.id}
+          fixture={fixture}
+          locale={locale}
+          showTeam={showEventTeam}
+        />
+        <MatchLink
+          matchId={String(fixture.id)}
+          href={href}
+          preview={preview}
+          className="link"
+          ariaLabel={`${labels.matchCentre} · ${names}`}
+        >
+          {labels.matchCentre} <ArrowIcon />
+        </MatchLink>
+      </div>
+    </article>
+  );
 }
 
 export function FeaturedMatch({
