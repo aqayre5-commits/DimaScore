@@ -7,6 +7,7 @@ import type { FixtureWithTeams, StandingRow } from '@/lib/db/queries';
 import type { TopPlayerRow, TopCardRow, RoundInfo } from '@/lib/db/queries/league';
 import type { Locale } from '@/lib/i18n/config';
 import { localizeRound } from '@/lib/i18n/feed-labels';
+import { selectPremierLeagueFeatured } from '@/lib/competitions/premier-league-featured';
 import { formatDateLabel } from '@/lib/utils/date';
 import { useViewerTimeZone } from '@/components/shared/LocalTime';
 import {
@@ -196,20 +197,25 @@ export function CompetitionPage({
     () => new Date(browserTime ?? snapshotTime ?? todayKey + 'T12:00:00Z'),
     [browserTime, snapshotTime, todayKey],
   );
-  const featured = useMemo(() => pickFeaturedMatch(patched, now), [patched, now]);
+  const usesPremierRanking = usesHomeCards && seasonYear === currentSeasonYear;
+  const premierSelection = useMemo(
+    () =>
+      usesPremierRanking ? selectPremierLeagueFeatured(patched, seasonYear, now.getTime()) : null,
+    [usesPremierRanking, seasonYear, patched, now],
+  );
+  const featured = useMemo(
+    () => (premierSelection ? premierSelection.hero : pickFeaturedMatch(patched, now)),
+    [premierSelection, patched, now],
+  );
   const patchedElsewhere = usePatchedFixtures(topMatches?.elsewhere ?? NO_FIXTURES);
   const keyMatches = useMemo(() => {
-    const upcoming = (f: FixtureWithTeams) =>
-      (f.statusCode === 'NS' || f.statusCode === 'TBD') &&
-      !f.awaitingUpdate &&
-      new Date(f.kickoffAt).getTime() > now.getTime();
-    const keys = usesHomeCards
-      ? pickKeyMatches(patched.filter(upcoming), 4, now)
-      : pickKeyMatches(patched, 3, now);
+    if (premierSelection) return premierSelection.upcoming;
+    if (usesHomeCards) return NO_FIXTURES;
+    const keys = pickKeyMatches(patched, 3, now);
     const legacy = (() => {
       if (!featured) return keys.slice(0, 3);
       const rest = keys.filter((f) => f.id !== featured.id);
-      const filled = usesHomeCards || rest.length >= 2 ? rest : keys;
+      const filled = rest.length >= 2 ? rest : keys;
       return filled.slice(0, 3);
     })();
     if (!topMatches) return legacy;
@@ -222,13 +228,12 @@ export function CompetitionPage({
           !!f &&
           f.id !== featured?.id &&
           isListedFixture(f.statusCode) &&
-          !isFinishedStatus(f.statusCode) &&
-          (!usesHomeCards || upcoming(f)),
+          !isFinishedStatus(f.statusCode),
       );
     if (ranked.length >= 2) return ranked.slice(0, 3);
     const seen = new Set(ranked.map((f) => f.id));
     return [...ranked, ...legacy.filter((f) => !seen.has(f.id))].slice(0, 3);
-  }, [patched, patchedElsewhere, topMatches, featured, now, usesHomeCards]);
+  }, [patched, patchedElsewhere, topMatches, featured, now, usesHomeCards, premierSelection]);
 
   const days = useMemo(() => uniqueDayKeys(patched, timeZone), [patched, timeZone]);
   const [day, setDay] = useState(() => defaultDayKey(patched, now));
@@ -319,18 +324,15 @@ export function CompetitionPage({
   }
 
   const todayLabel = t('today');
-  const upcomingKinds = homeCards
-    ? {
-        ...Object.fromEntries(keyMatches.map((match) => [match.id, competitionName])),
-        ...topMatches?.kinds,
-      }
-    : topMatches?.kinds;
   const rail = (
     <UpcomingRail
       fixtures={keyMatches}
       locale={locale}
       heading={homeCards?.comingUp ?? t('upcoming')}
-      kinds={upcomingKinds}
+      kinds={topMatches?.kinds}
+      competitionName={usesHomeCards ? competitionName : undefined}
+      homeLayout={usesHomeCards}
+      now={usesHomeCards ? now.getTime() : undefined}
     />
   );
 
@@ -386,7 +388,7 @@ export function CompetitionPage({
                     competitionName={competitionName}
                     labels={homeCards}
                     now={now.getTime()}
-                    showEventTeam
+                    homeLayout
                   />
                 ) : (
                   <FeaturedMatch

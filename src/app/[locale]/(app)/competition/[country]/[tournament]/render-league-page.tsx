@@ -240,14 +240,11 @@ export async function renderLeaguePage(
     { label: competitionName },
   ];
 
-  // "Upcoming" box: the best matches by importance, running season only (a past season keeps the
-  // template's own pick). The hero is the same featured match the page computes.
+  // Legacy upcoming rail for current editions. Premier League ranks its own live-patched
+  // fixtures on the page so the hero and rail move together as statuses change.
   let topMatches: CompetitionTopMatches | undefined;
-  if (currentSeasonYear != null && seasonYear === currentSeasonYear) {
-    const hero = pickFeaturedMatch(
-      fixtures,
-      new Date(homeCards?.snapshotTime ?? todayKey + 'T12:00:00Z'),
-    );
+  if (!homeCards && seasonYear === currentSeasonYear) {
+    const hero = pickFeaturedMatch(fixtures, new Date(todayKey + 'T12:00:00Z'));
     const top = await getCompetitionTopMatches({
       competition: { id: competition.id, type: competition.type },
       seasonYear,

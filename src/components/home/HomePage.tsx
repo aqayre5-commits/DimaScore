@@ -7,7 +7,6 @@ import { TeamMark } from '@/components/shared/TeamMark';
 import { IntentLink } from '@/components/shared/IntentLink';
 import { useFollows } from '@/hooks/useFollows';
 import { useLiveFixtures } from '@/hooks/useLiveFixtures';
-import { localizeRound } from '@/lib/i18n/feed-labels';
 import { competitionDisplayName } from '@/lib/competitions/display-name';
 import { findEntryByCompetitionId } from '@/lib/constants/competitions-mega-menu';
 import type {
@@ -99,22 +98,6 @@ function shortDate(key: string, locale: Locale): string {
     month: 'short',
     timeZone: 'UTC',
   }).format(new Date(`${key}T12:00:00Z`));
-}
-
-function featuredRound(fixtureRound: HomeFixture['round'], locale: Locale) {
-  const round = localizeRound(fixtureRound, locale);
-  const matchweek = /^(?:Regular Season\s*-\s*|Matchweek\s+)(\d+)$/i.exec(
-    fixtureRound?.trim() ?? '',
-  );
-  if (!matchweek) return round;
-  const week = matchweek[1];
-  if (locale === 'ar') return <abbr title={round}>الجولة {week}</abbr>;
-  return (
-    <abbr title={locale === 'fr' ? `Journée ${week}` : `Matchweek ${week}`}>
-      {locale === 'fr' ? 'J' : 'MW'}
-      {week}
-    </abbr>
-  );
 }
 
 export function HomePage({
@@ -270,7 +253,6 @@ export function HomePage({
             <HomeFeaturedMatch
               fixture={hero}
               competitionName={featuredCompetitionName(heroItem)}
-              roundLabel={featuredRound(hero.round, locale)}
               locale={locale}
               labels={labels}
               now={nowMs}

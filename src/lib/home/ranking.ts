@@ -416,8 +416,9 @@ function selectHero<T extends HomeRankingFixture>(
   candidates: Candidate<T>[],
   today: string,
   incumbentId: number | null | undefined,
+  floor: number,
 ): Candidate<T> | null {
-  const qualifying = candidates.filter((f) => f.state === 'live' && passesFloor(f, HERO_FLOOR));
+  const qualifying = candidates.filter((f) => f.state === 'live' && passesFloor(f, floor));
   const challenger = qualifying[0];
   if (challenger) {
     const incumbent = qualifying.find((f) => f.fixture.id === incumbentId);
@@ -434,8 +435,8 @@ function selectHero<T extends HomeRankingFixture>(
   const scheduled = todayFixtures.filter((f) => f.state === 'scheduled');
   const completed = todayFixtures.filter((f) => f.state === 'result');
   return (
-    scheduled.find((f) => passesFloor(f, HERO_FLOOR)) ??
-    completed.find((f) => passesFloor(f, HERO_FLOOR)) ??
+    scheduled.find((f) => passesFloor(f, floor)) ??
+    completed.find((f) => passesFloor(f, floor)) ??
     todayFixtures.find((f) => f.state === 'live') ??
     scheduled[0] ??
     completed[0] ??
@@ -450,9 +451,10 @@ function selectUpcoming<T extends HomeRankingFixture>(
   candidates: Candidate<T>[],
   days: string[],
   heroId: number | undefined,
+  floor: number,
 ): Candidate<T>[] {
   const available = candidates.filter(
-    (f) => f.fixture.id !== heroId && f.state === 'scheduled' && passesFloor(f, UPCOMING_FLOOR),
+    (f) => f.fixture.id !== heroId && f.state === 'scheduled' && passesFloor(f, floor),
   );
   const picked: Candidate<T>[] = [];
   const represented = new Set<number>();
@@ -482,35 +484,70 @@ export function selectHomeFeatured<T extends HomeRankingFixture>(
     incumbentId?: number | null;
     contexts?: ReadonlyMap<number, HomeRankingContext>;
     frozenScores?: ReadonlyMap<number, HomeRankingScore>;
+    minimumScores?: { hero: number; upcoming: number };
+    /** Only for edition-scoped pools. Leave Upcoming inside its usual window. */
+    allowSeasonFallback?: boolean;
   },
 ): HomeFeatureSelection<T> {
-  const { now, incumbentId, contexts, frozenScores } = options;
+  const { now, incumbentId, contexts, frozenScores, minimumScores, allowSeasonFallback } = options;
   const today = toSiteDateKey(new Date(now));
   const yesterday = shiftDayKey(today, -1);
   const days = [today, shiftDayKey(today, 1), shiftDayKey(today, 2), shiftDayKey(today, 3)];
   const candidates: Candidate<T>[] = [];
   const unmapped = new Set<number>();
+  let nextMatch: { fixture: T; kickoff: number } | null = null;
+  let lastResult: { fixture: T; kickoff: number } | null = null;
   for (const fixture of latestHomeFixtures(fixtures)) {
     const kickoff = instant(fixture.kickoffAt);
     const state = candidateState(fixture, kickoff, now);
     if (!state) continue;
     const day = homeDayKey({ kickoffAt: new Date(kickoff) });
-    if (state === 'live' ? day !== yesterday && day !== today : !days.includes(day)) continue;
+    if (state === 'live' ? day !== yesterday && day !== today : !days.includes(day)) {
+      if (allowSeasonFallback && state === 'scheduled') {
+        if (
+          !nextMatch ||
+          kickoff < nextMatch.kickoff ||
+          (kickoff === nextMatch.kickoff && fixture.id < nextMatch.fixture.id)
+        ) {
+          nextMatch = { fixture, kickoff };
+        }
+      } else if (allowSeasonFallback && state === 'result') {
+        if (
+          !lastResult ||
+          kickoff > lastResult.kickoff ||
+          (kickoff === lastResult.kickoff && fixture.id < lastResult.fixture.id)
+        ) {
+          lastResult = { fixture, kickoff };
+        }
+      }
+      continue;
+    }
     const frozen = state !== 'scheduled' ? frozenScores?.get(fixture.id) : undefined;
     const score = frozen ?? scoreHomeFixture(fixture, contexts?.get(fixture.id));
     if (!score.competitionMapped) unmapped.add(fixture.competitionId);
     candidates.push({ fixture, kickoff, day, state, score, adjustedScore: score.raw });
   }
   candidates.sort(compareImportance);
-  const hero = selectHero(candidates, today, incumbentId);
   const publicShape = ({ fixture, score, adjustedScore }: Candidate<T>): RankedHomeFixture<T> => ({
     fixture,
     score,
     adjustedScore,
   });
+  const headline = selectHero(candidates, today, incumbentId, minimumScores?.hero ?? HERO_FLOOR);
+  let hero = headline ? publicShape(headline) : null;
+  const fallback = (nextMatch ?? lastResult)?.fixture;
+  if (!hero && fallback) {
+    const score = scoreHomeFixture(fallback, contexts?.get(fallback.id));
+    hero = { fixture: fallback, score, adjustedScore: score.raw };
+  }
   return {
-    hero: hero ? publicShape(hero) : null,
-    upcoming: selectUpcoming(candidates, days, hero?.fixture.id).map(publicShape),
+    hero,
+    upcoming: selectUpcoming(
+      candidates,
+      days,
+      hero?.fixture.id,
+      minimumScores?.upcoming ?? UPCOMING_FLOOR,
+    ).map(publicShape),
     unmappedCompetitionIds: [...unmapped].sort((a, b) => a - b),
   };
 }

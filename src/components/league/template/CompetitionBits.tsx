@@ -413,6 +413,22 @@ function ArrowIcon() {
   );
 }
 
+function featuredRound(fixtureRound: FixtureWithTeams['round'], locale: Locale) {
+  const round = localizeRound(fixtureRound, locale);
+  const matchweek = /^(?:Regular Season\s*-\s*|Matchweek\s+)(\d+)$/i.exec(
+    fixtureRound?.trim() ?? '',
+  );
+  if (!matchweek) return round;
+  const week = matchweek[1];
+  if (locale === 'ar') return <abbr title={round}>الجولة {week}</abbr>;
+  return (
+    <abbr title={locale === 'fr' ? `Journée ${week}` : `Matchweek ${week}`}>
+      {locale === 'fr' ? 'J' : 'MW'}
+      {week}
+    </abbr>
+  );
+}
+
 export function HomeFeaturedMatch({
   fixture,
   competitionName,
@@ -537,7 +553,9 @@ export function HomeFeaturedMatch({
     </strong>
   );
   const names = `${teamName(fixture.homeTeam, locale)} v ${teamName(fixture.awayTeam, locale)}`;
-  const round = roundLabel ?? (fixture.round ? localizeRound(fixture.round, locale) : null);
+  const round =
+    roundLabel ??
+    (homeLayout ? featuredRound(fixture.round, locale) : localizeRound(fixture.round, locale));
   const matchLink = (
     <MatchLink
       matchId={String(fixture.id)}
@@ -887,20 +905,33 @@ export function UpcomingRail({
   locale,
   heading,
   kinds,
+  competitionName,
+  homeLayout = false,
+  now,
 }: {
   fixtures: FixtureWithTeams[];
   locale: Locale;
   heading: string;
   /** Competition line per fixture id: only the cards from another competition have one. */
   kinds?: Record<number, string>;
+  competitionName?: string;
+  homeLayout?: boolean;
+  now?: number;
 }) {
   if (fixtures.length === 0) return null;
   return (
-    <section className="pl-coming">
-      <h2>{heading}</h2>
+    <section className="pl-coming" aria-label={homeLayout ? heading : undefined}>
+      {!homeLayout && <h2>{heading}</h2>}
       <div className="upgrid">
         {fixtures.map((f) => (
-          <UpcomingCard key={f.id} fixture={f} locale={locale} kind={kinds?.[f.id]} />
+          <UpcomingCard
+            key={f.id}
+            fixture={f}
+            locale={locale}
+            kind={kinds?.[f.id] ?? competitionName}
+            homeLayout={homeLayout}
+            now={now}
+          />
         ))}
       </div>
     </section>
