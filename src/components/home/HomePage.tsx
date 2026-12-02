@@ -101,11 +101,11 @@ function shortDate(key: string, locale: Locale): string {
   }).format(new Date(`${key}T12:00:00Z`));
 }
 
-function featuredRound(fixture: HomeFixture, locale: Locale) {
-  const round = localizeRound(fixture.round, locale);
-  const matchweek =
-    fixture.competitionId === 39 &&
-    /^(?:Regular Season\s*-\s*|Matchweek\s+)(\d+)$/i.exec(fixture.round?.trim() ?? '');
+function featuredRound(fixtureRound: HomeFixture['round'], locale: Locale) {
+  const round = localizeRound(fixtureRound, locale);
+  const matchweek = /^(?:Regular Season\s*-\s*|Matchweek\s+)(\d+)$/i.exec(
+    fixtureRound?.trim() ?? '',
+  );
   if (!matchweek) return round;
   const week = matchweek[1];
   if (locale === 'ar') return <abbr title={round}>الجولة {week}</abbr>;
@@ -270,7 +270,7 @@ export function HomePage({
             <HomeFeaturedMatch
               fixture={hero}
               competitionName={featuredCompetitionName(heroItem)}
-              roundLabel={featuredRound(hero, locale)}
+              roundLabel={featuredRound(hero.round, locale)}
               locale={locale}
               labels={labels}
               now={nowMs}
@@ -287,7 +287,6 @@ export function HomePage({
                   fixture={{ ...item.fixture, kickoffAt: new Date(item.fixture.kickoffAt) }}
                   locale={locale}
                   kind={featuredCompetitionName(item)}
-                  roundLabel={localizeRound(item.fixture.round, locale)}
                   now={nowMs}
                   homeLayout
                 />

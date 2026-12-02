@@ -251,7 +251,6 @@ export function UpcomingCard({
   fixture,
   locale,
   kind,
-  roundLabel,
   homeLayout = false,
   now,
 }: {
@@ -260,7 +259,6 @@ export function UpcomingCard({
   /** Ignored: the day line is always the viewer's local date (SSR: Africa/Casablanca). */
   dayLabel?: string;
   kind?: string;
-  roundLabel?: ReactNode;
   homeLayout?: boolean;
   now?: number;
 }) {
@@ -304,13 +302,7 @@ export function UpcomingCard({
     >
       {homeLayout ? (
         <div className="upcoming-context">
-          {(kind || roundLabel) && (
-            <span className="cardkind">
-              {kind && <bdi>{kind}</bdi>}
-              {kind && roundLabel && <span aria-hidden="true"> · </span>}
-              {roundLabel && <bdi>{roundLabel}</bdi>}
-            </span>
-          )}
+          {kind && <bdi className="cardkind">{kind}</bdi>}
           <div className="cardtop">{day}</div>
         </div>
       ) : (
