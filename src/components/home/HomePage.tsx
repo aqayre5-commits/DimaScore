@@ -222,8 +222,7 @@ export function HomePage({
         className={`overall ${hero ? 'has-feature' : 'no-feature'} ${coming.length ? 'has-coming' : 'no-coming'}`}
       >
         {hero ? (
-          <section className="feature" aria-labelledby="home-featured-title">
-            <h2 id="home-featured-title">{labels.featuredMatch}</h2>
+          <section className="feature" aria-label={labels.featuredMatch}>
             <HomeFeaturedMatch
               fixture={hero}
               competitionName={competitions[hero.competitionId]?.name}
@@ -236,8 +235,7 @@ export function HomePage({
           </section>
         ) : null}
         {coming.length > 0 ? (
-          <section className="soon" aria-labelledby="home-coming-up-title">
-            <h2 id="home-coming-up-title">{labels.comingUp}</h2>
+          <section className="soon" aria-label={labels.comingUp}>
             <div className="upgrid">
               {coming.map((f) => (
                 <UpcomingCard
