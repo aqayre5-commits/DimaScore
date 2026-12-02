@@ -8,13 +8,11 @@ import {
   rankScored,
   scoreFixture,
   stageBoost,
-  toRankedItem,
   type ScoreContext,
   type ScoreInput,
   type Scored,
   type TeamStanding,
 } from '@/lib/top-matches/score';
-import { pickHomeTop } from '@/lib/top-matches/select';
 
 /**
  * Golden: the 76 upcoming fixtures of the next 72 hours as captured from dimascore.ma on
@@ -63,15 +61,6 @@ describe('golden capture, 28 Nov 2026 22:29 UTC', () => {
       'Everton v Liverpool',
       'Borussia Dortmund v Bayer Leverkusen',
     ]);
-  });
-
-  it('Home box: 3 cards, max 1 per competition, in score order', () => {
-    const items = rankScored(scored).map((s) => toRankedItem(s, NOW.getTime()));
-    const picked = pickHomeTop(items, () => true);
-    expect(picked.map((i) => i.id)).toEqual(golden.homeTop3);
-    // Everton v Liverpool (44) is skipped: Arsenal v Man City already holds the Premier League slot.
-    const everton = inputs.find((f) => f.home.nameEn === 'Everton')!;
-    expect(picked.some((i) => i.id === everton.id)).toBe(false);
   });
 
   it('the six clubs the proposal found missing from the tier table are not guessed', () => {

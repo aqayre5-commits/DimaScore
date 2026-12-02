@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 import { hubOgImage } from '@/lib/seo/hub-og-image';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { cacheLife } from 'next/cache';
+import { connection } from 'next/server';
 import { locales, defaultLocale, type Locale } from '@/lib/i18n/config';
 import { requireLocale } from '@/lib/i18n/require-locale';
 import { BASE_URL } from '@/lib/constants/site';
@@ -9,7 +11,7 @@ import { db } from '@/lib/db/client';
 import { getStandings } from '@/lib/db/queries';
 import { getCurrentSeasonYear } from '@/lib/db/queries/league';
 import { getHomeWindowFixtures } from '@/lib/db/queries/home-page';
-import { getHomeTopPool } from '@/lib/top-matches/cached';
+import { getHomeFeaturedSnapshot } from '@/lib/home/editorial';
 import { directoryEntries, POPULAR_ORDER } from '@/lib/constants/competition-directory';
 import { getLeagueCountryName } from '@/lib/constants/league-content';
 import { competitionDisplayName } from '@/lib/competitions/display-name';
@@ -145,13 +147,32 @@ async function getCachedStandings(ids: number[], seasons: Record<number, number>
 
 // ── Page ──
 
-export default async function HomePage({ params }: PageProps) {
+export default function HomePage({ params }: PageProps) {
+  return (
+    <Suspense fallback={<div className="ds-route-fallback" aria-hidden="true" />}>
+      <HomeContent params={params} />
+    </Suspense>
+  );
+}
+
+async function getInitialFeatured() {
+  await connection();
+  try {
+    return await getHomeFeaturedSnapshot();
+  } catch {
+    // An unavailable feature refresh must never take the daily fixtures off the homepage.
+    console.error('[homepage ranking] initial selection unavailable');
+    return null;
+  }
+}
+
+async function HomeContent({ params }: PageProps) {
   const locale = requireLocale((await params).locale);
   setRequestLocale(locale);
   const typedLocale: Locale = locale;
-  const [win, top, nav, t, tHome, tMenu, tMatch, tLeague] = await Promise.all([
+  const [win, featured, nav, t, tHome, tMenu, tMatch, tLeague] = await Promise.all([
     getCachedHomeWindow(),
-    getHomeTopPool(),
+    getInitialFeatured(),
     getRailProps(typedLocale, -1),
     getTranslations({ locale, namespace: 'homepage' }),
     getTranslations({ locale, namespace: 'home' }),
@@ -163,9 +184,7 @@ export default async function HomePage({ params }: PageProps) {
   const directory = new Map(directoryEntries(typedLocale).map((e) => [e.competitionId, e]));
   const compRows = new Map(win.competitions.map((c) => [c.id, c]));
   const competitions: Record<number, HomeCompetitionMeta> = {};
-  // The "Upcoming" box can reach 7 days ahead, past the window: those competitions need a name too.
-  const metaSource = [...win.competitions, ...top.competitions.filter((c) => !compRows.has(c.id))];
-  for (const c of metaSource) {
+  for (const c of win.competitions) {
     const entry = directory.get(c.id);
     const menu = entry && tMenu.has(entry.labelKey) ? tMenu(entry.labelKey) : null;
     competitions[c.id] = {
@@ -177,22 +196,12 @@ export default async function HomePage({ params }: PageProps) {
     };
   }
 
-  const fixtures: HomeFixture[] = win.fixtures.map((f) => ({
-    ...f,
-    homeTeam: slimTeam(f.homeTeam, typedLocale),
-    awayTeam: slimTeam(f.awayTeam, typedLocale),
-  }));
-
-  const topPool = top.items.map(({ fixture, item }) => {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { isFeatured: _pin, ...rest } = fixture;
+  const fixtures: HomeFixture[] = win.fixtures.map(({ updatedAt: _updatedAt, ...f }) => {
+    void _updatedAt;
     return {
-      item,
-      fixture: {
-        ...rest,
-        homeTeam: slimTeam(fixture.homeTeam, typedLocale),
-        awayTeam: slimTeam(fixture.awayTeam, typedLocale),
-      } satisfies HomeFixture,
+      ...f,
+      homeTeam: slimTeam(f.homeTeam, typedLocale),
+      awayTeam: slimTeam(f.awayTeam, typedLocale),
     };
   });
 
@@ -249,7 +258,7 @@ export default async function HomePage({ params }: PageProps) {
               competitions={competitions}
               editorialOrder={[...POPULAR_ORDER]}
               standings={standings}
-              topPool={topPool}
+              featured={featured}
               labels={{
                 heading: t('pageHeading'),
                 featuredMatch: tLeague('featuredMatch'),

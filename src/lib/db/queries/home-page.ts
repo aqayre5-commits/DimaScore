@@ -33,6 +33,7 @@ export async function getHomeWindowFixtures(
       liveRevision: schema.fixtures.liveRevision,
       scoreRevision: schema.fixtures.scoreRevision,
       eventsRevision: schema.fixtures.eventsRevision,
+      updatedAt: schema.fixtures.updatedAt,
       homeTeamId: schema.fixtures.homeTeamId,
       awayTeamId: schema.fixtures.awayTeamId,
       homeScore: schema.fixtures.homeScore,

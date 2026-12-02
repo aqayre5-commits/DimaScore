@@ -18,7 +18,6 @@ import {
 import { classifyNationalTeamName } from '@/lib/competitions/national-category';
 import { LIVE_CODES_ARRAY } from '@/lib/match-status';
 import { SITE_TZ, toSiteDateKey } from '@/lib/utils/date';
-import { STRONG_MIN, type RankedItem } from './select';
 
 export interface ScoreTeam {
   id: number;
@@ -230,19 +229,6 @@ export function compareScored(a: Scored, b: Scored): number {
 
 export function rankScored(list: readonly Scored[]): Scored[] {
   return list.slice().sort(compareScored);
-}
-
-/** One entry per fixture for the selection rules in select.ts. */
-export function toRankedItem(s: Scored, nowMs: number): RankedItem {
-  return {
-    id: s.id,
-    competitionId: s.competitionId,
-    homeId: s.homeId,
-    awayId: s.awayId,
-    // The editor pin counts as strong: it is shown even when the match scores low.
-    strong: s.total >= STRONG_MIN || s.featured,
-    far: s.kickoffMs - nowMs > 72 * 3_600_000,
-  };
 }
 
 /** Standings rows of one competition season → team id → standing (junk groups are ignored). */

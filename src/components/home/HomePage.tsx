@@ -1,11 +1,20 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useTranslations } from 'next-intl';
 import { TeamMark } from '@/components/shared/TeamMark';
 import { IntentLink } from '@/components/shared/IntentLink';
 import { useFollows } from '@/hooks/useFollows';
 import { useLiveFixtures } from '@/hooks/useLiveFixtures';
 import { localizeRound } from '@/lib/i18n/feed-labels';
+import { competitionDisplayName } from '@/lib/competitions/display-name';
+import { findEntryByCompetitionId } from '@/lib/constants/competitions-mega-menu';
+import type {
+  HomeFeaturedMatch as FeaturedItem,
+  HomeFeaturedSnapshot,
+} from '@/lib/home/editorial-types';
+import { isLive } from '@/lib/match-status';
 import type { StandingRow } from '@/lib/db/queries';
 import type { Locale } from '@/lib/i18n/config';
 import {
@@ -21,13 +30,10 @@ import {
   filterHome,
   groupByCompetition,
   homeDayKey,
-  pickHero,
-  pickTopComingUp,
   pickStandingsLeague,
   rankFrom,
   type HomeFilter,
   type HomeFixture,
-  type HomeTopCandidate,
 } from '@/lib/home/model';
 import '@/components/league/competition-page.css';
 import '@/components/league/cup-page.css';
@@ -80,8 +86,7 @@ export interface HomePageProps {
   competitions: Record<number, HomeCompetitionMeta>;
   editorialOrder: number[];
   standings: HomeStandingsOption[];
-  /** The best-ranked upcoming matches for the "Upcoming" box (see src/lib/top-matches). */
-  topPool?: HomeTopCandidate[];
+  featured: HomeFeaturedSnapshot | null;
   labels: HomeLabels;
 }
 
@@ -121,15 +126,50 @@ export function HomePage({
   competitions,
   editorialOrder,
   standings,
-  topPool,
+  featured,
   labels,
 }: HomePageProps) {
-  const { followedMatches, followedComps } = useFollows();
+  const { followedComps } = useFollows();
+  const tMenu = useTranslations('megaMenu');
   const patches = useLiveFixtures();
   const [nowMs, setNowMs] = useState(snapshot);
   const [day, setDay] = useState(todayKey);
   const [filter, setFilter] = useState<HomeFilter>('all');
   const [leagueChoice, setLeagueChoice] = useState<number | null>(null);
+
+  const { data: selection } = useQuery<HomeFeaturedSnapshot>({
+    queryKey: ['home-featured-morocco'],
+    initialData: featured ?? undefined,
+    staleTime: (query) =>
+      Math.max(0, (query.state.data?.refreshAt ?? 0) - query.state.dataUpdatedAt),
+    initialDataUpdatedAt: featured?.observedAt,
+    refetchInterval: (query) => {
+      const untilRefresh = (query.state.data?.refreshAt ?? 0) - Date.now();
+      if (untilRefresh <= 0) return 5_000;
+      return Math.max(1_000, Math.min(60_000, untilRefresh));
+    },
+    refetchOnWindowFocus: 'always',
+    refetchIntervalInBackground: false,
+    queryFn: async ({ signal }) => {
+      const response = await fetch('/api/v1/home/featured', { signal });
+      if (!response.ok) throw new Error(`Homepage ranking unavailable (${response.status})`);
+      return response.json();
+    },
+  });
+
+  const newestSelection =
+    selection && selection.observedAt >= (featured?.observedAt ?? 0) ? selection : featured;
+
+  function featuredCompetitionName(item: FeaturedItem): string {
+    const competition = item.competition;
+    const key = findEntryByCompetitionId(competition.id)?.labelKey;
+    return competitionDisplayName(
+      competition.name,
+      locale,
+      key && tMenu.has(key) ? tMenu(key) : null,
+      competition.slug,
+    );
+  }
 
   useEffect(() => {
     // After hydration: the live clock replaces the snapshot time, and a shared ?day= link opens
@@ -166,21 +206,23 @@ export function HomePage({
   }, [fixtures, patches]);
 
   const dayFixtures = useMemo(() => patched.filter((f) => homeDayKey(f) === day), [patched, day]);
-  const prefs = useMemo(
-    () => ({ starred: followedMatches, pinned: followedComps }),
-    [followedMatches, followedComps],
-  );
-  const hero = useMemo(
-    () => pickHero(dayFixtures, now, prefs, rank),
-    [dayFixtures, now, prefs, rank],
-  );
-  const coming = useMemo(
-    () =>
-      pickTopComingUp(topPool, patched, day, hero?.id ?? null, now).sort(
-        (a, b) => new Date(a.kickoffAt).getTime() - new Date(b.kickoffAt).getTime() || a.id - b.id,
-      ),
-    [topPool, patched, day, hero, now],
-  );
+  const heroItem = newestSelection?.hero;
+  const coming = newestSelection?.upcoming ?? [];
+  let hero: HomeFixture | null = heroItem
+    ? { ...heroItem.fixture, kickoffAt: new Date(heroItem.fixture.kickoffAt) }
+    : null;
+  if (hero && isLive(hero.statusCode)) {
+    const patch = patches.get(hero.id);
+    // The score may update within the live slot. Kick-off and full-time move slots together
+    // only when the edition publishes its next selection.
+    if (
+      patch &&
+      isLive(patch.statusCode) &&
+      (patch.liveRevision ?? 0) >= (hero.liveRevision ?? 0)
+    ) {
+      hero = { ...hero, ...patch, competitionId: hero.competitionId, seasonYear: hero.seasonYear };
+    }
+  }
   const groups = useMemo(
     () => groupByCompetition(filterHome(dayFixtures, filter, now), followedComps, rank, priority),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -223,11 +265,11 @@ export function HomePage({
       <div
         className={`overall ${hero ? 'has-feature' : 'no-feature'} ${coming.length ? 'has-coming' : 'no-coming'}`}
       >
-        {hero ? (
+        {hero && heroItem ? (
           <section className="feature" aria-label={labels.featuredMatch}>
             <HomeFeaturedMatch
               fixture={hero}
-              competitionName={competitions[hero.competitionId]?.name}
+              competitionName={featuredCompetitionName(heroItem)}
               roundLabel={featuredRound(hero, locale)}
               locale={locale}
               labels={labels}
@@ -239,12 +281,13 @@ export function HomePage({
         {coming.length > 0 ? (
           <section className="soon" aria-label={labels.comingUp}>
             <div className="upgrid">
-              {coming.map((f) => (
+              {coming.map((item) => (
                 <UpcomingCard
-                  key={f.id}
-                  fixture={f}
+                  key={item.fixture.id}
+                  fixture={{ ...item.fixture, kickoffAt: new Date(item.fixture.kickoffAt) }}
                   locale={locale}
-                  kind={competitions[f.competitionId]?.name}
+                  kind={featuredCompetitionName(item)}
+                  roundLabel={localizeRound(item.fixture.round, locale)}
                   now={nowMs}
                   homeLayout
                 />

@@ -16,7 +16,7 @@ import {
 import { locales, type Locale } from '@/lib/i18n/config';
 
 const competitions = new Set(directoryEntries('en').map((entry) => entry.competitionId));
-const LIMIT = 5;
+const LIMIT = 10;
 
 async function competitionSeasons(competitionId: number) {
   'use cache';

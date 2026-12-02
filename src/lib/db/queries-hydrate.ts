@@ -22,6 +22,8 @@ export type TeamSnapshot = {
   primaryColor?: string | null;
   secondaryColor?: string | null;
   isNational: boolean | null;
+  nationalCategory?: 'men' | 'women' | null;
+  ageGroup?: number | null;
 };
 
 export type VenueSnapshot = {
@@ -104,6 +106,8 @@ export async function getTeamsMap(
       parentPrimary: parent.primaryColor,
       parentSecondary: parent.secondaryColor,
       isNational: schema.teams.isNational,
+      nationalCategory: schema.teams.nationalCategory,
+      ageGroup: schema.teams.ageGroup,
     })
     .from(schema.teams)
     .leftJoin(parent, eq(schema.teams.parentTeamId, parent.id))
@@ -135,6 +139,8 @@ export async function getTeamsMap(
       primaryColor: t.primaryColor ?? t.parentPrimary ?? null,
       secondaryColor: t.secondaryColor ?? t.parentSecondary ?? null,
       isNational: t.isNational,
+      nationalCategory: t.nationalCategory,
+      ageGroup: t.ageGroup,
     });
   }
   return map;

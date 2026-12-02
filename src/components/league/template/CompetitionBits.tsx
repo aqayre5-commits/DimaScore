@@ -251,6 +251,7 @@ export function UpcomingCard({
   fixture,
   locale,
   kind,
+  roundLabel,
   homeLayout = false,
   now,
 }: {
@@ -259,6 +260,7 @@ export function UpcomingCard({
   /** Ignored: the day line is always the viewer's local date (SSR: Africa/Casablanca). */
   dayLabel?: string;
   kind?: string;
+  roundLabel?: ReactNode;
   homeLayout?: boolean;
   now?: number;
 }) {
@@ -302,7 +304,13 @@ export function UpcomingCard({
     >
       {homeLayout ? (
         <div className="upcoming-context">
-          {kind && <bdi className="cardkind">{kind}</bdi>}
+          {(kind || roundLabel) && (
+            <span className="cardkind">
+              {kind && <bdi>{kind}</bdi>}
+              {kind && roundLabel && <span aria-hidden="true"> · </span>}
+              {roundLabel && <bdi>{roundLabel}</bdi>}
+            </span>
+          )}
           <div className="cardtop">{day}</div>
         </div>
       ) : (
@@ -543,7 +551,7 @@ export function HomeFeaturedMatch({
       matchId={String(fixture.id)}
       href={href}
       preview={preview}
-      className={homeLayout ? 'link hero-link' : 'link'}
+      className={homeLayout ? 'hero-link' : 'link'}
       ariaLabel={`${labels.matchCentre} · ${names}`}
       ariaDescribedBy={homeLayout ? `${noticeId}-score ${noticeId}` : undefined}
     >

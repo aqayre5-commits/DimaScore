@@ -18,8 +18,8 @@ import {
   type PoolFixture,
 } from './load';
 import { composeCompetitionBox, composeMatchRelated, composeTeamTop, isStrong } from './compose';
-import { rankScored, toRankedItem, type Scored, type StandingRowLike } from './score';
-import { pickWithinCaps, type RankedItem } from './select';
+import { rankScored, type Scored, type StandingRowLike } from './score';
+import { pickWithinCaps } from './select';
 
 const lionsMap = async () =>
   new Map(Object.entries(await getLionsAbroadFixtureCounts()).map(([k, v]) => [Number(k), v]));
@@ -35,38 +35,6 @@ export async function getScoredPool(): Promise<{ nowMs: number; ranked: Scored[]
   ]);
   const scored = await scoreFixtures(db, fixtures, competitions, now, lions);
   return { nowMs: now.getTime(), ranked: rankScored(scored) };
-}
-
-export interface HomeTopItem {
-  fixture: PoolFixture;
-  item: RankedItem;
-}
-
-/** Home: the 30 best-ranked upcoming matches with their fixture data. The page picks 3 from them. */
-export async function getHomeTopPool(): Promise<{
-  nowMs: number;
-  items: HomeTopItem[];
-  competitions: HomeCompetition[];
-}> {
-  'use cache';
-  cacheLife('minutes');
-  const pool = await getScoredPool();
-  const top = pool.ranked.slice(0, 30);
-  if (top.length === 0) return { nowMs: pool.nowMs, items: [], competitions: [] };
-  const { fixtures, competitions } = await loadFixtures(
-    db,
-    inArray(
-      schema.fixtures.id,
-      top.map((s) => s.id),
-    ),
-  );
-  const byId = new Map(fixtures.map((f) => [f.id, f]));
-  const items: HomeTopItem[] = [];
-  for (const s of top) {
-    const fixture = byId.get(s.id);
-    if (fixture) items.push({ fixture, item: toRankedItem(s, pool.nowMs) });
-  }
-  return { nowMs: pool.nowMs, items, competitions };
 }
 
 export interface TopCard {

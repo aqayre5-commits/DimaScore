@@ -308,7 +308,7 @@
 .mc .ds-home .hero[data-home-layout] .hero-link {
   position: absolute;
   inset: 0;
-  min-height: 0;
+  background: transparent;
   border-radius: var(--card-radius);
 }
 .mc .ds-home .hero[data-home-layout] .hero-link:focus-visible {
