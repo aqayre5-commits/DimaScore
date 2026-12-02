@@ -12,6 +12,7 @@ interface MatchLinkProps {
   children: React.ReactNode;
   className?: string;
   ariaLabel?: string;
+  ariaDescribedBy?: string;
   dir?: 'rtl' | 'ltr';
 }
 
@@ -33,6 +34,7 @@ export function MatchLink({
   children,
   className,
   ariaLabel,
+  ariaDescribedBy,
   dir,
 }: MatchLinkProps) {
   const queryClient = useQueryClient();
@@ -47,6 +49,7 @@ export function MatchLink({
       prefetch={false}
       className={className}
       aria-label={ariaLabel}
+      aria-describedby={ariaDescribedBy}
       dir={dir}
       onPointerEnter={seed}
       onFocus={seed}

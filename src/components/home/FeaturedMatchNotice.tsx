@@ -77,10 +77,14 @@ function updateNotice(state: NoticeState, snapshot: MatchEvent[]): NoticeState {
 export function FeaturedMatchNotice({
   fixture,
   locale,
+  enabled = true,
+  homeLayout = false,
   showTeam = false,
 }: {
   fixture: FixtureWithTeams;
   locale: Locale;
+  enabled?: boolean;
+  homeLayout?: boolean;
   showTeam?: boolean;
 }) {
   const t = useTranslations('homepage.featuredMatchNotice');
@@ -93,7 +97,7 @@ export function FeaturedMatchNotice({
   const { data: events } = useQuery({
     queryKey: qk.matchEvents(id, scoreRevision, eventsRevision),
     queryFn: () => fetchMatchEvents(id, scoreRevision, eventsRevision),
-    enabled: live || finished,
+    enabled: enabled && (live || finished),
     refetchInterval: live ? EVENT_POLL_MS : false,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: live ? 'always' : false,
@@ -111,7 +115,7 @@ export function FeaturedMatchNotice({
     return () => window.clearTimeout(timer);
   }, [notice]);
 
-  if (!notice || (!live && !finished)) return null;
+  if (!enabled || !notice || (!live && !finished)) return null;
   const { event, kind } = notice;
   // Hide a scorer while the feed reconciles a change or correction to the score.
   if (isGoalKind(eventKind(event)) && (!events || scoreRevision !== eventsRevision)) return null;
@@ -125,6 +129,13 @@ export function FeaturedMatchNotice({
   const team = showTeam
     ? [fixture.homeTeam, fixture.awayTeam].find((side) => side?.id === event.teamId)
     : null;
+  const icon = display ? (
+    <EventIcon className="hero-event-icon mc-incident-icon" kind={display.icon} />
+  ) : (
+    <span className="hero-event-icon mc-var" aria-hidden="true" dir="ltr">
+      VAR
+    </span>
+  );
   return (
     <div className="hero-events">
       {minute && (
@@ -132,13 +143,7 @@ export function FeaturedMatchNotice({
           {minute}
         </bdi>
       )}
-      {display ? (
-        <EventIcon className="hero-event-icon mc-incident-icon" kind={display.icon} />
-      ) : (
-        <span className="hero-event-icon mc-var" aria-hidden="true" dir="ltr">
-          VAR
-        </span>
-      )}
+      {!homeLayout && icon}
       {team && (
         <TeamMark
           key={team.id}
@@ -156,9 +161,16 @@ export function FeaturedMatchNotice({
           size={18}
         />
       )}
+      {homeLayout && icon}
       <span className="hero-event-label sr-only">{label} </span>
       <span className="hero-event-detail">
         {varDecision ? t(kind) : <bdi>{name ?? tEvents('unknownPlayer')}</bdi>}
+        {varDecision && homeLayout && name && (
+          <>
+            {' · '}
+            <bdi>{name}</bdi>
+          </>
+        )}
         {marker && (
           <>
             {' '}

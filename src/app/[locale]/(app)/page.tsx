@@ -149,7 +149,7 @@ export default async function HomePage({ params }: PageProps) {
   const locale = requireLocale((await params).locale);
   setRequestLocale(locale);
   const typedLocale: Locale = locale;
-  const [win, top, nav, t, tHome, tMenu, tMatch] = await Promise.all([
+  const [win, top, nav, t, tHome, tMenu, tMatch, tLeague] = await Promise.all([
     getCachedHomeWindow(),
     getHomeTopPool(),
     getRailProps(typedLocale, -1),
@@ -157,6 +157,7 @@ export default async function HomePage({ params }: PageProps) {
     getTranslations({ locale, namespace: 'home' }),
     getTranslations({ locale, namespace: 'megaMenu' }),
     getTranslations({ locale, namespace: 'matchDetail' }),
+    getTranslations({ locale, namespace: 'leaguePage' }),
   ]);
 
   const directory = new Map(directoryEntries(typedLocale).map((e) => [e.competitionId, e]));
@@ -250,6 +251,7 @@ export default async function HomePage({ params }: PageProps) {
               topPool={topPool}
               labels={{
                 heading: t('pageHeading'),
+                featuredMatch: tLeague('featuredMatch'),
                 comingUp: tHome('comingUp'),
                 todaysMatches: tHome('todaysMatches'),
                 chooseDay: tHome('chooseDay'),

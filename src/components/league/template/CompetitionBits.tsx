@@ -1,7 +1,7 @@
 'use client';
 
 import { teamHref } from '@/lib/team/hub-paths';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useId, useMemo, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -251,18 +251,29 @@ export function UpcomingCard({
   fixture,
   locale,
   kind,
+  homeLayout = false,
+  now,
 }: {
   fixture: FixtureWithTeams;
   locale: Locale;
   /** Ignored: the day line is always the viewer's local date (SSR: Africa/Casablanca). */
   dayLabel?: string;
-  /** Competition line under the day (Home only; a competition page omits it). */
   kind?: string;
+  homeLayout?: boolean;
+  now?: number;
 }) {
   const t = useTranslations('matchDetail');
+  const kickoff = asDate(fixture.kickoffAt);
+  const presented = presentMatchStatus(fixture.statusCode, {
+    home: fixture.homeScore,
+    away: fixture.awayScore,
+  });
+  const awaiting =
+    fixture.awaitingUpdate ||
+    (homeLayout && now != null && fixture.statusCode === 'NS' && kickoff.getTime() <= now);
   const day = (
     <LocalTime
-      date={asDate(fixture.kickoffAt)}
+      date={kickoff}
       locale={locale}
       format="date"
       todayLabel={todayWord(locale)}
@@ -280,12 +291,26 @@ export function UpcomingCard({
     homeScore: fixture.homeScore,
     awayScore: fixture.awayScore,
     statusCode: fixture.statusCode,
-    kickoffAt: asDate(fixture.kickoffAt),
+    kickoffAt: kickoff,
   });
   return (
-    <MatchLink matchId={String(fixture.id)} href={href} preview={preview} className="sooncard">
-      <div className="cardtop">{day}</div>
-      {kind ? <div className="cardkind">{kind}</div> : null}
+    <MatchLink
+      matchId={String(fixture.id)}
+      href={href}
+      preview={preview}
+      className={homeLayout ? 'sooncard sooncard-home' : 'sooncard'}
+    >
+      {homeLayout ? (
+        <div className="upcoming-context">
+          {kind && <bdi className="cardkind">{kind}</bdi>}
+          <div className="cardtop">{day}</div>
+        </div>
+      ) : (
+        <>
+          <div className="cardtop">{day}</div>
+          {kind && <div className="cardkind">{kind}</div>}
+        </>
+      )}
       <div className="upcoming-match">
         <div className="pair">
           <div className="teamline">
@@ -318,7 +343,7 @@ export function UpcomingCard({
           </div>
         </div>
         <div className="when">
-          {fixture.awaitingUpdate ? (
+          {awaiting ? (
             <>
               {t('awaitingUpdate')}{' '}
               {fixture.homeScore != null &&
@@ -332,15 +357,12 @@ export function UpcomingCard({
                 fixture.awayScore != null &&
                 `${fixture.homeScore}–${fixture.awayScore}`}
             </>
-          ) : isScoredResult(
-              presentMatchStatus(fixture.statusCode, {
-                home: fixture.homeScore,
-                away: fixture.awayScore,
-              }),
-            ) ? (
+          ) : isScoredResult(presented) ? (
             `${fixture.homeScore}–${fixture.awayScore}`
+          ) : homeLayout && presented.kind === 'status' ? (
+            t(presented.labelKey)
           ) : (
-            <LocalTime date={asDate(fixture.kickoffAt)} locale={locale} format="time" />
+            <LocalTime date={kickoff} locale={locale} format="time" />
           )}
         </div>
       </div>
@@ -376,11 +398,11 @@ export interface HomeFeaturedLabels {
   fullTime: string;
 }
 
-function ArrowIcon() {
+function ArrowIcon({ chevron = false }: { chevron?: boolean }) {
   return (
     <svg className="ic forward" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
       <path
-        d="M3 8h9.5M8.5 4l4 4-4 4"
+        d={chevron ? 'M6 3.5 10.5 8 6 12.5' : 'M3 8h9.5M8.5 4l4 4-4 4'}
         fill="none"
         stroke="currentColor"
         strokeWidth="1.7"
@@ -394,21 +416,25 @@ function ArrowIcon() {
 export function HomeFeaturedMatch({
   fixture,
   competitionName,
-  competitionHref,
   locale,
   labels,
   now,
+  homeLayout = false,
+  roundLabel,
   showEventTeam = false,
 }: {
   fixture: FixtureWithTeams;
   competitionName?: string;
-  competitionHref?: string | null;
   locale: Locale;
   labels: HomeFeaturedLabels;
   now?: number;
+  homeLayout?: boolean;
+  roundLabel?: ReactNode;
   showEventTeam?: boolean;
 }) {
   const tStatus = useTranslations('matchDetail');
+  const tBoard = useTranslations('matchCentre.board');
+  const noticeId = useId();
   const presented = presentMatchStatus(fixture.statusCode, {
     home: fixture.homeScore,
     away: fixture.awayScore,
@@ -417,10 +443,23 @@ export function HomeFeaturedMatch({
   const hasScore = fixture.homeScore != null && fixture.awayScore != null;
   const kickoff = asDate(fixture.kickoffAt);
   const awaiting =
-    fixture.awaitingUpdate ||
+    (fixture.awaitingUpdate && (!homeLayout || live || fixture.statusCode === 'NS')) ||
     (now != null &&
       ((fixture.statusCode === 'NS' && kickoff.getTime() <= now) ||
         (!hasScore && ['FT', 'AET', 'PEN'].includes(fixture.statusCode))));
+  const showScore =
+    hasScore &&
+    (!homeLayout ||
+      live ||
+      (presented.kind === 'status' &&
+        !['PST', 'CANC', 'TBD'].includes(fixture.statusCode.toUpperCase())));
+  const shootout =
+    homeLayout &&
+    showScore &&
+    !awaiting &&
+    (fixture.statusCode === 'P' || fixture.statusCode === 'PEN') &&
+    fixture.homeScorePen != null &&
+    fixture.awayScorePen != null;
   const href = matchHref(locale, {
     id: fixture.id,
     homeSlug: fixture.homeTeam?.slug,
@@ -436,42 +475,98 @@ export function HomeFeaturedMatch({
     extraMinute: fixture.extraMinute,
     kickoffAt: kickoff,
   });
-  const tag = awaiting ? (
-    tStatus('awaitingUpdate')
-  ) : live ? (
-    fixture.statusCode === 'HT' ? (
-      labels.halfTime
-    ) : fixture.minute != null ? (
-      <>
-        {labels.liveTag}{' '}
-        <bdi dir="ltr">{formatLiveMinute(fixture.minute, fixture.extraMinute, locale)}</bdi>
-      </>
-    ) : (
-      labels.liveTag
-    )
-  ) : presented.kind === 'status' ? (
-    presented.labelKey === 'fullTime' ? (
-      labels.fullTime
-    ) : (
-      tStatus(presented.labelKey)
-    )
-  ) : (
-    <LocalTime
-      date={kickoff}
-      locale={locale}
-      format="date"
-      todayLabel={labels.today}
-      tomorrowLabel={labels.tomorrow}
-    />
+  const phase = homeLayout && fixture.statusCode === 'ET' ? tStatus('extraTime') : labels.liveTag;
+  let tag: ReactNode;
+  if (awaiting) {
+    tag = tStatus('awaitingUpdate');
+  } else if (live) {
+    if (fixture.statusCode === 'HT') {
+      tag = labels.halfTime;
+    } else if (homeLayout && fixture.statusCode === 'BT') {
+      tag = tBoard('breakTime');
+    } else if (homeLayout && fixture.statusCode === 'P') {
+      tag = tStatus('penalties');
+    } else {
+      const minute = formatLiveMinute(
+        fixture.minute,
+        fixture.extraMinute,
+        homeLayout && locale === 'ar' ? 'ar-MA' : locale,
+      );
+      tag = minute ? (
+        <>
+          {phase} <bdi dir="ltr">{minute}</bdi>
+        </>
+      ) : (
+        phase
+      );
+    }
+  } else if (presented.kind === 'status') {
+    if (presented.labelKey === 'fullTime' || (shootout && fixture.statusCode === 'PEN')) {
+      tag = labels.fullTime;
+    } else if (homeLayout && presented.labelKey === 'extraTime') {
+      const afterExtraTime = tBoard('afterExtraTime');
+      tag = locale === 'en' ? <abbr title={afterExtraTime}>AET</abbr> : afterExtraTime;
+    } else {
+      tag = tStatus(presented.labelKey);
+    }
+  } else {
+    tag = (
+      <LocalTime
+        date={kickoff}
+        locale={locale}
+        format="date"
+        todayLabel={labels.today}
+        tomorrowLabel={labels.tomorrow}
+      />
+    );
+  }
+  const status = <span className={`live-tag${live && !awaiting ? '' : ' neutral'}`}>{tag}</span>;
+  const score = (
+    <strong className="bigscore">
+      {showScore ? (
+        <>
+          <span>{fixture.homeScore}</span>
+          <span aria-hidden={homeLayout ? undefined : true}>–</span>
+          <span>{fixture.awayScore}</span>
+        </>
+      ) : !awaiting && presented.kind === 'scheduled' ? (
+        <LocalTime date={kickoff} locale={locale} format="time" />
+      ) : (
+        <span aria-hidden="true">–</span>
+      )}
+    </strong>
   );
   const names = `${teamName(fixture.homeTeam, locale)} v ${teamName(fixture.awayTeam, locale)}`;
-  const round = fixture.round ? localizeRound(fixture.round, locale) : null;
+  const round = roundLabel ?? (fixture.round ? localizeRound(fixture.round, locale) : null);
+  const matchLink = (
+    <MatchLink
+      matchId={String(fixture.id)}
+      href={href}
+      preview={preview}
+      className={homeLayout ? 'link hero-link' : 'link'}
+      ariaLabel={`${labels.matchCentre} · ${names}`}
+      ariaDescribedBy={homeLayout ? `${noticeId}-score ${noticeId}` : undefined}
+    >
+      {!homeLayout && labels.matchCentre} <ArrowIcon chevron={homeLayout} />
+    </MatchLink>
+  );
+  const notice = (
+    <FeaturedMatchNotice
+      key={fixture.id}
+      fixture={fixture}
+      locale={locale}
+      enabled={!homeLayout || !awaiting}
+      homeLayout={homeLayout}
+      showTeam={showEventTeam || homeLayout}
+    />
+  );
   const team = (side: 'home' | 'away') => {
     const t = side === 'home' ? fixture.homeTeam : fixture.awayTeam;
     return (
       <div className="teamblock">
         <TeamMark
           className="mark"
+          teamId={homeLayout ? t?.id : undefined}
           src={t?.logoUrl}
           status={t?.logoStatus}
           isNational={t?.isNational}
@@ -489,16 +584,14 @@ export function HomeFeaturedMatch({
     );
   };
   return (
-    <article className="hero" data-fixture-id={fixture.id}>
+    <article
+      className="hero"
+      data-fixture-id={fixture.id}
+      data-home-layout={homeLayout || undefined}
+    >
       <div className="herotop">
         <div className="hero-competition">
-          {competitionHref ? (
-            <IntentLink href={competitionHref} className="league-title">
-              {competitionName}
-            </IntentLink>
-          ) : (
-            <span className="league-title">{competitionName}</span>
-          )}
+          <span className="league-title">{competitionName}</span>
           {round && (
             <span className="hero-round">
               {competitionName && <span aria-hidden="true">·</span>}
@@ -506,41 +599,39 @@ export function HomeFeaturedMatch({
             </span>
           )}
         </div>
-        <span className={`live-tag${live && !awaiting ? '' : ' neutral'}`}>{tag}</span>
+        {homeLayout ? matchLink : status}
       </div>
       <div className="herocore">
         {team('home')}
-        <strong className="bigscore">
-          {hasScore ? (
-            <>
-              <span>{fixture.homeScore}</span>
-              <span aria-hidden="true">–</span>
-              <span>{fixture.awayScore}</span>
-            </>
-          ) : !awaiting && presented.kind === 'scheduled' ? (
-            <LocalTime date={kickoff} locale={locale} format="time" />
-          ) : (
-            <span aria-hidden="true">–</span>
-          )}
-        </strong>
+        {homeLayout ? (
+          <div id={`${noticeId}-score`} className="hero-score">
+            {score}
+            {status}
+            {shootout && (
+              <span className="hero-shootout">
+                {tStatus('penalties')}{' '}
+                <span className="hero-penalty-score">
+                  <bdi>{fixture.homeScorePen}</bdi>
+                  <span>–</span>
+                  <bdi>{fixture.awayScorePen}</bdi>
+                </span>
+              </span>
+            )}
+          </div>
+        ) : (
+          score
+        )}
         {team('away')}
       </div>
       <div className="herobottom">
-        <FeaturedMatchNotice
-          key={fixture.id}
-          fixture={fixture}
-          locale={locale}
-          showTeam={showEventTeam}
-        />
-        <MatchLink
-          matchId={String(fixture.id)}
-          href={href}
-          preview={preview}
-          className="link"
-          ariaLabel={`${labels.matchCentre} · ${names}`}
-        >
-          {labels.matchCentre} <ArrowIcon />
-        </MatchLink>
+        {homeLayout ? (
+          <div id={noticeId} className="featured-notice-slot">
+            {notice}
+          </div>
+        ) : (
+          notice
+        )}
+        {!homeLayout && matchLink}
       </div>
     </article>
   );

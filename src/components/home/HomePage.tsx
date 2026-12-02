@@ -5,6 +5,7 @@ import { TeamMark } from '@/components/shared/TeamMark';
 import { IntentLink } from '@/components/shared/IntentLink';
 import { useFollows } from '@/hooks/useFollows';
 import { useLiveFixtures } from '@/hooks/useLiveFixtures';
+import { localizeRound } from '@/lib/i18n/feed-labels';
 import type { StandingRow } from '@/lib/db/queries';
 import type { Locale } from '@/lib/i18n/config';
 import {
@@ -50,6 +51,7 @@ export interface HomeStandingsOption {
 
 export interface HomeLabels extends HomeFeaturedLabels {
   heading: string;
+  featuredMatch: string;
   comingUp: string;
   todaysMatches: string;
   chooseDay: string;
@@ -90,6 +92,22 @@ function shortDate(key: string, locale: Locale): string {
     month: 'short',
     timeZone: 'UTC',
   }).format(new Date(`${key}T12:00:00Z`));
+}
+
+function featuredRound(fixture: HomeFixture, locale: Locale) {
+  const round = localizeRound(fixture.round, locale);
+  const matchweek =
+    fixture.competitionId === 39 &&
+    /^(?:Regular Season\s*-\s*|Matchweek\s+)(\d+)$/i.exec(fixture.round?.trim() ?? '');
+  if (!matchweek) return round;
+  const week = matchweek[1];
+  if (locale === 'ar') return <abbr title={round}>الجولة {week}</abbr>;
+  return (
+    <abbr title={locale === 'fr' ? `Journée ${week}` : `Matchweek ${week}`}>
+      {locale === 'fr' ? 'J' : 'MW'}
+      {week}
+    </abbr>
+  );
 }
 
 export function HomePage({
@@ -135,7 +153,13 @@ export function HomePage({
     return fixtures.map((f) => {
       const p = patches.get(f.id);
       if (!p || (p.liveRevision ?? 0) < (f.liveRevision ?? 0)) return f;
-      return { ...f, ...p, competitionId: f.competitionId, seasonYear: f.seasonYear };
+      return {
+        ...f,
+        ...p,
+        competitionId: f.competitionId,
+        seasonYear: f.seasonYear,
+        awaitingUpdate: p.awaitingUpdate ?? (p.statusCode === f.statusCode && f.awaitingUpdate),
+      };
     });
   }, [fixtures, patches]);
 
@@ -149,7 +173,10 @@ export function HomePage({
     [dayFixtures, now, prefs, rank],
   );
   const coming = useMemo(
-    () => pickTopComingUp(topPool, patched, day, hero?.id ?? null, now),
+    () =>
+      pickTopComingUp(topPool, patched, day, hero?.id ?? null, now).sort(
+        (a, b) => new Date(a.kickoffAt).getTime() - new Date(b.kickoffAt).getTime() || a.id - b.id,
+      ),
     [topPool, patched, day, hero, now],
   );
   const groups = useMemo(
@@ -195,19 +222,22 @@ export function HomePage({
         className={`overall ${hero ? 'has-feature' : 'no-feature'} ${coming.length ? 'has-coming' : 'no-coming'}`}
       >
         {hero ? (
-          <div className="feature">
+          <section className="feature" aria-labelledby="home-featured-title">
+            <h2 id="home-featured-title">{labels.featuredMatch}</h2>
             <HomeFeaturedMatch
               fixture={hero}
               competitionName={competitions[hero.competitionId]?.name}
-              competitionHref={competitions[hero.competitionId]?.href}
+              roundLabel={featuredRound(hero, locale)}
               locale={locale}
               labels={labels}
+              now={nowMs}
+              homeLayout
             />
-          </div>
+          </section>
         ) : null}
         {coming.length > 0 ? (
-          <section className="soon">
-            <h2>{labels.comingUp}</h2>
+          <section className="soon" aria-labelledby="home-coming-up-title">
+            <h2 id="home-coming-up-title">{labels.comingUp}</h2>
             <div className="upgrid">
               {coming.map((f) => (
                 <UpcomingCard
@@ -215,6 +245,8 @@ export function HomePage({
                   fixture={f}
                   locale={locale}
                   kind={competitions[f.competitionId]?.name}
+                  now={nowMs}
+                  homeLayout
                 />
               ))}
             </div>
