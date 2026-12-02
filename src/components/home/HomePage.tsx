@@ -16,6 +16,7 @@ import {
   UpcomingCard,
 } from '@/components/league/template/CompetitionBits';
 import { StagePicker } from '@/components/league/template/StagePicker';
+import { HomePlayerStats, type HomePlayerStatsLabels } from './HomePlayerStats';
 import {
   filterHome,
   groupByCompetition,
@@ -43,6 +44,7 @@ export interface HomeCompetitionMeta {
 
 export interface HomeStandingsOption {
   id: number;
+  season: number;
   label: string;
   href: string;
   logo: string | null;
@@ -61,7 +63,7 @@ export interface HomeLabels extends HomeFeaturedLabels {
   finished: string;
   liveStandings: string;
   chooseLeague: string;
-  provisional: string;
+  playerStats: HomePlayerStatsLabels;
   yesterday: string;
   noMatchesDay: string;
   noMatchesFilter: string;
@@ -311,36 +313,47 @@ export function HomePage({
           )}
         </section>
         {league ? (
-          <section className="standings" aria-labelledby="home-standings-title">
-            <h2 id="home-standings-title">{labels.liveStandings}</h2>
-            <div className="stand-controls">
-              <StagePicker
-                label={labels.chooseLeague}
-                current={String(league.id)}
-                options={standings.map((s) => ({
-                  slug: String(s.id),
-                  label: s.label,
-                  icon: (
-                    <TeamMark className="mark" src={s.logo} name={s.label} variant="competition" />
-                  ),
-                }))}
-                hrefFor={(slug) => standings.find((s) => String(s.id) === slug)?.href ?? '#'}
-                onSelect={(slug) => setLeagueChoice(Number(slug))}
+          <div className="standings">
+            <section aria-labelledby="home-standings-title">
+              <h2 id="home-standings-title">{labels.liveStandings}</h2>
+              <div className="stand-controls">
+                <StagePicker
+                  label={labels.chooseLeague}
+                  current={String(league.id)}
+                  options={standings.map((s) => ({
+                    slug: String(s.id),
+                    label: s.label,
+                    icon: (
+                      <TeamMark
+                        className="mark"
+                        src={s.logo}
+                        name={s.label}
+                        variant="competition"
+                      />
+                    ),
+                  }))}
+                  hrefFor={(slug) => standings.find((s) => String(s.id) === slug)?.href ?? '#'}
+                  onSelect={(slug) => setLeagueChoice(Number(slug))}
+                />
+              </div>
+              <StandingsTable
+                key={`${league.id}-${league.season}`}
+                standings={league.rows}
+                fixtures={leagueFixtures}
+                locale={locale}
+                split="overall"
+                caption={`${labels.liveStandings} · ${league.label}`}
+                plain
               />
-            </div>
-            <StandingsTable
-              key={league.id}
-              standings={league.rows}
-              fixtures={leagueFixtures}
+            </section>
+            <HomePlayerStats
+              competitionId={league.id}
+              competitionName={league.label}
+              season={league.season}
               locale={locale}
-              split="overall"
-              caption={`${league.label} · ${labels.provisional}`}
-              plain
+              labels={labels.playerStats}
             />
-            <div className="stand-foot">
-              <small>{labels.provisional}</small>
-            </div>
-          </section>
+          </div>
         ) : null}
       </div>
     </div>

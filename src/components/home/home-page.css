@@ -306,20 +306,12 @@
   white-space: nowrap;
 }
 .mc .ds-home .hero[data-home-layout] .hero-link {
-  justify-content: center;
-  inline-size: 18px;
-  block-size: 18px;
-  min-height: 0;
-  flex: none;
-  color: var(--green);
-}
-.mc .ds-home .hero[data-home-layout] .hero-link::after {
   position: absolute;
   inset: 0;
-  content: '';
+  min-height: 0;
   border-radius: var(--card-radius);
 }
-.mc .ds-home .hero[data-home-layout] .hero-link:focus-visible::after {
+.mc .ds-home .hero[data-home-layout] .hero-link:focus-visible {
   outline: 2px solid var(--green);
   outline-offset: 2px;
 }
@@ -543,12 +535,28 @@
   border-radius: var(--card-radius);
   overflow: hidden;
 }
-.mc .ds-home .stand-foot {
-  padding-block: 8px 0;
+.mc .ds-home .home-stats {
+  margin-block-start: var(--section);
 }
-.mc .ds-home .stand-foot small {
+.mc .ds-home .home-stats-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-block: 12px 10px;
+}
+.mc .ds-home .home-stats-edition {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.mc .ds-home .home-stats .pl-ranking th.stand-num {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.mc .ds-home .home-stats .pl-ranking td.stand-num {
+  direction: inherit;
 }
 
 /* ── Phone (reference .phone): hero, upcoming, matches, standings stacked ── */

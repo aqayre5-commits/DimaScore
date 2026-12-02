@@ -398,11 +398,11 @@ export interface HomeFeaturedLabels {
   fullTime: string;
 }
 
-function ArrowIcon({ chevron = false }: { chevron?: boolean }) {
+function ArrowIcon() {
   return (
     <svg className="ic forward" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
       <path
-        d={chevron ? 'M6 3.5 10.5 8 6 12.5' : 'M3 8h9.5M8.5 4l4 4-4 4'}
+        d="M3 8h9.5M8.5 4l4 4-4 4"
         fill="none"
         stroke="currentColor"
         strokeWidth="1.7"
@@ -547,7 +547,11 @@ export function HomeFeaturedMatch({
       ariaLabel={`${labels.matchCentre} · ${names}`}
       ariaDescribedBy={homeLayout ? `${noticeId}-score ${noticeId}` : undefined}
     >
-      {!homeLayout && labels.matchCentre} <ArrowIcon chevron={homeLayout} />
+      {!homeLayout && (
+        <>
+          {labels.matchCentre} <ArrowIcon />
+        </>
+      )}
     </MatchLink>
   );
   const notice = (
@@ -599,7 +603,7 @@ export function HomeFeaturedMatch({
             </span>
           )}
         </div>
-        {homeLayout ? matchLink : status}
+        {!homeLayout && status}
       </div>
       <div className="herocore">
         {team('home')}
@@ -633,6 +637,7 @@ export function HomeFeaturedMatch({
         )}
         {!homeLayout && matchLink}
       </div>
+      {homeLayout && matchLink}
     </article>
   );
 }
@@ -915,7 +920,7 @@ export function StandingsTable({
   locale: Locale;
   split: TableSplit;
   caption?: string;
-  /** No qualification-zone marks or legend (Home's "Live standings" table). */
+  /** Omit qualification-zone marks, legend and explanatory caption on Home. */
   plain?: boolean;
 }) {
   const t = useTranslations('leaguePage');
@@ -960,7 +965,9 @@ export function StandingsTable({
         </div>
       )}
       <table className="stand-table" aria-label={caption || undefined}>
-        {rows.some((row) => row.provisional) && <caption>{t('provisionalStandings')}</caption>}
+        {!plain && rows.some((row) => row.provisional) && (
+          <caption>{t('provisionalStandings')}</caption>
+        )}
         <colgroup>
           <col className="stand-pos" />
           <col className="stand-team" />
@@ -1066,6 +1073,7 @@ function zoneColor(description: string | null): string | null {
 export function PlayerRanking({
   title,
   valueLabel,
+  tableLabel,
   players,
   locale,
   cutoff,
@@ -1074,6 +1082,7 @@ export function PlayerRanking({
 }: {
   title: string;
   valueLabel?: string;
+  tableLabel?: string;
   players: {
     id: number;
     slug: string;
@@ -1129,7 +1138,7 @@ export function PlayerRanking({
         </div>
       ) : null}
       {cutoff ? <p className="pl-stats-date">{cutoff}</p> : null}
-      <table className="pl-ranking" aria-label={metric}>
+      <table className="pl-ranking" aria-label={tableLabel ?? metric}>
         <colgroup>
           <col className="stand-pos" />
           <col className="stand-team" />

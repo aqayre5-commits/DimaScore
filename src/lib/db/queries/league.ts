@@ -680,6 +680,7 @@ export async function getTopCardsForLeague(
   seasonYear: number,
   limit = 10,
   locale = 'en',
+  metric: 'yellowCards' | 'redCards' = 'yellowCards',
 ): Promise<TopCardRow[]> {
   const rows = await db
     .select({
@@ -705,7 +706,10 @@ export async function getTopCardsForLeague(
         eq(schema.playerSeasonStats.seasonYear, seasonYear),
       ),
     )
-    .orderBy(sql`(${schema.playerSeasonStats.stats}->>'yellowCards')::int DESC NULLS LAST`)
+    .orderBy(
+      sql`(${schema.playerSeasonStats.stats}->>${metric}::text)::int DESC NULLS LAST`,
+      asc(schema.playerSeasonStats.playerId),
+    )
     .limit(limit);
 
   return rows.map((r) => {

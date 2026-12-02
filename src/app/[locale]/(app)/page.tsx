@@ -135,11 +135,11 @@ async function getCachedStandings(ids: number[], seasons: Record<number, number>
       const season = seasons[id] ?? (await getCurrentSeasonYear(db, id));
       if (season == null) return null;
       const rows = await getStandings(db, id, season);
-      return rows.length > 0 ? { id, rows } : null;
+      return rows.length > 0 ? { id, season, rows } : null;
     }),
   );
   return out.filter(
-    (x): x is { id: number; rows: Awaited<ReturnType<typeof getStandings>> } => !!x,
+    (x): x is { id: number; season: number; rows: Awaited<ReturnType<typeof getStandings>> } => !!x,
   );
 }
 
@@ -212,12 +212,13 @@ export default async function HomePage({ params }: PageProps) {
   );
   const tables = await getCachedStandings(leagueIds, leagueSeasons);
   const railLogo = new Map(nav.rail.all.map((e) => [e.id, e.logo]));
-  const standings: HomeStandingsOption[] = tables.flatMap(({ id, rows }) => {
+  const standings: HomeStandingsOption[] = tables.flatMap(({ id, season, rows }) => {
     const entry = directory.get(id);
     if (!entry) return [];
     return [
       {
         id,
+        season,
         label: tMenu.has(entry.labelKey) ? tMenu(entry.labelKey) : String(id),
         href: `${entry.href}#${STANDINGS_HASH[typedLocale]}`,
         logo: railLogo.get(id) ?? compRows.get(id)?.logoUrl ?? null,
@@ -261,7 +262,13 @@ export default async function HomePage({ params }: PageProps) {
                 finished: tHome('finished'),
                 liveStandings: tHome('liveStandings'),
                 chooseLeague: tHome('chooseLeague'),
-                provisional: tHome('provisional'),
+                playerStats: {
+                  heading: tHome('playerStats'),
+                  chooseStat: tHome('chooseStat'),
+                  loading: tHome('loadingStats'),
+                  error: tHome('statsError'),
+                  retry: tHome('retryStats'),
+                },
                 matchCentre: tHome('matchCentre'),
                 today: t('today'),
                 yesterday: t('yesterday'),
