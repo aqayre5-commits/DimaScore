@@ -5,9 +5,13 @@ import { useTranslations } from 'next-intl';
 import { mcFont } from '@/components/match/centre/font';
 import type { FixtureWithTeams, StandingRow } from '@/lib/db/queries';
 import type { TopPlayerRow, TopCardRow, RoundInfo } from '@/lib/db/queries/league';
+import type { PremierLeagueMatchweek } from '@/lib/db/queries/premier-league-matchweek';
 import type { Locale } from '@/lib/i18n/config';
 import { localizeRound } from '@/lib/i18n/feed-labels';
-import { selectPremierLeagueFeatured } from '@/lib/competitions/premier-league-featured';
+import {
+  PREMIER_LEAGUE_ID,
+  selectPremierLeagueFeatured,
+} from '@/lib/competitions/premier-league-featured';
 import { formatDateLabel } from '@/lib/utils/date';
 import { useViewerTimeZone } from '@/components/shared/LocalTime';
 import {
@@ -40,7 +44,13 @@ import {
   mapAssists,
   usePatchedFixtures,
 } from './CompetitionBits';
+import {
+  PremierLeagueRatings,
+  PremierLeagueRecap,
+  PremierLeagueXI,
+} from './PremierLeagueMatchweek';
 import '../competition-page.css';
+import '../premier-league-matchweek.css';
 import '@/components/home/home-page.css';
 
 export interface CompetitionTabHashes {
@@ -107,6 +117,7 @@ export interface CompetitionPageProps {
   homeCards?: CompetitionHomeCards;
   statsPlayerCount?: number;
   statsThroughLabel?: string | null;
+  matchweek?: PremierLeagueMatchweek | null;
 }
 
 const TAB_KEYS = ['overview', 'fixtures', 'standings', 'stats', 'teams'] as const;
@@ -173,6 +184,7 @@ export function CompetitionPage({
   homeCards,
   statsPlayerCount = 0,
   statsThroughLabel = null,
+  matchweek,
 }: CompetitionPageProps) {
   const t = useTranslations('leaguePage');
   const rootRef = useRef<HTMLDivElement>(null);
@@ -243,6 +255,7 @@ export function CompetitionPage({
   const [filter, setFilter] = useState<FixtureFilter>('all');
   const [round, setRound] = useState(defaultRound);
   const [split, setSplit] = useState<TableSplit>('overall');
+  const [showMatchweekRatings, setShowMatchweekRatings] = useState(false);
 
   const matchweeks = useMemo(
     () =>
@@ -324,6 +337,16 @@ export function CompetitionPage({
   }
 
   const todayLabel = t('today');
+  const isPremierLeague = competitionId === PREMIER_LEAGUE_ID;
+  const showProvisionalNote = !isPremierLeague;
+  const matchweekRatings =
+    matchweek && Object.values(matchweek.ratingLeaders).some((leaders) => leaders.length > 0)
+      ? {
+          active: showMatchweekRatings,
+          select: setShowMatchweekRatings,
+          content: <PremierLeagueRatings week={matchweek} locale={locale} />,
+        }
+      : undefined;
   const rail = (
     <UpcomingRail
       fixtures={keyMatches}
@@ -377,7 +400,7 @@ export function CompetitionPage({
           ))}
         </nav>
 
-        <div data-pl-panel="overview">
+        <div data-pl-panel="overview" className={matchweek ? 'pl-matchweek-panel' : undefined}>
           <div className="pl-layout pl-overview">
             <section className="pl-feature">
               {featured ? (
@@ -445,27 +468,54 @@ export function CompetitionPage({
                   locale={locale}
                   split="overall"
                   caption={tableCaption}
+                  showProvisionalNote={showProvisionalNote}
+                  plain={isPremierLeague}
+                  rowLimit={isPremierLeague ? 4 : undefined}
                 />
               ) : (
                 <p className="pl-empty">{t('comingSoon')}</p>
               )}
             </section>
-            <section className="pl-leaders">
-              <div className="pl-head">
-                <h2>{t('topScorers')}</h2>
-                <a
-                  className="link"
-                  href={`#${hashes.stats}`}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    select('stats');
-                  }}
-                >
-                  {t('allStats')}
-                </a>
-              </div>
-              <PlayerRanking title={t('goals')} players={overviewScorers} locale={locale} />
-            </section>
+            {matchweek && (
+              <>
+                <PremierLeagueRecap key={matchweek.roundNumber} week={matchweek} locale={locale} />
+                <PremierLeagueXI
+                  week={matchweek}
+                  fixtures={fixtures}
+                  locale={locale}
+                  statsHash={hashes.stats}
+                  onRatings={
+                    matchweekRatings
+                      ? () => {
+                          setShowMatchweekRatings(true);
+                          select('stats');
+                          rootRef.current
+                            ?.querySelector<HTMLButtonElement>('[data-matchweek-ratings-tab]')
+                            ?.focus();
+                        }
+                      : undefined
+                  }
+                />
+              </>
+            )}
+            {!isPremierLeague && (
+              <section className="pl-leaders">
+                <div className="pl-head">
+                  <h2>{t('topScorers')}</h2>
+                  <a
+                    className="link"
+                    href={`#${hashes.stats}`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      select('stats');
+                    }}
+                  >
+                    {t('allStats')}
+                  </a>
+                </div>
+                <PlayerRanking title={t('goals')} players={overviewScorers} locale={locale} />
+              </section>
+            )}
             <ClubDetails teams={clubs} intro={introText} locale={locale} />
           </div>
         </div>
@@ -548,6 +598,7 @@ export function CompetitionPage({
                   locale={locale}
                   split={split}
                   caption={tableCaption}
+                  showProvisionalNote={showProvisionalNote}
                 />
               ) : (
                 <p className="pl-empty">{t('comingSoon')}</p>
@@ -561,7 +612,8 @@ export function CompetitionPage({
           <div className="pl-mobile-top">{rail}</div>
           <div className="pl-layout">
             <div className="pl-main pl-stats-boards">
-              {topScorers.length + topAssists.length + topCards.length === 0 ? (
+              {!matchweekRatings &&
+              topScorers.length + topAssists.length + topCards.length === 0 ? (
                 <p className="pl-empty">{t('comingSoon')}</p>
               ) : (
                 <StatsBoard
@@ -571,6 +623,7 @@ export function CompetitionPage({
                   locale={locale}
                   playerCount={statsPlayerCount}
                   throughLabel={statsThroughLabel}
+                  matchweek={matchweekRatings}
                 />
               )}
             </div>

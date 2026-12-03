@@ -31,6 +31,7 @@ export const CLIENT_MESSAGE_NAMESPACES = [
   'mobileTabBar',
   'nav',
   'playerPage',
+  'premierLeagueMatchweek',
   'search',
   'shared',
   'teamPage',

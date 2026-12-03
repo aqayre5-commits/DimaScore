@@ -30,6 +30,8 @@ import {
   getCompetitionTeams,
   getLeagueStatsMeta,
 } from '@/lib/db/queries/league';
+import { getPremierLeagueMatchweek } from '@/lib/db/queries/premier-league-matchweek';
+import { PREMIER_LEAGUE_ID } from '@/lib/competitions/premier-league-featured';
 import { resolveCompetitionSeason } from '@/lib/competitions/league-season-query';
 import { cacheCompetitionData } from '@/lib/competitions/cache-life';
 import { formatSeasonLabel } from '@/lib/competitions/league-season';
@@ -56,6 +58,14 @@ async function getCachedLeagueData(
 ) {
   'use cache';
   cacheCompetitionData(finishedSeason);
+  const fixturesRead = getLeagueFixtures(db, competitionId, seasonYear);
+  const currentRoundRead = getCurrentRound(db, competitionId, seasonYear);
+  const matchweekRead =
+    competitionId === PREMIER_LEAGUE_ID
+      ? Promise.all([fixturesRead, currentRoundRead]).then(([fixtures, currentRound]) =>
+          getPremierLeagueMatchweek(db, seasonYear, fixtures, currentRound, locale),
+        )
+      : null;
   const [
     standings,
     rounds,
@@ -66,16 +76,18 @@ async function getCachedLeagueData(
     topCards,
     competitionTeams,
     statsMeta,
+    matchweek,
   ] = await Promise.all([
     getStandings(db, competitionId, seasonYear),
     getLeagueRounds(db, competitionId, seasonYear),
-    getCurrentRound(db, competitionId, seasonYear),
-    getLeagueFixtures(db, competitionId, seasonYear),
+    currentRoundRead,
+    fixturesRead,
     getResolvedTopScorers(db, competitionId, seasonYear, locale, 200),
     getResolvedTopAssists(db, competitionId, seasonYear, locale, 200),
     getTopCardsForLeague(db, competitionId, seasonYear, 200, locale),
     getCompetitionTeams(db, competitionId, seasonYear),
     getLeagueStatsMeta(db, competitionId, seasonYear),
+    matchweekRead,
   ]);
   return {
     standings,
@@ -87,6 +99,7 @@ async function getCachedLeagueData(
     topCards,
     competitionTeams,
     statsMeta,
+    matchweek,
   };
 }
 
@@ -165,7 +178,7 @@ export async function renderLeaguePage(
     ),
     getSiteTime(),
     getRailProps(locale, competition.id),
-    competition.id === 39 ? getHomeCardLabels(rawLocale) : null,
+    competition.id === PREMIER_LEAGUE_ID ? getHomeCardLabels(rawLocale) : null,
   ]);
   const todayKey = toSiteDateKey(new Date(snapshotTime));
   const homeCards: CompetitionHomeCards | undefined = homeCardLabels
@@ -200,6 +213,7 @@ export async function renderLeaguePage(
     topCards,
     competitionTeams,
     statsMeta,
+    matchweek,
   } = await getCachedLeagueData(
     competition.id,
     seasonYear,
@@ -363,6 +377,7 @@ export async function renderLeaguePage(
               homeCards={homeCards}
               statsPlayerCount={statsMeta.playerCount}
               statsThroughLabel={statsThroughLabel}
+              matchweek={matchweek}
             />
           </div>
         </div>

@@ -945,6 +945,8 @@ export function StandingsTable({
   split,
   caption,
   plain = false,
+  showProvisionalNote = true,
+  rowLimit,
 }: {
   standings: StandingRow[];
   fixtures: FixtureWithTeams[];
@@ -953,6 +955,8 @@ export function StandingsTable({
   caption?: string;
   /** Omit qualification-zone marks, legend and explanatory caption on Home. */
   plain?: boolean;
+  showProvisionalNote?: boolean;
+  rowLimit?: number;
 }) {
   const t = useTranslations('leaguePage');
   const groups = uniqueGroups(standings);
@@ -996,7 +1000,7 @@ export function StandingsTable({
         </div>
       )}
       <table className="stand-table" aria-label={caption || undefined}>
-        {!plain && rows.some((row) => row.provisional) && (
+        {!plain && showProvisionalNote && rows.some((row) => row.provisional) && (
           <caption>{t('provisionalStandings')}</caption>
         )}
         <colgroup>
@@ -1024,7 +1028,7 @@ export function StandingsTable({
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => {
+          {(rowLimit == null ? rows : rows.slice(0, rowLimit)).map((row) => {
             const live =
               row.teamId != null && liveTeamIds.has(row.teamId)
                 ? liveScoreLabel(row.teamId, fixtures)
@@ -1220,6 +1224,7 @@ export function StatsBoard({
   locale,
   playerCount,
   throughLabel,
+  matchweek,
 }: {
   scorers: {
     id: number;
@@ -1241,8 +1246,10 @@ export function StatsBoard({
   locale: Locale;
   playerCount: number;
   throughLabel: string | null;
+  matchweek?: { active: boolean; select: (active: boolean) => void; content: React.ReactNode };
 }) {
   const t = useTranslations('leaguePage');
+  const tMatchweek = useTranslations('premierLeagueMatchweek');
   const moreLabel = useTranslations('topbar')('more');
   const [tab, setTab] = useState<StatsSub>('scorers');
   const [moreOpen, setMoreOpen] = useState(false);
@@ -1251,6 +1258,7 @@ export function StatsBoard({
   function pick(next: StatsSub) {
     setTab(next);
     setMoreOpen(false);
+    matchweek?.select(false);
   }
 
   const valueLabel =
@@ -1282,7 +1290,7 @@ export function StatsBoard({
           type="button"
           role="tab"
           className="pl-stats-sub"
-          aria-selected={tab === 'scorers'}
+          aria-selected={!matchweek?.active && tab === 'scorers'}
           onClick={() => pick('scorers')}
         >
           {t('topScorers')}
@@ -1291,7 +1299,7 @@ export function StatsBoard({
           type="button"
           role="tab"
           className="pl-stats-sub"
-          aria-selected={tab === 'assists'}
+          aria-selected={!matchweek?.active && tab === 'assists'}
           onClick={() => pick('assists')}
         >
           {t('assists')}
@@ -1300,17 +1308,32 @@ export function StatsBoard({
           type="button"
           role="tab"
           className="pl-stats-sub"
-          aria-selected={tab === 'cleanSheets'}
+          aria-selected={!matchweek?.active && tab === 'cleanSheets'}
           onClick={() => pick('cleanSheets')}
         >
           {t('cleanSheets')}
         </button>
+        {matchweek && (
+          <button
+            type="button"
+            role="tab"
+            className="pl-stats-sub"
+            data-matchweek-ratings-tab
+            aria-selected={matchweek.active}
+            onClick={() => {
+              setMoreOpen(false);
+              matchweek.select(true);
+            }}
+          >
+            {tMatchweek('tab')}
+          </button>
+        )}
         <div className="pl-stats-more">
           <button
             type="button"
             role="tab"
             className="pl-stats-sub"
-            aria-selected={moreActive}
+            aria-selected={!matchweek?.active && moreActive}
             aria-haspopup="menu"
             aria-expanded={moreOpen}
             onClick={() => setMoreOpen((v) => !v)}
@@ -1330,20 +1353,26 @@ export function StatsBoard({
           ) : null}
         </div>
       </div>
-      {(playerCount > 0 || throughLabel) && (
-        <div className="pl-stats-meta">
-          {playerCount > 0 ? <span>{t('playersMeta', { n: playerCount })}</span> : <span />}
-          {throughLabel ? <span>{t('throughDate', { date: throughLabel })}</span> : null}
-        </div>
+      {matchweek?.active ? (
+        matchweek.content
+      ) : (
+        <>
+          {(playerCount > 0 || throughLabel) && (
+            <div className="pl-stats-meta">
+              {playerCount > 0 ? <span>{t('playersMeta', { n: playerCount })}</span> : <span />}
+              {throughLabel ? <span>{t('throughDate', { date: throughLabel })}</span> : null}
+            </div>
+          )}
+          <PlayerRanking
+            title={valueLabel}
+            valueLabel={valueLabel}
+            players={players}
+            locale={locale}
+            hideTitle
+            emptyMessage={tab === 'cleanSheets' ? t('emptyCleanSheets') : t('noStatsData')}
+          />
+        </>
       )}
-      <PlayerRanking
-        title={valueLabel}
-        valueLabel={valueLabel}
-        players={players}
-        locale={locale}
-        hideTitle
-        emptyMessage={tab === 'cleanSheets' ? t('emptyCleanSheets') : t('noStatsData')}
-      />
     </div>
   );
 }
