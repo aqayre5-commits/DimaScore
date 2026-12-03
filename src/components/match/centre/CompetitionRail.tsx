@@ -1,11 +1,13 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import {
+  ArrowLeft,
   ArrowRight,
   ChartNoAxesColumnIncreasing,
   ChevronDown,
+  ChevronRight,
   Flag,
   Earth,
   Flame,
@@ -53,6 +55,8 @@ export interface RailLabels {
   favourites: string;
   noFavourites: string;
   popular: string;
+  viewAllPopular: string;
+  back: string;
   viewMore: string;
 }
 
@@ -74,6 +78,8 @@ const categoryIcons = {
 } satisfies Record<RailGroup['id'], typeof House>;
 
 const defaultPreviewSize = 3;
+const popularPreviewSize = 5;
+const railScrollContainer = '.ds-site-rail-scroll, .mc-sheet';
 
 function normalisePath(path: string) {
   const [pathname] = path.split(/[?#]/, 1);
@@ -108,7 +114,7 @@ function EntryLink({ entry, path }: { entry: RailEntry; path: string }) {
           countryCode={entry.countryCode}
           isNational={entry.countryCode ? true : undefined}
           variant={entry.countryCode ? 'team' : 'competition'}
-          size={22}
+          size={18}
         />
       )}
       <bdi>{entry.label}</bdi>
@@ -170,12 +176,7 @@ function RailCategory({
   }, [expanded]);
 
   return (
-    <details
-      name={name}
-      open={active}
-      data-rail-category={group.id}
-      data-active-category={active || undefined}
-    >
+    <details name={name} open={active} data-rail-category={group.id}>
       <summary className="competition-rail-summary" onClick={() => setExpanded(false)}>
         <Icon className="competition-rail-icon" aria-hidden="true" />
         <span>{group.label}</span>
@@ -226,9 +227,35 @@ export function CompetitionRail({
   popularCompetitionIds,
   groups,
   labels,
-}: CompetitionRailProps) {
+  isVisible = true,
+}: CompetitionRailProps & { isVisible?: boolean }) {
   const pathname = normalisePath(usePathname());
   const id = useId();
+  const [popularView, setPopularView] = useState<{ pathname: string; scrollTop: number } | null>(
+    null,
+  );
+  const viewAll = useRef<HTMLButtonElement>(null);
+  const back = useRef<HTMLButtonElement>(null);
+  const overviewScroll = useRef<number | null>(null);
+
+  if (popularView && (popularView.pathname !== pathname || !isVisible)) {
+    setPopularView(null);
+  }
+
+  const showAll = isVisible && popularView?.pathname === pathname;
+  useLayoutEffect(() => {
+    if (showAll) {
+      const scroller = back.current?.closest<HTMLElement>(railScrollContainer);
+      if (scroller) scroller.scrollTop = 0;
+      back.current?.focus({ preventScroll: true });
+    } else if (overviewScroll.current !== null) {
+      const scroller = viewAll.current?.closest<HTMLElement>(railScrollContainer);
+      if (scroller) scroller.scrollTop = overviewScroll.current;
+      overviewScroll.current = null;
+      viewAll.current?.focus({ preventScroll: true });
+    }
+  }, [showAll]);
+
   const { followedComps } = useFollows();
   const competitions = new Map<number, RailEntry>();
   for (const group of groups) {
@@ -253,87 +280,134 @@ export function CompetitionRail({
   );
   const homeCurrent = pathname === normalisePath(homeHref);
 
+  function renderPopular(entries: RailEntry[]) {
+    return (
+      <ul className="competition-rail-popular-list">
+        {entries.map((entry) => (
+          <li key={entry.href}>
+            <EntryLink entry={entry} path={pathname} />
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
   return (
     <nav className="competition-rail" data-competition-rail aria-label={labels.nav}>
-      <ul className="competition-rail-utilities">
-        <li>
-          <IntentLink
-            className="competition-rail-row competition-rail-utility"
-            href={homeHref}
-            aria-current={homeCurrent ? 'page' : undefined}
-          >
-            <House className="competition-rail-icon" aria-hidden="true" />
-            <span>{labels.overall}</span>
-          </IntentLink>
-        </li>
-        <li>
-          <details data-rail-favourites>
-            <summary className="competition-rail-summary competition-rail-utility">
-              <Star
-                className="competition-rail-icon"
-                data-saved={favourites.length > 0 || undefined}
-                aria-hidden="true"
-              />
-              <span>{labels.favourites}</span>
-              <ChevronDown className="competition-rail-chevron" aria-hidden="true" />
-            </summary>
-            <div className="competition-rail-branches">
-              {favourites.length ? (
-                <ul>
-                  {favourites.map((entry) => (
-                    <li key={entry.href}>
-                      <EntryLink entry={entry} path="" />
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="competition-rail-empty">{labels.noFavourites}</p>
-              )}
-            </div>
-          </details>
-        </li>
-        <li>
-          <IntentLink
-            className="competition-rail-row competition-rail-utility"
-            href={nationalTeams.href}
-            aria-current={pathname === normalisePath(nationalTeams.href) ? 'page' : undefined}
-            data-rail-national-teams
-          >
-            <UsersRound className="competition-rail-icon" aria-hidden="true" />
-            <span>{nationalTeams.label}</span>
-          </IntentLink>
-        </li>
-      </ul>
+      <div hidden={showAll}>
+        <ul className="competition-rail-utilities">
+          <li>
+            <IntentLink
+              className="competition-rail-row competition-rail-utility"
+              href={homeHref}
+              aria-current={homeCurrent ? 'page' : undefined}
+            >
+              <House className="competition-rail-icon" aria-hidden="true" />
+              <span>{labels.overall}</span>
+            </IntentLink>
+          </li>
+          <li>
+            <details data-rail-favourites>
+              <summary className="competition-rail-summary competition-rail-utility">
+                <Star className="competition-rail-icon" aria-hidden="true" />
+                <span>{labels.favourites}</span>
+                <ChevronDown className="competition-rail-chevron" aria-hidden="true" />
+              </summary>
+              <div className="competition-rail-branches">
+                {favourites.length ? (
+                  <ul>
+                    {favourites.map((entry) => (
+                      <li key={entry.href}>
+                        <EntryLink entry={entry} path="" />
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="competition-rail-empty">{labels.noFavourites}</p>
+                )}
+              </div>
+            </details>
+          </li>
+          <li>
+            <IntentLink
+              className="competition-rail-row competition-rail-utility"
+              href={nationalTeams.href}
+              aria-current={pathname === normalisePath(nationalTeams.href) ? 'page' : undefined}
+              data-rail-national-teams
+            >
+              <UsersRound className="competition-rail-icon" aria-hidden="true" />
+              <span>{nationalTeams.label}</span>
+            </IntentLink>
+          </li>
+        </ul>
 
-      {popular.length > 0 && (
-        <details className="competition-rail-block" data-rail-popular open>
-          <summary className="competition-rail-summary">
+        {popular.length > 0 && (
+          <section
+            className="competition-rail-block"
+            data-rail-popular
+            aria-labelledby={`${id}-popular`}
+          >
+            <h2 className="competition-rail-heading" id={`${id}-popular`}>
+              <Flame className="competition-rail-icon" aria-hidden="true" />
+              <span>{labels.popular}</span>
+            </h2>
+            {renderPopular(popular.slice(0, popularPreviewSize))}
+            {popular.length > popularPreviewSize && (
+              <button
+                ref={viewAll}
+                type="button"
+                className="competition-rail-row competition-rail-more competition-rail-view-all"
+                data-rail-popular-view-all
+                onClick={({ currentTarget }) =>
+                  setPopularView({
+                    pathname,
+                    scrollTop:
+                      currentTarget.closest<HTMLElement>(railScrollContainer)?.scrollTop ?? 0,
+                  })
+                }
+              >
+                <span>{labels.viewAllPopular}</span>
+                <ChevronRight className="competition-rail-chevron" aria-hidden="true" />
+              </button>
+            )}
+          </section>
+        )}
+
+        <div key={pathname} className="competition-rail-block">
+          {groups.map((group) => (
+            <RailCategory
+              key={group.id}
+              group={group}
+              name={`${id}-groups`}
+              pathname={pathname}
+              active={group.id === currentGroup?.id}
+              viewMore={labels.viewMore}
+            />
+          ))}
+        </div>
+      </div>
+      {showAll && (
+        <section data-rail-popular-full aria-labelledby={`${id}-popular-full`}>
+          <button
+            ref={back}
+            type="button"
+            className="competition-rail-row competition-rail-more competition-rail-back"
+            data-rail-popular-back
+            onClick={() => {
+              overviewScroll.current = popularView?.scrollTop ?? 0;
+              setPopularView(null);
+            }}
+          >
+            <ArrowLeft className="competition-rail-icon" aria-hidden="true" />
+            <span>{labels.back}</span>
+          </button>
+          <h2 className="competition-rail-heading" id={`${id}-popular-full`}>
             <Flame className="competition-rail-icon" aria-hidden="true" />
             <span>{labels.popular}</span>
-            <ChevronDown className="competition-rail-chevron" aria-hidden="true" />
-          </summary>
-          <ul className="competition-rail-branches">
-            {popular.map((entry) => (
-              <li key={entry.href}>
-                <EntryLink entry={entry} path="" />
-              </li>
-            ))}
-          </ul>
-        </details>
+          </h2>
+          {renderPopular(popular)}
+        </section>
       )}
-
-      <div key={pathname} className="competition-rail-block">
-        {groups.map((group) => (
-          <RailCategory
-            key={group.id}
-            group={group}
-            name={`${id}-groups`}
-            pathname={pathname}
-            active={group.id === currentGroup?.id}
-            viewMore={labels.viewMore}
-          />
-        ))}
-      </div>
     </nav>
   );
 }

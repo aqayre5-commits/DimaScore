@@ -1139,6 +1139,8 @@
       "favourites": "Favourites",
       "noFavourites": "No saved competitions",
       "popular": "Popular competitions",
+      "viewAllPopular": "View all {count, number}",
+      "back": "Back",
       "browse": "Browse competitions",
       "find": "Find a competition or team",
       "count": "{n} competitions",

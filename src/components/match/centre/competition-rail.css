@@ -4,9 +4,12 @@
   --rail-border: light-dark(#cdd5d2, #404946);
   --rail-hover: light-dark(#f4f8f5, #242f29);
   --rail-selected: light-dark(#e2f4e7, #233d30);
-  --rail-category-tint: light-dark(#eef6f1, #20342b);
   --rail-accent: light-dark(#006b47, #71dbab);
   --rail-focus: light-dark(#176b51, #8be3ba);
+  --rail-item-height: 32px;
+  --rail-control-height: 35px;
+  --rail-mark-size: 18px;
+  --rail-label-weight: 580;
   min-inline-size: 0;
   color: var(--rail-ink);
   font-family: var(--ds-type-family);
@@ -21,54 +24,50 @@
 
 .competition-rail .competition-rail-block {
   border-block-start: 1px solid var(--rail-border);
-  margin-block-start: 12px;
-  padding-block-start: 11px;
+  margin-block-start: 9px;
+  padding-block-start: 8px;
 }
 
-.competition-rail :is(.competition-rail-row, .competition-rail-summary) {
+.competition-rail :is(.competition-rail-row, .competition-rail-summary, .competition-rail-heading) {
   position: relative;
   display: grid;
-  grid-template-columns: 26px minmax(0, 1fr);
+  grid-template-columns: var(--rail-mark-size) minmax(0, 1fr);
   align-items: center;
   gap: 8px;
-  min-block-size: 44px;
-  padding: 6px 8px;
-  border-radius: 8px;
+  min-block-size: var(--rail-item-height);
+  padding: 5px 8px;
+  border-radius: 6px;
   color: inherit;
-  font-size: var(--ds-type-row-size);
-  font-weight: var(--ds-type-row-weight);
-  line-height: var(--ds-type-body-leading);
+  font-size: 14px;
+  font-weight: 440;
+  line-height: 1.32;
   overflow-wrap: anywhere;
   text-decoration: none;
 }
 
+.competition-rail .competition-rail-row > bdi {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
 .competition-rail .competition-rail-summary {
-  grid-template-columns: 26px minmax(0, 1fr) 16px;
+  grid-template-columns: var(--rail-mark-size) minmax(0, 1fr) 14px;
   list-style: none;
   cursor: pointer;
 }
 
 .competition-rail :is(.competition-rail-summary, .competition-rail-utility) {
-  font-weight: var(--ds-type-label-weight);
-  letter-spacing: var(--ds-type-label-tracking);
+  min-block-size: var(--rail-control-height);
+  font-size: 15px;
+  font-weight: var(--rail-label-weight);
 }
 
-.competition-rail :is([data-rail-category], [data-rail-popular])[open] > .competition-rail-summary {
-  background-color: var(--rail-hover);
-}
-
-.competition-rail [data-active-category] > .competition-rail-summary {
-  color: var(--rail-accent);
-}
-
-.competition-rail [data-active-category] > .competition-rail-summary > .competition-rail-icon {
-  background-color: var(--rail-category-tint);
-  border-radius: 6px;
-}
-
-.competition-rail .competition-rail-icon[data-saved] {
-  color: var(--rail-accent);
-  fill: var(--rail-selected);
+.competition-rail .competition-rail-heading {
+  margin: 0;
+  color: var(--rail-muted);
+  font-weight: var(--rail-label-weight);
 }
 
 .competition-rail-summary::-webkit-details-marker {
@@ -82,16 +81,15 @@
 .competition-rail .competition-rail-row:is([aria-current='page'], [data-current='true']) {
   background-color: var(--rail-selected);
   color: var(--rail-accent);
-  font-weight: var(--ds-type-label-weight);
-  letter-spacing: var(--ds-type-label-tracking);
+  font-weight: 640;
 }
 
 .competition-rail .competition-rail-row:is([aria-current='page'], [data-current='true'])::before {
   content: '';
   position: absolute;
-  inset-block: 0;
+  inset-block: 4px;
   inset-inline-start: 0;
-  inline-size: 3px;
+  inline-size: 2px;
   border-start-start-radius: inherit;
   border-end-start-radius: inherit;
   background-color: currentColor;
@@ -99,22 +97,21 @@
 
 .competition-rail .competition-rail-mark {
   justify-self: center;
-  inline-size: 20px;
-  block-size: 20px;
+  inline-size: var(--rail-mark-size);
+  block-size: var(--rail-mark-size);
   object-fit: contain;
 }
 
 .competition-rail .competition-rail-icon {
-  inline-size: 26px;
-  block-size: 26px;
-  padding: 4px;
+  inline-size: var(--rail-mark-size);
+  block-size: var(--rail-mark-size);
   flex: none;
   stroke-width: 1.75;
 }
 
 .competition-rail-chevron {
-  inline-size: 15px;
-  block-size: 15px;
+  inline-size: 14px;
+  block-size: 14px;
   color: var(--rail-muted);
 }
 
@@ -124,9 +121,13 @@
 
 .competition-rail .competition-rail-branches {
   margin-block: 2px 5px;
-  margin-inline-start: 18px;
+  margin-inline-start: 14px;
   border-inline-start: 1px solid var(--rail-border);
   padding-inline-start: 6px;
+}
+
+.competition-rail .competition-rail-popular-list {
+  padding-inline-start: 5px;
 }
 
 .competition-rail .competition-rail-subgroup {
@@ -141,8 +142,7 @@
 
 .competition-rail .competition-rail-row:where(.competition-rail-all, .competition-rail-more) {
   color: var(--rail-accent);
-  font-weight: var(--ds-type-action-weight);
-  letter-spacing: var(--ds-type-action-tracking);
+  font-weight: var(--rail-label-weight);
 }
 
 .competition-rail .competition-rail-row.competition-rail-more {
@@ -151,7 +151,31 @@
   cursor: pointer;
 }
 
-.competition-rail-all:dir(rtl) .competition-rail-icon {
+.competition-rail .competition-rail-view-all {
+  grid-template-columns: minmax(0, 1fr) 14px;
+  margin-block-start: 2px;
+  padding-inline-start: 13px;
+}
+
+.competition-rail .competition-rail-view-all .competition-rail-chevron {
+  color: inherit;
+}
+
+.competition-rail .competition-rail-back {
+  position: sticky;
+  inset-block-start: var(--rail-back-offset, 0px);
+  z-index: 1;
+  background-color: var(--surface);
+}
+
+.competition-rail [data-rail-popular-full] a {
+  scroll-margin-block-start: calc(var(--rail-back-offset, 0px) + var(--rail-item-height) + 8px);
+}
+
+.competition-rail
+  :is(.competition-rail-all, .competition-rail-back):dir(rtl)
+  .competition-rail-icon,
+.competition-rail-view-all:dir(rtl) .competition-rail-chevron {
   transform: scaleX(-1);
 }
 
@@ -165,6 +189,20 @@
   color: var(--rail-muted);
   font-size: var(--ds-type-caption-size);
   line-height: var(--ds-type-body-leading);
+}
+
+.mc-sheet .competition-rail {
+  --rail-item-height: 44px;
+  --rail-control-height: 44px;
+  /* Height of the sticky Browse header, including its padding and border. */
+  --rail-back-offset: 61px;
+}
+
+@media (pointer: coarse) {
+  .competition-rail {
+    --rail-item-height: 44px;
+    --rail-control-height: 44px;
+  }
 }
 
 .mc-sheet {
@@ -188,7 +226,7 @@
 .competition-sheet-header {
   position: sticky;
   inset-block-start: 0;
-  z-index: 1;
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: space-between;

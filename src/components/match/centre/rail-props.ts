@@ -208,6 +208,8 @@ export const getRailProps = cache(async (locale: Locale): Promise<CompetitionRai
       favourites: t('favourites'),
       noFavourites: t('noFavourites'),
       popular: t('popular'),
+      viewAllPopular: t('viewAllPopular', { count: popularCompetitionIds.length }),
+      back: t('back'),
       viewMore: t('viewMore'),
     },
   };

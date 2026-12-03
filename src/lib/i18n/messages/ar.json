@@ -1139,6 +1139,8 @@
       "favourites": "المفضلة",
       "noFavourites": "لا توجد مسابقات محفوظة",
       "popular": "المسابقات الشائعة",
+      "viewAllPopular": "عرض الكل ({count, number})",
+      "back": "رجوع",
       "browse": "تصفّح المسابقات",
       "find": "ابحث عن مسابقة أو فريق",
       "count": "{n} مسابقة",

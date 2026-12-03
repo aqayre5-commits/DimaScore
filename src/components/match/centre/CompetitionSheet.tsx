@@ -13,8 +13,8 @@ export interface CompetitionSheetProps {
   rail: Promise<CompetitionRailProps>;
 }
 
-function BrowseContent({ rail }: { rail: Promise<CompetitionRailProps> }) {
-  return <CompetitionRail {...use(rail)} />;
+function BrowseContent({ rail, open }: { rail: Promise<CompetitionRailProps>; open: boolean }) {
+  return <CompetitionRail {...use(rail)} isVisible={open} />;
 }
 
 /** The mobile Browse tab opens the shared rail in a modal dialog. */
@@ -26,7 +26,10 @@ export function CompetitionSheet({ open, onClose, rail }: CompetitionSheetProps)
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    if (open && !d.open) d.showModal();
+    if (open && !d.open) {
+      d.showModal();
+      d.scrollTop = 0;
+    }
     if (!open && d.open) d.close();
   }, [open]);
 
@@ -61,7 +64,7 @@ export function CompetitionSheet({ open, onClose, rail }: CompetitionSheetProps)
         }}
       >
         <Suspense>
-          <BrowseContent rail={rail} />
+          <BrowseContent rail={rail} open={open} />
         </Suspense>
       </div>
     </dialog>,

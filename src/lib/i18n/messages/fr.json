@@ -1139,6 +1139,8 @@
       "favourites": "Favoris",
       "noFavourites": "Aucune compétition enregistrée",
       "popular": "Compétitions populaires",
+      "viewAllPopular": "Tout voir ({count, number})",
+      "back": "Retour",
       "browse": "Parcourir les compétitions",
       "find": "Trouver une compétition ou une équipe",
       "count": "{n} compétitions",
