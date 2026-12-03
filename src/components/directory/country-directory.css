@@ -289,23 +289,104 @@ main:has(.country-directory) { background: #11221b; }
   .country-index-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-.country-ranking-filter {
-  padding: 10px;
+.country-rankings-page {
+  max-inline-size: 64rem;
+  margin-inline-start: 0;
+}
+
+.country-rankings-page .country-index-identity {
+  min-block-size: 0;
+  padding-block: 10px 17px;
+}
+
+.country-rankings-page .country-index-identity h1 {
+  font-size: clamp(28px, 3.6cqi, 38px);
+  font-weight: 750;
+  letter-spacing: -.035em;
+}
+
+.country-rankings-page .country-index-identity p { font-size: 14px; }
+.country-rankings-page .country-index-content { padding-block-start: 14px; }
+
+.country-ranking-panel { overflow: clip; }
+
+.country-ranking-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 14px;
   border-block-end: 1px solid var(--rule);
 }
 
-.country-ranking-filter input {
-  inline-size: min(100%, 20rem);
-  min-block-size: 44px;
-  padding-inline: 10px;
+.country-ranking-filter {
+  display: flex;
+  flex: 0 1 19rem;
+  align-items: center;
+  gap: 8px;
+  min-inline-size: 0;
+  padding-inline-start: 11px;
   border: 1px solid var(--edge);
-  border-radius: 6px;
+  border-radius: 7px;
   background: var(--surface);
-  color: var(--ink);
+  color: var(--muted);
 }
 
+.country-ranking-filter:focus-within { outline: 2px solid var(--green); outline-offset: 2px; }
+.country-ranking-filter input {
+  flex: 1;
+  inline-size: 0;
+  min-block-size: 44px;
+  padding-inline-end: 8px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 16px;
+}
+
+.country-ranking-filter input:focus-visible { outline: none; }
+.country-ranking-filter input::-webkit-search-cancel-button { appearance: none; }
 .country-ranking-filter input::placeholder { color: var(--muted); opacity: 1; }
-.country-ranking-empty { padding: 20px 12px; color: var(--muted); text-align: center; }
+.country-ranking-filter button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 44px;
+  block-size: 44px;
+  cursor: pointer;
+}
+
+.country-ranking-filter button:hover { color: var(--green); }
+
+.country-ranking-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.country-ranking-source a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-block-size: 44px;
+  color: var(--green);
+  font-weight: 650;
+}
+
+.country-ranking-source a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.country-ranking-empty { padding: 24px 12px; color: var(--muted); text-align: center; }
+
+.country-ranking-caption {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 
 .country-ranking-table {
   inline-size: 100%;
@@ -315,7 +396,7 @@ main:has(.country-directory) { background: #11221b; }
 
 .country-ranking-table :is(th, td) {
   min-inline-size: 0;
-  padding: 9px 6px;
+  padding: 9px 8px;
   border-block-end: 1px solid var(--rule);
 }
 
@@ -323,30 +404,50 @@ main:has(.country-directory) { background: #11221b; }
   background: var(--surface);
   color: var(--muted);
   font-size: 12px;
+  font-weight: 650;
   text-align: start;
 }
 
 .country-ranking-table :is(th, td):first-child {
-  inline-size: 4rem;
+  inline-size: 3.25rem;
   color: var(--muted);
   text-align: center;
 }
 
 .country-ranking-table :is(th, td):last-child {
-  inline-size: 5.75rem;
+  inline-size: 6.75rem;
   text-align: end;
-  padding-inline-end: 12px;
+  padding-inline-end: 16px;
 }
 
+.country-ranking-table tbody td { block-size: 44px; }
 .country-ranking-table td:is(:first-child, :last-child) { font-variant-numeric: tabular-nums; }
-.country-ranking-table td:last-child { font-weight: 650; }
+.country-ranking-table td:last-child { font-weight: 680; }
+.country-ranking-table tbody tr:nth-child(even) {
+  background-color: color-mix(in srgb, var(--surface) 65%, var(--directory-bg));
+}
+.country-ranking-table tbody tr[data-home-country] {
+  background-color: var(--mint);
+}
+.country-ranking-table tbody tr[data-home-country] td:first-child { color: var(--green); }
 .country-ranking-table tbody tr:last-child td { border-block-end: 0; }
 
 .country-ranking-country {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
   overflow-wrap: anywhere;
+}
+
+@container public-content (max-width: 600px) {
+  .country-ranking-toolbar { gap: 3px 12px; padding: 9px 10px 3px; }
+  .country-ranking-filter { flex: 1 1 100%; }
+  .country-ranking-source { font-size: 12px; }
+  .country-ranking-table :is(th, td):first-child { inline-size: 2.6rem; }
+  .country-ranking-table :is(th, td):last-child { inline-size: 5.4rem; padding-inline-end: 10px; }
+  .country-ranking-country { gap: 6px; font-size: 14px; }
 }
 
 .country-directory-row[data-has-page='false'] {

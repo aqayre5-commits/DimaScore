@@ -12,8 +12,11 @@ export async function generateMetadata({ params }: { params: DirectoryPageParams
 
 export default async function CountryRankingsPage({ params }: { params: DirectoryPageParams }) {
   const locale = requireLocale((await params).locale);
-  const t = await getTranslations({ locale, namespace: 'homepage' });
-  const asOf = new Intl.DateTimeFormat(locale, {
+  const [t, directory] = await Promise.all([
+    getTranslations({ locale, namespace: 'homepage' }),
+    getTranslations({ locale, namespace: 'countryDirectory' }),
+  ]);
+  const publishedDate = new Intl.DateTimeFormat(locale, {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -21,20 +24,28 @@ export default async function CountryRankingsPage({ params }: { params: Director
   }).format(new Date(FIFA_RANKING_META.updatedAt));
 
   return (
-    <div className="country-directory">
+    <div className="country-directory country-rankings-page">
       <CountriesDirectoryHeader
         locale={locale}
         view="rankings"
-        description={t('asOf', { date: asOf })}
+        description={directory('fifaMenWorldRanking')}
       />
       <div className="country-index-content">
         <FifaRankingTable
           rows={getFullFifaRanking(locale)}
+          locale={locale}
+          published={{
+            dateTime: FIFA_RANKING_META.updatedAt,
+            text: directory('rankingSnapshot', { date: publishedDate }),
+          }}
           labels={{
+            caption: directory('fifaMenWorldRanking'),
             findCountry: t('findCountry'),
-            rank: t('rank'),
+            clearCountry: directory('clearCountrySearch'),
+            latest: directory('latestFifaRanking'),
+            rank: directory('rankingPosition'),
             country: t('country'),
-            points: t('points'),
+            points: directory('rankingPoints'),
             noResults: t('noResults'),
           }}
         />
