@@ -26,6 +26,43 @@ html, body {
   background-color: var(--surface);
 }
 
+/* Shared type roles for the match cards, templates and competition navigation. */
+html {
+  --ds-type-row-size: clamp(16px, 1.22vw, 19px);
+  --ds-type-section-size: clamp(23px, 1.93vw, 30px);
+  --ds-type-caption-size: calc(var(--ds-type-row-size) * 0.9);
+  --ds-type-body-leading: 1.42;
+  --ds-type-section-leading: 1.2;
+  --ds-type-row-weight: 620;
+  --ds-type-label-weight: 740;
+  --ds-type-section-weight: 760;
+  --ds-type-action-weight: 690;
+  --ds-type-label-tracking: calc(var(--ds-type-row-size) * -0.025);
+  --ds-type-section-tracking: -0.04em;
+  --ds-type-action-tracking: -0.024em;
+}
+
+:is(.mc, .pl, .competition-rail, .mc-sheet) {
+  --ds-type-family: var(--mc-font), Arial, sans-serif;
+}
+
+[dir='rtl'] :is(.mc, .pl, .competition-rail, .mc-sheet) {
+  --ds-type-family: var(--font-arabic-faces, var(--mc-font)), var(--mc-font), Arial, sans-serif;
+}
+
+@media (max-width: 1100px) {
+  html {
+    --ds-type-row-size: 15px;
+    --ds-type-section-size: 22px;
+  }
+}
+
+@media (max-width: 767px) {
+  html {
+    --ds-type-section-size: 21px;
+  }
+}
+
 /* Blank route-transition surface. Used by loading.tsx so client navigations
    do not flash the old Midnight Pitch canvas or the old InnerPageShell skeleton. */
 .ds-route-fallback {
@@ -51,13 +88,13 @@ html, body {
   --light: #e8ecea;
   --hover: #f4f8f5;
   --border: #a4b3ac;
-  --font: var(--mc-font), Arial, sans-serif;
+  --font: var(--ds-type-family);
   --space: 4px;
   --edge: clamp(20px, 2vw, 32px);
   --gutter: clamp(16px, 1.6vw, 26px);
   --section: clamp(24px, 2vw, 31px);
-  --row-size: clamp(16px, 1.22vw, 19px);
-  --title-size: clamp(23px, 1.93vw, 30px);
+  --row-size: var(--ds-type-row-size);
+  --title-size: var(--ds-type-section-size);
   --crest: clamp(82px, 7.1vw, 110px);
   --row-crest: 24px;
   --rail-crest: 32px;
@@ -102,14 +139,9 @@ html, body {
   color-scheme: light;
 }
 
-[dir='rtl'] :is(.mc, .pl) {
-  --font: var(--font-arabic-faces, var(--mc-font)), var(--mc-font), Arial, sans-serif;
-}
-
 @media (max-width: 359px) {
   :is(.mc, .pl) {
     --edge: 10px;
-    --title-size: 19px;
     --crest: 48px;
     --hero-crest: 56px;
   }
@@ -120,8 +152,6 @@ html, body {
     --edge: 16px;
     --rail: 180px;
     --section: 20px;
-    --title-size: 22px;
-    --row-size: 15px;
     --crest: 70px;
     --row-crest: 19px;
     --coming-crest: 20px;
@@ -135,8 +165,6 @@ html, body {
     --edge: 14px;
     --gutter: 12px;
     --section: 19px;
-    --row-size: 15px;
-    --title-size: 21px;
     --crest: 56px;
     --row-crest: 17px;
     --coming-crest: 21px;

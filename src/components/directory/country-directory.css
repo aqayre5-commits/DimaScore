@@ -282,11 +282,35 @@ main:has(.country-directory) { background: #11221b; }
 }
 
 .country-index-identity { padding-inline-end: 0; }
-.country-index-tabs { grid-template-columns: repeat(2, max-content); }
+.country-index-tabs { grid-template-columns: repeat(3, max-content); }
 .country-index-content { padding-block: 16px 32px; }
 
+.country-national-teams {
+  columns: 16rem 3;
+  column-gap: 9px;
+}
+
+.country-national-teams > section {
+  break-inside: avoid;
+  margin-block-end: 9px;
+}
+
+.country-directory .country-national-team-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 44px;
+  padding: 8px 12px;
+  border-block-end: 1px solid var(--rule);
+  font-size: 15px;
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+}
+
+.country-national-teams li + li { border-block-start: 1px solid var(--rule); }
+
 @container public-content (max-width: 700px) {
-  .country-index-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .country-index-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 .country-rankings-page {

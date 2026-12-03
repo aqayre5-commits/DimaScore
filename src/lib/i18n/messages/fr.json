@@ -262,6 +262,8 @@
     "countries": "Pays",
     "countriesTitle": "Répertoire des pays du football",
     "countriesDescription": "Retrouvez les sélections, les calendriers et les compétitions nationales par pays.",
+    "nationalTeamsDescription": "Retrouvez par pays les sélections nationales seniors, féminines, de jeunes et olympiques.",
+    "otherNationalTeams": "Autres sélections nationales",
     "noCountries": "Aucun pays disposant d’une couverture football n’est disponible.",
     "morocco": "Maroc",
     "utcTime": "Horaires en UTC",
@@ -1131,11 +1133,8 @@
         "domesticCups": "Coupes nationales",
         "clubCups": "Coupes continentales de clubs"
       },
-      "hubs": {
-        "botolaFixtures": "Matchs de Botola Pro",
-        "botolaCalendar": "Calendrier Botola Pro 2026/27"
-      },
       "allCountries": "Tous les pays",
+      "viewMore": "Voir plus",
       "overall": "Accueil",
       "favourites": "Favoris",
       "noFavourites": "Aucune compétition enregistrée",
@@ -1192,7 +1191,6 @@
         "tournaments": "Tournois",
         "countries": "Pays",
         "qualifiers": "Qualifications",
-        "footballHubs": "Guides Botola",
         "other": "Autres"
       }
     },

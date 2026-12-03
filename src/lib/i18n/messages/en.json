@@ -262,6 +262,8 @@
     "countries": "Countries",
     "countriesTitle": "Football countries directory",
     "countriesDescription": "Find national teams, match schedules and domestic competitions by country.",
+    "nationalTeamsDescription": "Browse senior, women’s, youth and Olympic national football teams by country.",
+    "otherNationalTeams": "Other national teams",
     "noCountries": "No countries with football coverage are available.",
     "morocco": "Morocco",
     "utcTime": "Times in UTC",
@@ -1131,11 +1133,8 @@
         "domesticCups": "Domestic cups",
         "clubCups": "Continental club cups"
       },
-      "hubs": {
-        "botolaFixtures": "Botola Pro fixtures",
-        "botolaCalendar": "Botola Pro 2026/27 calendar"
-      },
       "allCountries": "All countries",
+      "viewMore": "View more",
       "overall": "Home",
       "favourites": "Favourites",
       "noFavourites": "No saved competitions",
@@ -1192,7 +1191,6 @@
         "tournaments": "Tournaments",
         "countries": "Countries",
         "qualifiers": "Qualifiers",
-        "footballHubs": "Botola guides",
         "other": "Other"
       }
     },

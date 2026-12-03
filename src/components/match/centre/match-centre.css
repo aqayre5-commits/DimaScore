@@ -470,13 +470,13 @@
   --light: #e8ecea;
   --hover: #f4f8f5;
   --border: #a4b3ac;
-  --font: Inter, Arial, sans-serif;
+  --font: var(--ds-type-family);
   --space: 4px;
   --edge: clamp(20px, 2vw, 32px);
   --gutter: clamp(16px, 1.6vw, 26px);
   --section: clamp(24px, 2vw, 31px);
-  --row-size: clamp(16px, 1.22vw, 19px);
-  --title-size: clamp(23px, 1.93vw, 30px);
+  --row-size: var(--ds-type-row-size);
+  --title-size: var(--ds-type-section-size);
   --crest: clamp(82px, 7.1vw, 110px);
   --row-crest: 24px;
   --rail-crest: 32px;
@@ -507,7 +507,7 @@
 }
 .mc {
   color: var(--ink);
-  font: 100%/1.42 var(--font);
+  font: 100%/var(--ds-type-body-leading) var(--font);
   font-synthesis: none;
 }
 .mc {
@@ -800,7 +800,6 @@
 @media (max-width: 359px) {
   .mc {
     --edge: 10px;
-    --title-size: 19px;
     --crest: 48px;
     --hero-crest: 56px;
   }
@@ -813,8 +812,6 @@
     --edge: 16px;
     --rail: 180px;
     --section: 20px;
-    --title-size: 22px;
-    --row-size: 15px;
     --crest: 70px;
     --row-crest: 19px;
     --coming-crest: 20px;
@@ -1317,8 +1314,6 @@
     --edge: 14px;
     --gutter: 12px;
     --section: 19px;
-    --row-size: 15px;
-    --title-size: 21px;
     --crest: 56px;
     --row-crest: 17px;
     --coming-crest: 21px;
@@ -1469,11 +1464,7 @@
   --table-stack: 24px;
   --table-rule: #d6d8da;
   --live-ink: #ab2037;
-  --font: var(--mc-font), Arial, sans-serif;
   color-scheme: light;
-}
-[dir='rtl'] .mc {
-  --font: var(--font-arabic-faces, var(--mc-font)), var(--mc-font), Arial, sans-serif;
 }
 html:not([data-theme='light']) .mc {
   color-scheme: dark;

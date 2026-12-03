@@ -3,6 +3,8 @@ import {
   directoryEntries,
   groupRailEntries,
   INACTIVE_RAIL_COMPETITION_IDS,
+  orderRailCompetitions,
+  orderPopularRailCompetitions,
   railCompetitionEntries,
   railGroupOf,
   RAIL_GROUP_ORDER,
@@ -14,6 +16,38 @@ const entries = (locale: 'en' | 'fr' | 'ar' = 'en') =>
   directoryEntries(locale).map((e) => ({ id: e.competitionId, label: e.labelKey }));
 
 describe('rail competition catalogue', () => {
+  it('puts running editions first and ranks each part for Morocco and MENA fans', () => {
+    const list = [
+      { id: 2, countryKey: 'uefa', label: 'Champions League' },
+      { id: 233, countryKey: 'egypte', label: 'Egyptian Premier League' },
+      { id: 12, countryKey: 'caf', label: 'CAF Champions League' },
+      { id: 30, countryKey: 'fifa', label: 'World Cup qualifying Asia' },
+      { id: 29, countryKey: 'fifa', label: 'World Cup qualifying Africa' },
+      { id: 200, countryKey: 'maroc', label: 'Botola Pro' },
+      { id: 4, countryKey: 'uefa', label: 'EURO' },
+    ];
+    const running = orderPopularRailCompetitions(list, 'en', new Set([2, 233, 12]));
+    expect(running.map(({ id }) => id)).toEqual([12, 233, 2, 200, 29, 30, 4]);
+    const undated = orderPopularRailCompetitions(list, 'en', new Set());
+    expect(undated.map(({ id }) => id)).toEqual([200, 12, 29, 233, 30, 2, 4]);
+  });
+
+  it('orders the complete Popular list across categories with a stable fallback', () => {
+    const ordered = orderRailCompetitions(
+      [
+        { id: 1001, label: 'A national cup' },
+        { id: 39, label: 'Premier League' },
+        { id: 1003, label: 'Another league' },
+        { id: 1, label: 'World Cup' },
+        { id: 1002, label: 'Another league' },
+        { id: 200, label: 'Botola Pro' },
+        { id: 2, label: 'Champions League' },
+      ],
+      'en',
+    );
+    expect(ordered.map(({ id }) => id)).toEqual([1, 200, 39, 2, 1001, 1002, 1003]);
+  });
+
   it('includes inactive qualifiers only when their registered hub has stored fixtures', () => {
     const covered = new Set([30, 32, 10, 1164]);
     const uncoveredIds = new Set(
@@ -38,6 +72,7 @@ describe('rail competition catalogue', () => {
       expect(new Set(catalogue.map((entry) => entry.href)).size).toBe(catalogue.length);
       const wafcon = catalogue.find((entry) => entry.competitionId === 922)!;
       expect(wafcon.labelKey).toBe('wafcon2026');
+      expect(wafcon.editionYear).toBe(2025);
       expect(new URL(wafcon.href, 'https://dimascore.invalid').pathname).toBe(
         new URL(getCupContent(922)!.urls[locale]).pathname,
       );

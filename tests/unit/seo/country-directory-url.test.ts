@@ -6,6 +6,7 @@ import {
   countryDirectorySelection,
   countryDirectoryView,
   countryRankingsPath,
+  nationalTeamsDirectoryPath,
   normalizeCountryDirectoryCode,
   isCountryDirectoryPath,
 } from '@/lib/seo/country-directory-url';
@@ -14,6 +15,7 @@ describe('country directory paths', () => {
   it('uses locale prefixes and one canonical path for Morocco', () => {
     expect(countriesDirectoryPath('fr')).toBe('/fr/countries');
     expect(countryRankingsPath('ar')).toBe('/ar/countries/rankings');
+    expect(nationalTeamsDirectoryPath('fr')).toBe('/fr/countries/national-teams');
     expect(countryDirectoryPath('ar', 'ma')).toBe('/ar/edition/maroc');
     expect(countryDirectoryPath('en', 'FR')).toBe('/en/country/fr');
   });
@@ -31,6 +33,7 @@ describe('country directory paths', () => {
       [
         '/en/countries',
         '/fr/countries/rankings/',
+        '/ar/countries/national-teams',
         '/fr/edition/maroc',
         '/ar/country/fr/',
         '/en/country/gb-eng',

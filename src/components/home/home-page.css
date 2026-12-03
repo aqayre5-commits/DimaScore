@@ -18,9 +18,9 @@
 .mc .ds-home h2 {
   margin: 0;
   font-size: var(--title-size);
-  font-weight: 760;
-  letter-spacing: -0.04em;
-  line-height: 1.2;
+  font-weight: var(--ds-type-section-weight);
+  letter-spacing: var(--ds-type-section-tracking);
+  line-height: var(--ds-type-section-leading);
 }
 
 /* ── Grid: featured match + upcoming on row 1, fixtures + standings on row 2. The sections are
@@ -205,9 +205,9 @@
   align-items: center;
   gap: 5px;
   color: var(--green-dark);
-  font-weight: 690;
+  font-weight: var(--ds-type-action-weight);
   min-height: 44px;
-  letter-spacing: -0.024em;
+  letter-spacing: var(--ds-type-action-tracking);
   white-space: nowrap;
 }
 .mc .ds-home .link:hover,
@@ -464,14 +464,14 @@
   border: 0;
   font-size: var(--row-size);
   font-weight: 400;
-  letter-spacing: -0.025em;
+  letter-spacing: var(--ds-type-label-tracking);
   color: var(--ink);
 }
 .mc .ds-home .ghead strong {
-  font-weight: 740;
+  font-weight: var(--ds-type-label-weight);
 }
 .mc .ds-home .ghead span {
-  font-size: 0.9em;
+  font-size: var(--ds-type-caption-size);
   color: var(--muted);
 }
 .mc .ds-home .matchrow + .matchrow {

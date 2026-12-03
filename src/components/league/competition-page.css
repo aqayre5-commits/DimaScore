@@ -5,7 +5,7 @@
 
 .pl {
   color: var(--ink);
-  font: 100%/1.42 var(--font);
+  font: 100%/var(--ds-type-body-leading) var(--font);
   font-synthesis: none;
   font-variant-numeric: tabular-nums;
   background: var(--surface);
@@ -731,7 +731,7 @@ html:not([data-theme='light']) .pl .matchrow .clock.is-live {
   align-items: center;
   min-width: 0;
   font-size: var(--row-size);
-  font-weight: 620;
+  font-weight: var(--ds-type-row-weight);
 }
 
 .pl .matchrow .teamline.is-loser {

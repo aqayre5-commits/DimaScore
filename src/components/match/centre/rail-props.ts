@@ -1,14 +1,15 @@
 import { cache } from 'react';
 import { cacheLife } from 'next/cache';
 import { connection } from 'next/server';
-import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
+import { and, eq, gte, inArray, isNotNull, lte, sql } from 'drizzle-orm';
 import { getTranslations } from 'next-intl/server';
 import { db } from '@/lib/db/client';
-import { competitions, fixtures } from '@/lib/db/schema';
+import { competitions, fixtures, seasons } from '@/lib/db/schema';
 import {
   directoryEntries,
   groupRailEntries,
   INACTIVE_RAIL_COMPETITION_IDS,
+  orderPopularRailCompetitions,
   railCompetitionEntries,
   railCupSection,
   RAIL_NAV_CATEGORY_ORDER,
@@ -21,10 +22,11 @@ import {
   countriesDirectoryPath,
   countryDirectoryPath,
   countryRankingsPath,
+  nationalTeamsDirectoryPath,
 } from '@/lib/seo/country-directory-url';
 import type { Locale } from '@/lib/i18n/config';
+import { toSiteDateKey } from '@/lib/utils/date';
 import type { CompetitionRailProps, RailEntry, RailGroup, RailSection } from './CompetitionRail';
-import { getFootballHubRailGroup } from './rail-football-hubs';
 
 const preferredEntries = {
   leagues: [200, 39, 140],
@@ -34,6 +36,13 @@ const preferredEntries = {
   countries: ['MA', 'DZ', 'SN', 'GB-ENG'],
   qualifiers: [29, 32],
 } satisfies Record<string, Array<number | string>>;
+
+const railCompetitionIds = [
+  ...new Set([
+    ...directoryEntries('en').map((entry) => entry.competitionId),
+    ...INACTIVE_RAIL_COMPETITION_IDS,
+  ]),
+];
 
 function prioritiseEntries(entries: RailEntry[], preferred: Array<number | string>) {
   const byId = new Map(entries.map((entry) => [entry.id, entry]));
@@ -49,10 +58,6 @@ function prioritiseEntries(entries: RailEntry[], preferred: Array<number | strin
 export async function getCachedCompetitionDirectoryLogos() {
   'use cache';
   cacheLife('hours');
-  const ids = [
-    ...directoryEntries('en').map((entry) => entry.competitionId),
-    ...INACTIVE_RAIL_COMPETITION_IDS,
-  ];
   return db
     .select({
       id: competitions.id,
@@ -71,19 +76,35 @@ export async function getCachedCompetitionDirectoryLogos() {
           )}) else false end`,
     })
     .from(competitions)
-    .where(inArray(competitions.id, ids));
+    .where(inArray(competitions.id, railCompetitionIds));
+}
+
+async function getCachedRunningEditions(today: string) {
+  'use cache';
+  cacheLife('hours');
+
+  return db
+    .select({ id: seasons.competitionId, year: seasons.year })
+    .from(seasons)
+    .where(
+      and(
+        inArray(seasons.competitionId, railCompetitionIds),
+        lte(seasons.startDate, today),
+        gte(seasons.endDate, today),
+      ),
+    );
 }
 
 /** Share one localized catalogue across desktop and mobile navigation. */
 export const getRailProps = cache(async (locale: Locale): Promise<CompetitionRailProps> => {
   // Cloudflare builds run with empty DB reads. Resolve the catalogue at request time.
   await connection();
-  const [logos, countries, t, menu, hubs, countryLabels] = await Promise.all([
+  const [logos, runningEditions, countries, t, menu, countryLabels] = await Promise.all([
     getCachedCompetitionDirectoryLogos().catch(() => []),
+    getCachedRunningEditions(toSiteDateKey(new Date())).catch(() => []),
     getDirectoryCountries(locale).catch(() => []),
     getTranslations({ locale, namespace: 'matchCentre.rail' }),
     getTranslations({ locale, namespace: 'megaMenu' }),
-    getFootballHubRailGroup(locale),
     getTranslations({ locale, namespace: 'countryDirectory' }),
   ]);
   const marks = new Map(logos.map((item) => [item.id, item]));
@@ -91,6 +112,15 @@ export const getRailProps = cache(async (locale: Locale): Promise<CompetitionRai
     logos.filter((item) => item.hasFixture).map((item) => item.id),
   );
   const directory = railCompetitionEntries(locale, coveredInactiveIds);
+  const directoryById = new Map(directory.map((entry) => [entry.competitionId, entry]));
+  const runningIds = new Set<number>();
+  for (const { id, year } of runningEditions) {
+    const entry = directoryById.get(id);
+    if (entry && (entry.editionYear == null || entry.editionYear === year)) runningIds.add(id);
+  }
+  const worldCup2026Id = directory.find(
+    ({ labelKey }) => labelKey === 'worldCup2026',
+  )?.competitionId;
   const all = directory.map((entry) => {
     const id = entry.competitionId;
     const mark = marks.get(id);
@@ -98,9 +128,13 @@ export const getRailProps = cache(async (locale: Locale): Promise<CompetitionRai
       id,
       label: menu(entry.labelKey),
       href: entry.href,
+      countryKey: entry.countryKey,
       logo: resolveCompetitionLogo(id, mark?.logo ?? null, mark?.status ?? null),
     };
   });
+  const popularCompetitionIds = orderPopularRailCompetitions(all, locale, runningIds)
+    .map(({ id }) => id)
+    .filter((id) => id !== worldCup2026Id);
   const countryEntries = countries.map((country) => ({
     id: country.code,
     countryCode: country.code,
@@ -119,6 +153,7 @@ export const getRailProps = cache(async (locale: Locale): Promise<CompetitionRai
             id,
             label: t(`subgroup.${id}`),
             entries: prioritiseEntries(entries, preferredEntries[id]),
+            previewSize: preferredEntries[id].length,
           },
         ]
       : [];
@@ -128,10 +163,17 @@ export const getRailProps = cache(async (locale: Locale): Promise<CompetitionRai
     if (!entries.length && id !== 'countries') return [];
     const preferred = id === 'cups' || id === 'other' ? [] : preferredEntries[id];
     const sections: RailSection[] =
-      id === 'cups' ? cupSections : [{ entries: prioritiseEntries(entries, preferred) }];
+      id === 'cups'
+        ? cupSections
+        : [
+            {
+              entries: prioritiseEntries(entries, preferred),
+              previewSize: preferred.length || undefined,
+            },
+          ];
     if (id === 'countries') {
       sections.unshift({
-        id: 'rankings',
+        id: 'directory',
         entries: [
           {
             id: 'fifa-rankings',
@@ -157,12 +199,16 @@ export const getRailProps = cache(async (locale: Locale): Promise<CompetitionRai
   });
   return {
     homeHref: `/${locale}`,
-    groups: [...groups, hubs],
+    nationalTeams: { href: nationalTeamsDirectoryPath(locale), label: countryLabels('teams') },
+    popularCompetitionIds,
+    groups,
     labels: {
       nav: t('navigation'),
       overall: t('overall'),
       favourites: t('favourites'),
       noFavourites: t('noFavourites'),
+      popular: t('popular'),
+      viewMore: t('viewMore'),
     },
   };
 });

@@ -16,7 +16,11 @@ import { competitionRoundSlugs, supportsCompetitionBracket } from '@/lib/seo/com
 import { pathSlot } from '@/lib/competitions/group-stage';
 import { BASE_URL } from '@/lib/constants/site';
 import { getDirectoryCountries } from '@/lib/directory/country';
-import { countryDirectoryPath, countryRankingsPath } from '@/lib/seo/country-directory-url';
+import {
+  countryDirectoryPath,
+  countryRankingsPath,
+  nationalTeamsDirectoryPath,
+} from '@/lib/seo/country-directory-url';
 import { teamHref } from '@/lib/team/hub-paths';
 import { botolaSeasonOpenerPath } from '@/lib/seo/botola-season-opener';
 import { botolaClassementPath } from '@/lib/seo/botola-classement';
@@ -334,6 +338,7 @@ async function staticEntries(): Promise<Entry[]> {
     );
   }
   out.push(
+    ...entry(nationalTeamsDirectoryPath, { priority: 0.75, changeFrequency: 'weekly' }),
     ...entry(countryRankingsPath, { priority: 0.75, changeFrequency: 'monthly' }),
     ...entry((l) => botolaSeasonOpenerPath(l), {
       priority: 0.9,

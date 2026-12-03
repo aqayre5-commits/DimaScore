@@ -9,11 +9,8 @@
   --rail-focus: light-dark(#176b51, #8be3ba);
   min-inline-size: 0;
   color: var(--rail-ink);
-  font-family: var(--mc-font), Arial, sans-serif;
-}
-
-:lang(ar) .competition-rail {
-  font-family: var(--font-arabic-faces), var(--mc-font), Arial, sans-serif;
+  font-family: var(--ds-type-family);
+  font-synthesis: none;
 }
 
 .competition-rail ul {
@@ -38,9 +35,9 @@
   padding: 6px 8px;
   border-radius: 8px;
   color: inherit;
-  font-size: 14px;
-  font-weight: 500;
-  line-height: 1.35;
+  font-size: var(--ds-type-row-size);
+  font-weight: var(--ds-type-row-weight);
+  line-height: var(--ds-type-body-leading);
   overflow-wrap: anywhere;
   text-decoration: none;
 }
@@ -49,22 +46,19 @@
   grid-template-columns: 26px minmax(0, 1fr) 16px;
   list-style: none;
   cursor: pointer;
-  font-size: 15px;
-  font-weight: 650;
 }
 
-.competition-rail .competition-rail-utility {
-  font-size: 15px;
-  font-weight: 600;
+.competition-rail :is(.competition-rail-summary, .competition-rail-utility) {
+  font-weight: var(--ds-type-label-weight);
+  letter-spacing: var(--ds-type-label-tracking);
 }
 
-.competition-rail [data-rail-category][open] > .competition-rail-summary {
+.competition-rail :is([data-rail-category], [data-rail-popular])[open] > .competition-rail-summary {
   background-color: var(--rail-hover);
 }
 
 .competition-rail [data-active-category] > .competition-rail-summary {
   color: var(--rail-accent);
-  font-weight: 700;
 }
 
 .competition-rail [data-active-category] > .competition-rail-summary > .competition-rail-icon {
@@ -88,7 +82,8 @@
 .competition-rail .competition-rail-row:is([aria-current='page'], [data-current='true']) {
   background-color: var(--rail-selected);
   color: var(--rail-accent);
-  font-weight: 650;
+  font-weight: var(--ds-type-label-weight);
+  letter-spacing: var(--ds-type-label-tracking);
 }
 
 .competition-rail .competition-rail-row:is([aria-current='page'], [data-current='true'])::before {
@@ -138,14 +133,22 @@
   margin: 0;
   padding: 7px 8px 2px;
   color: var(--rail-muted);
-  font-size: 12px;
-  font-weight: 620;
-  line-height: 1.3;
+  font-size: var(--ds-type-caption-size);
+  font-weight: 400;
+  line-height: var(--ds-type-body-leading);
+  letter-spacing: var(--ds-type-label-tracking);
 }
 
-.competition-rail .competition-rail-row.competition-rail-all {
+.competition-rail .competition-rail-row:where(.competition-rail-all, .competition-rail-more) {
   color: var(--rail-accent);
-  font-weight: 600;
+  font-weight: var(--ds-type-action-weight);
+  letter-spacing: var(--ds-type-action-tracking);
+}
+
+.competition-rail .competition-rail-row.competition-rail-more {
+  inline-size: 100%;
+  text-align: start;
+  cursor: pointer;
 }
 
 .competition-rail-all:dir(rtl) .competition-rail-icon {
@@ -160,7 +163,8 @@
 .competition-rail-empty {
   margin: 8px;
   color: var(--rail-muted);
-  font-size: 14px;
+  font-size: var(--ds-type-caption-size);
+  line-height: var(--ds-type-body-leading);
 }
 
 .mc-sheet {
@@ -172,12 +176,9 @@
   border-radius: 12px;
   background: var(--surface);
   color: var(--text-primary);
-  font-family: var(--mc-font), Arial, sans-serif;
+  font-family: var(--ds-type-family);
+  font-synthesis: none;
   overflow: auto;
-}
-
-.mc-sheet:lang(ar) {
-  font-family: var(--font-arabic-faces), var(--mc-font), Arial, sans-serif;
 }
 
 .mc-sheet::backdrop {
@@ -199,8 +200,10 @@
 
 .competition-sheet-header h2 {
   margin: 0;
-  font-size: 20px;
-  font-weight: 650;
+  font-size: var(--ds-type-section-size);
+  font-weight: var(--ds-type-section-weight);
+  line-height: var(--ds-type-section-leading);
+  letter-spacing: var(--ds-type-section-tracking);
 }
 
 .competition-sheet-header button {
@@ -218,14 +221,4 @@
 
 .competition-sheet-body {
   padding: 12px 16px 16px;
-}
-
-:lang(ar) .competition-rail :is(.competition-rail-summary, .competition-rail-utility) {
-  font-size: 16px;
-  line-height: 1.4;
-}
-
-:lang(ar) .competition-rail .competition-rail-row:not(.competition-rail-utility) {
-  font-size: 14px;
-  line-height: 1.5;
 }

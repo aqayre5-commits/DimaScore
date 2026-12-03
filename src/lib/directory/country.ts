@@ -218,8 +218,8 @@ export function countryDirectoryDay(day: string | undefined): string | undefined
     : undefined;
 }
 
-const nationalTeamFilter = (code: string) =>
-  and(eq(teams.countryCode, code), eq(teams.isNational, true));
+const nationalTeamFilter = (code?: string) =>
+  and(eq(teams.isNational, true), code === undefined ? undefined : eq(teams.countryCode, code));
 
 export function countrySquadIds(
   countryCode: string,
@@ -276,7 +276,7 @@ const competitionFields = {
   displayPriority: competitions.displayPriority,
 };
 
-async function getCountryTeams(countryCode: string) {
+async function getCountryTeams(countryCode?: string) {
   'use cache';
   cacheLife('minutes');
   return db.select().from(teams).where(nationalTeamFilter(countryCode));
@@ -527,40 +527,65 @@ export async function loadCountryDirectoryFixtures(
   };
 }
 
+function directoryTeams(
+  nationalTeams: (typeof teams.$inferSelect)[],
+  locale: Locale,
+): CountryDirectoryTeam[] {
+  const order = { senior: 0, olympic: 1, youth: 2, 'home-based': 3 } as const;
+  return nationalTeams
+    .map((team): CountryDirectoryTeam => {
+      const name = getTeamDisplayName(team, locale);
+      return {
+        id: team.id,
+        name,
+        href: hubPath(locale, 'national', team.slug),
+        logoUrl: flagImageSrc({
+          ...team,
+          logoUrl: resolveTeamLogo(team.id, team.logoUrl, team.logoStatus),
+        }),
+        ...countryTeamCategory({
+          englishName: team.name.en ?? name,
+          nationalCategory: team.nationalCategory,
+          isWomen: team.isWomen,
+          ageGroup: team.ageGroup,
+        }),
+      };
+    })
+    .sort(
+      (a, b) =>
+        order[a.category] - order[b.category] ||
+        Number(a.isWomen) - Number(b.isWomen) ||
+        (b.ageGroup ?? 0) - (a.ageGroup ?? 0) ||
+        a.name.localeCompare(b.name, locale) ||
+        a.id - b.id,
+    );
+}
+
 export async function loadCountryDirectoryTeams(
   code: string,
   locale: Locale,
 ): Promise<CountryDirectoryTeam[]> {
-  const nationalTeams = await getCountryTeams(code);
-  const directoryTeams = nationalTeams.map((team): CountryDirectoryTeam => {
-    const name = getTeamDisplayName(team, locale);
-    return {
-      id: team.id,
-      name,
-      href: hubPath(locale, 'national', team.slug),
-      logoUrl: flagImageSrc({
-        ...team,
-        logoUrl: resolveTeamLogo(team.id, team.logoUrl, team.logoStatus),
-      }),
-      ...countryTeamCategory({
-        englishName: team.name.en ?? name,
-        nationalCategory: team.nationalCategory,
-        isWomen: team.isWomen,
-        ageGroup: team.ageGroup,
-      }),
-    };
-  });
-  const order = { senior: 0, olympic: 1, youth: 2, 'home-based': 3 } as const;
-  directoryTeams.sort(
-    (a, b) =>
-      order[a.category] - order[b.category] ||
-      Number(a.isWomen) - Number(b.isWomen) ||
-      (b.ageGroup ?? 0) - (a.ageGroup ?? 0) ||
-      a.name.localeCompare(b.name, locale) ||
-      a.id - b.id,
-  );
+  return directoryTeams(await getCountryTeams(code), locale);
+}
 
-  return directoryTeams;
+export async function loadNationalTeamsDirectory(locale: Locale) {
+  const [countryList, nationalTeams] = await Promise.all([
+    getDirectoryCountries(locale),
+    getCountryTeams(),
+  ]);
+  const coveredCodes = new Set(countryList.map((country) => country.code));
+  const byCountry = new Map<string | null, typeof nationalTeams>();
+  for (const team of nationalTeams) {
+    const code = team.countryCode && coveredCodes.has(team.countryCode) ? team.countryCode : null;
+    const group = byCountry.get(code);
+    if (group) group.push(team);
+    else byCountry.set(code, [team]);
+  }
+
+  return [...countryList, null].flatMap((country) => {
+    const group = byCountry.get(country?.code ?? null);
+    return group ? [{ country, teams: directoryTeams(group, locale) }] : [];
+  });
 }
 
 export async function loadCountryDirectoryCompetitions(
@@ -571,9 +596,7 @@ export async function loadCountryDirectoryCompetitions(
   return domestic.flatMap((competition): CountryDirectoryCompetition[] => {
     const entry = findEntryByCompetitionId(competition.id);
     // A host country does not convert a known international tournament into a domestic cup.
-    if (
-      entry ? INTERNATIONAL_COUNTRY_KEYS.has(entry.countryKey) : !competition.hasLocalClubFixture
-    )
+    if (entry ? INTERNATIONAL_COUNTRY_KEYS.has(entry.countryKey) : !competition.hasLocalClubFixture)
       return [];
     return [
       {

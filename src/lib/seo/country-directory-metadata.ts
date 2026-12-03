@@ -8,6 +8,7 @@ import {
   countriesDirectoryPath,
   countryDirectoryPath,
   countryRankingsPath,
+  nationalTeamsDirectoryPath,
 } from './country-directory-url';
 
 function directoryAlternates(path: (locale: Locale) => string, locale: Locale) {
@@ -24,6 +25,15 @@ export async function directoryIndexMetadata(locale: Locale): Promise<Metadata> 
     title: t('countriesTitle'),
     description: t('countriesDescription'),
     alternates: directoryAlternates(countriesDirectoryPath, locale),
+  };
+}
+
+export async function nationalTeamsDirectoryMetadata(locale: Locale): Promise<Metadata> {
+  const t = await getTranslations({ locale, namespace: 'countryDirectory' });
+  return {
+    title: t('teams'),
+    description: t('nationalTeamsDescription'),
+    alternates: directoryAlternates(nationalTeamsDirectoryPath, locale),
   };
 }
 

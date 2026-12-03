@@ -262,6 +262,8 @@
     "countries": "البلدان",
     "countriesTitle": "دليل كرة القدم حسب البلد",
     "countriesDescription": "تصفح المنتخبات ومواعيد المباريات والمسابقات المحلية حسب البلد.",
+    "nationalTeamsDescription": "تصفح منتخبات كرة القدم للكبار والسيدات والفئات السنية والمنتخبات الأولمبية حسب البلد.",
+    "otherNationalTeams": "منتخبات وطنية أخرى",
     "noCountries": "لا تتوفر بلدان ضمن تغطية كرة القدم الحالية.",
     "morocco": "المغرب",
     "utcTime": "التوقيت العالمي UTC",
@@ -1131,11 +1133,8 @@
         "domesticCups": "الكؤوس المحلية",
         "clubCups": "كؤوس الأندية القارية"
       },
-      "hubs": {
-        "botolaFixtures": "مباريات البطولة الاحترافية",
-        "botolaCalendar": "برنامج البطولة الاحترافية 2026/27"
-      },
       "allCountries": "كل البلدان",
+      "viewMore": "عرض المزيد",
       "overall": "الرئيسية",
       "favourites": "المفضلة",
       "noFavourites": "لا توجد مسابقات محفوظة",
@@ -1192,7 +1191,6 @@
         "tournaments": "البطولات",
         "countries": "البلدان",
         "qualifiers": "التصفيات",
-        "footballHubs": "دليل البطولة",
         "other": "أخرى"
       }
     },

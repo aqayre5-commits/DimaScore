@@ -4,13 +4,55 @@
  */
 import type { Locale } from '@/lib/i18n/config';
 import { ALL_ENTRIES, buildCompetitionHref, type MegaMenuEntry } from './competitions-mega-menu';
-import { getCupContent } from './cup-content';
+import { findEditionYearBySlug, getCupContent } from './cup-content';
 import { getCompetitionFormat, type CompetitionFormatKind } from '@/lib/competitions/formats';
 
 /** Editorial order for a Moroccan audience, shared by the directory and homepage ranking. */
 export const POPULAR_ORDER = [
   1, 6, 200, 39, 140, 2, 12, 61, 135, 78, 922, 822, 20, 3, 525, 201, 44, 307, 5, 848, 29, 36,
 ] as const;
+
+const popularRank = new Map<number, number>(POPULAR_ORDER.map((id, index) => [id, index]));
+
+/** Editorial picks lead, then the full catalogue follows in localized alphabetical order. */
+export function orderRailCompetitions<T extends { id: number; label: string }>(
+  entries: readonly T[],
+  locale: Locale,
+): T[] {
+  const collator = new Intl.Collator(locale);
+  const rank = (id: number) => popularRank.get(id) ?? Number.MAX_SAFE_INTEGER;
+  return [...entries].sort(
+    (a, b) => rank(a.id) - rank(b.id) || collator.compare(a.label, b.label) || a.id - b.id,
+  );
+}
+
+// The regional domestic competitions covered by the site, including its Turkish coverage.
+const menaCountryKeys = new Set([
+  'algerie',
+  'tunisie',
+  'egypte',
+  'arabie-saoudite',
+  'emirats',
+  'turquie',
+]);
+
+function popularAudiencePriority({ id, countryKey }: { id: number; countryKey: string }) {
+  if (countryKey === 'maroc') return 0;
+  if (countryKey === 'caf' || id === 29) return 1; // African World Cup qualification
+  if (menaCountryKeys.has(countryKey) || countryKey === 'afc' || id === 30) return 2;
+  return 3;
+}
+
+/** Running editions lead, with the same audience and editorial ranking in both parts. */
+export function orderPopularRailCompetitions<
+  T extends { id: number; label: string; countryKey: string },
+>(entries: readonly T[], locale: Locale, runningIds: ReadonlySet<number>): T[] {
+  return orderRailCompetitions(entries, locale).sort(
+    (a, b) =>
+      Number(runningIds.has(b.id)) - Number(runningIds.has(a.id)) ||
+      popularAudiencePriority(a) - popularAudiencePriority(b),
+  );
+}
 
 export interface DirectoryEntry {
   competitionId: number;
@@ -50,7 +92,7 @@ export const INACTIVE_RAIL_COMPETITION_IDS = [
 export function railCompetitionEntries(
   locale: Locale,
   coveredInactiveIds: ReadonlySet<number>,
-): DirectoryEntry[] {
+): (DirectoryEntry & { editionYear?: number })[] {
   const byId = new Map<number, MegaMenuEntry>();
   for (const entry of ALL_ENTRIES) {
     const { competitionId } = entry;
@@ -68,7 +110,8 @@ export function railCompetitionEntries(
     const destination = directoryEntry(entry, locale);
     if (seen.has(destination.href)) return [];
     seen.add(destination.href);
-    return [destination];
+    const editionYear = findEditionYearBySlug(entry.competitionId, entry.slugs[locale]);
+    return [{ ...destination, editionYear }];
   });
 }
 
@@ -123,22 +166,14 @@ export function groupRailEntries<T extends { id: number; label: string }>(
   entries: readonly T[],
   locale: Locale,
 ): Array<{ id: RailGroupId; entries: T[] }> {
-  const collator = new Intl.Collator(locale);
-  const rank = (id: number) => {
-    const i = (POPULAR_ORDER as readonly number[]).indexOf(id);
-    return i === -1 ? Number.MAX_SAFE_INTEGER : i;
-  };
   const byGroup = new Map<RailGroupId, T[]>();
-  for (const e of entries) {
+  for (const e of orderRailCompetitions(entries, locale)) {
     const g = railGroupOf(e.id);
     if (!byGroup.has(g)) byGroup.set(g, []);
     byGroup.get(g)!.push(e);
   }
   return RAIL_GROUP_ORDER.filter((g) => byGroup.has(g)).map((id) => ({
     id,
-    entries: byGroup
-      .get(id)!
-      .slice()
-      .sort((a, b) => rank(a.id) - rank(b.id) || collator.compare(a.label, b.label)),
+    entries: byGroup.get(id)!,
   }));
 }
