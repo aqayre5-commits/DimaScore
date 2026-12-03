@@ -2,13 +2,49 @@ import { describe, expect, it } from 'vitest';
 import {
   directoryEntries,
   groupRailEntries,
+  INACTIVE_RAIL_COMPETITION_IDS,
+  railCompetitionEntries,
   railGroupOf,
   RAIL_GROUP_ORDER,
 } from '@/lib/constants/competition-directory';
+import { getCupContent } from '@/lib/constants/cup-content';
 import { listCompetitionFormats } from '@/lib/competitions/formats';
 
 const entries = (locale: 'en' | 'fr' | 'ar' = 'en') =>
   directoryEntries(locale).map((e) => ({ id: e.competitionId, label: e.labelKey }));
+
+describe('rail competition catalogue', () => {
+  it('includes inactive qualifiers only when their registered hub has stored fixtures', () => {
+    const covered = new Set([30, 32, 10, 1164]);
+    const uncoveredIds = new Set(
+      railCompetitionEntries('en', new Set()).map((entry) => entry.competitionId),
+    );
+    const coveredEntries = railCompetitionEntries('en', covered);
+    const added = coveredEntries.filter((entry) => !uncoveredIds.has(entry.competitionId));
+    expect(INACTIVE_RAIL_COMPETITION_IDS).toEqual([32, 31, 34, 30, 33, 37]);
+    expect(added.map((entry) => entry.competitionId)).toEqual([32, 30]);
+    expect(added.find((entry) => entry.competitionId === 32)?.href).toBe(
+      '/en/competition/fifa/wc-qualifiers-europe',
+    );
+    expect(coveredEntries.map((entry) => entry.competitionId)).not.toContain(31);
+  });
+
+  it.each(['en', 'fr', 'ar'] as const)(
+    'has one canonical rail entry per competition with its current WAFCON edition in %s',
+    (locale) => {
+      const catalogue = railCompetitionEntries(locale, new Set(INACTIVE_RAIL_COMPETITION_IDS));
+      const editorial = directoryEntries(locale);
+      expect(new Set(catalogue.map((entry) => entry.competitionId)).size).toBe(catalogue.length);
+      expect(new Set(catalogue.map((entry) => entry.href)).size).toBe(catalogue.length);
+      const wafcon = catalogue.find((entry) => entry.competitionId === 922)!;
+      expect(wafcon.labelKey).toBe('wafcon2026');
+      expect(new URL(wafcon.href, 'https://dimascore.invalid').pathname).toBe(
+        new URL(getCupContent(922)!.urls[locale]).pathname,
+      );
+      expect(editorial.find((entry) => entry.competitionId === 922)?.labelKey).toBe('wafcon2024');
+    },
+  );
+});
 
 describe('rail Browse groups (type from the format registry)', () => {
   it('puts every visible competition in exactly one group, so nothing disappears', () => {

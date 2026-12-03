@@ -18,8 +18,8 @@
 .nt-follow.active svg{fill:currentColor}
 :root[data-theme=dark] :is(.nt-crest,.nt-nav-crest){filter:drop-shadow(0 0 1.3px white)}
 .rail-national{padding-block:8px;border-bottom:1px solid var(--line)}
-.nt-overview,.nt-layout{display:grid;grid-template-columns:minmax(0,1.64fr) minmax(0,1fr);gap:var(--nt-gap) var(--table-gutter);align-items:start}
-.nt-overview{grid-template-areas:'feature upcoming' 'main side'}
+.nt-overview,.nt-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--nt-gap) var(--table-gutter);align-items:start}
+.nt-overview{grid-template-areas:'feature' 'upcoming' 'main' 'side'}
 .nt-feature{grid-area:feature;min-width:0}
 .nt-up-slot{grid-area:upcoming;min-width:0}
 .nt-overview>.nt-main{grid-area:main}
@@ -102,7 +102,7 @@
 .nt-main:has(>.nt-datehead){gap:7px}
 .nt-france-row{background:rgba(127,127,127,.065)}
 .nt-hero .herocore{direction:ltr}
-.ars-over{display:grid;grid-template-columns:minmax(0,1.64fr) minmax(0,1fr);gap:var(--table-gutter);align-items:start}
+.ars-over{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--table-gutter);align-items:start}
 .ars-primary,.ars-secondary{min-width:0;display:grid;gap:var(--nt-gap);align-content:start}
 .ars-progress{padding:0 var(--card-inset)}
 .ars-stage{display:grid;align-items:center;grid-template-columns:1fr auto auto;gap:8px;min-height:46px;padding-block:7px}
@@ -146,6 +146,11 @@
 .nt-page .nt-tabs{margin-block-end:var(--nt-gap)}
 .nt-page .nt-gamegroup{display:contents}
 .nt-page .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+@container public-content (min-width: 720px) {
+  .nt-overview,.nt-layout,.ars-over{grid-template-columns:minmax(0,1.64fr) minmax(0,1fr)}
+  .nt-overview{grid-template-areas:'feature upcoming' 'main side'}
+}
 
 @media (max-width: 767px) {
   .nt-identity{gap:6px 12px;padding:5px 0 12px;display:grid;grid-template-columns:var(--competition-header-size) minmax(0,1fr) auto;grid-template-rows:auto auto}

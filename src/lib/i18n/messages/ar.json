@@ -147,7 +147,7 @@
   "mobileTabBar": {
     "matches": "المباريات",
     "home": "الرئيسية",
-    "wc26": "المونديال",
+    "browse": "تصفّح",
     "search": "بحث",
     "favorites": "المفضلة",
     "settings": "الإعدادات",
@@ -795,8 +795,8 @@
     "viewMore": "عرض المزيد",
     "showFewer": "عرض أقل",
     "noFixturesOnDay": "لا توجد مباريات للدوري في هذا اليوم.",
-    "pinCompetition": "تثبيت {name}",
-    "unpinCompetition": "إلغاء تثبيت {name}",
+    "addCompetitionFavourite": "إضافة {name} إلى المفضلة",
+    "removeCompetitionFavourite": "إزالة {name} من المفضلة",
     "starFixture": "حفظ {match}",
     "unstarFixture": "إزالة {match} من المباريات المحفوظة",
     "allStats": "كل الإحصائيات",
@@ -1120,9 +1120,31 @@
   },
   "matchCentre": {
     "rail": {
+      "navigation": "التنقل في كرة القدم",
+      "search": "ابحث عن مسابقة أو بلد أو صفحة كرة قدم",
+      "searchPlaceholder": "ابحث",
+      "searchTeamsPlayers": "البحث عن الفرق واللاعبين",
+      "noResults": "لا نتائج",
+      "resultCount": "{count, plural, zero {لا نتائج} one {نتيجة واحدة} two {نتيجتان} few {# نتائج} many {# نتيجة} other {# نتيجة}}",
+      "subgroup": {
+        "domesticCups": "الكؤوس المحلية",
+        "clubCups": "كؤوس الأندية القارية"
+      },
+      "hubs": {
+        "botolaFixtures": "مباريات البطولة الاحترافية",
+        "botolaCalendar": "برنامج البطولة الاحترافية 2026/27"
+      },
+      "all": {
+        "leagues": "كل الدوريات",
+        "cups": "كل الكؤوس",
+        "tournaments": "كل البطولات",
+        "countries": "كل البلدان",
+        "qualifiers": "كل التصفيات",
+        "other": "كل المسابقات الأخرى"
+      },
       "overall": "الرئيسية",
       "favourites": "المفضلة",
-      "pinned": "المسابقات المثبتة",
+      "noFavourites": "لا توجد مسابقات محفوظة",
       "popular": "المسابقات الشائعة",
       "showMore": "عرض {n} أخرى",
       "showFewer": "عرض أقل",
@@ -1176,7 +1198,9 @@
         "leagues": "الدوريات",
         "cups": "الكؤوس",
         "tournaments": "البطولات",
+        "countries": "البلدان",
         "qualifiers": "التصفيات",
+        "footballHubs": "دليل البطولة",
         "other": "أخرى"
       }
     },

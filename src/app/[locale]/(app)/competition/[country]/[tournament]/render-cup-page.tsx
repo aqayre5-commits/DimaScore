@@ -57,7 +57,6 @@ import {
   getEditionTopScorers,
   getEditionTopAssists,
 } from '@/lib/db/queries/league';
-import { LeagueLeftRail } from '@/components/league/LeagueLeftRail';
 import { LeagueRightRailCard } from '@/components/league/LeagueRightRailCard';
 import { LIVE_CODES_ARRAY } from '@/lib/match-status';
 import { MoroccoHubLinks } from '@/components/hubs/MoroccoHubLinks';
@@ -304,7 +303,6 @@ export async function renderCupPage(
   rawCountry: string,
   rawTournament: string,
   seasonParam?: string,
-  competitionLogos?: Record<number, string | null>,
 ) {
   const t = await getTranslations({ locale: rawLocale, namespace: 'breadcrumb' });
   const tTournament = await getTranslations({ locale: rawLocale, namespace: 'tournament' });
@@ -534,13 +532,6 @@ export async function renderCupPage(
             seasonYear={seasonYear}
           />
         }
-        leftRail={
-          <LeagueLeftRail
-            locale={locale}
-            activeCompetitionId={competitionId}
-            competitionLogos={competitionLogos}
-          />
-        }
         center={<CenterTabs tabs={tabs} />}
         rightRailTop={
           cupFeaturedMatches.length > 0 ? (
@@ -573,16 +564,6 @@ export async function renderCupPage(
         }
         belowCenter={
           <>
-            {/* Mobile/tablet-only: surface the right-rail featured matches (lg+ shows the rail). */}
-            {cupFeaturedMatches.length > 0 && (
-              <div className="lg:hidden">
-                <LeagueRightRailCard
-                  featuredMatches={cupFeaturedMatches}
-                  locale={locale}
-                  competitionName={pageTitle}
-                />
-              </div>
-            )}
             <TournamentInfoStrip />
             <HashScrollHighlight />
             <RelatedCompetitions

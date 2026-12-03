@@ -1,24 +1,16 @@
 /**
- * Competition directory for the match-centre left rail (template: Popular competitions, then
- * Browse competitions by type: Leagues, Cups, Tournaments, Qualifiers). Built from the site's competition
- * registry (ALL_ENTRIES), so every row links to an existing competition page.
+ * Shared competition catalogue, built from the site's competition registry so every row links
+ * to an existing competition page.
  */
 import type { Locale } from '@/lib/i18n/config';
 import { ALL_ENTRIES, buildCompetitionHref, type MegaMenuEntry } from './competitions-mega-menu';
+import { getCupContent } from './cup-content';
 import { getCompetitionFormat, type CompetitionFormatKind } from '@/lib/competitions/formats';
 
-/**
- * Editorial order for a Moroccan audience; the rail shows the active ones in this order (template:
- * "Popular competitions", eight rows, then "Show N more").
- */
+/** Editorial order for a Moroccan audience, shared by the directory and homepage ranking. */
 export const POPULAR_ORDER = [
   1, 6, 200, 39, 140, 2, 12, 61, 135, 78, 922, 822, 20, 3, 525, 201, 44, 307, 5, 848, 29, 36,
 ] as const;
-
-export const POPULAR_VISIBLE = 8;
-
-/** Stay in Popular even with no fixture in the rail's ±10 day window (senior World Cup 2026). */
-export const ALWAYS_POPULAR_IDS = [1] as const;
 
 export interface DirectoryEntry {
   competitionId: number;
@@ -27,26 +19,76 @@ export interface DirectoryEntry {
   href: string;
 }
 
+function directoryEntry(entry: MegaMenuEntry, locale: Locale): DirectoryEntry {
+  return {
+    competitionId: entry.competitionId,
+    labelKey: entry.labelKey,
+    countryKey: entry.countryKey,
+    href: buildCompetitionHref(entry, locale),
+  };
+}
+
 /** One entry per competition id (the registry lists WAFCON twice), visible ones only. */
 export function directoryEntries(locale: Locale): DirectoryEntry[] {
   const seen = new Set<number>();
   const out: DirectoryEntry[] = [];
-  for (const e of ALL_ENTRIES as MegaMenuEntry[]) {
+  for (const e of ALL_ENTRIES) {
     if (!e.isCurrentlyVisible || seen.has(e.competitionId)) continue;
     seen.add(e.competitionId);
-    out.push({
-      competitionId: e.competitionId,
-      labelKey: e.labelKey,
-      countryKey: e.countryKey,
-      href: buildCompetitionHref(e, locale),
-    });
+    out.push(directoryEntry(e, locale));
   }
   return out;
+}
+
+export const INACTIVE_RAIL_COMPETITION_IDS = [
+  ...new Set(
+    ALL_ENTRIES.filter((entry) => !entry.isCurrentlyVisible).map((entry) => entry.competitionId),
+  ),
+];
+
+/** The rail also includes registered inactive hubs with stored fixtures and prefers current cup editions. */
+export function railCompetitionEntries(
+  locale: Locale,
+  coveredInactiveIds: ReadonlySet<number>,
+): DirectoryEntry[] {
+  const byId = new Map<number, MegaMenuEntry>();
+  for (const entry of ALL_ENTRIES) {
+    const { competitionId } = entry;
+    if (!entry.isCurrentlyVisible && !coveredInactiveIds.has(competitionId)) continue;
+    if (
+      !byId.has(competitionId) ||
+      getCupContent(competitionId)?.slugs.includes(entry.slugs[locale])
+    ) {
+      byId.set(competitionId, entry);
+    }
+  }
+
+  const seen = new Set<string>();
+  return [...byId.values()].flatMap((entry) => {
+    const destination = directoryEntry(entry, locale);
+    if (seen.has(destination.href)) return [];
+    seen.add(destination.href);
+    return [destination];
+  });
 }
 
 /** Browse groups of the rail, in display order. */
 export const RAIL_GROUP_ORDER = ['leagues', 'cups', 'tournaments', 'qualifiers', 'other'] as const;
 export type RailGroupId = (typeof RAIL_GROUP_ORDER)[number];
+export const RAIL_NAV_CATEGORY_ORDER = [
+  'leagues',
+  'cups',
+  'tournaments',
+  'countries',
+  'qualifiers',
+  'other',
+] as const;
+export type RailNavCategoryId = (typeof RAIL_NAV_CATEGORY_ORDER)[number];
+export type RailCupSectionId = 'domesticCups' | 'clubCups';
+
+export function railCupSection(id: number): RailCupSectionId {
+  return getCompetitionFormat(id)?.kind === 'domestic-cup' ? 'domesticCups' : 'clubCups';
+}
 
 /**
  * Which Browse group a competition belongs to, from the format registry the competition pages

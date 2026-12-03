@@ -1,184 +1,372 @@
 'use client';
 
-import { useState } from 'react';
-import dynamic from 'next/dynamic';
-import { useFollows } from '@/hooks/useFollows';
-import { NavIcon } from './icons';
-import { TeamMark } from '@/components/shared/TeamMark';
+import { useId, useState } from 'react';
+import { usePathname } from 'next/navigation';
+import { useTranslations } from 'next-intl';
+import {
+  ArrowRight,
+  BookOpenText,
+  CalendarDays,
+  ChartNoAxesColumnIncreasing,
+  ChevronDown,
+  ClipboardList,
+  Flag,
+  Earth,
+  GitFork,
+  House,
+  LayoutGrid,
+  ListOrdered,
+  Search,
+  Star,
+  Trophy,
+} from 'lucide-react';
 import { IntentLink } from '@/components/shared/IntentLink';
-
-const SearchModal = dynamic(
-  () => import('@/components/chrome/SearchModal').then((m) => m.SearchModal),
-  { ssr: false },
-);
+import { TeamMark } from '@/components/shared/TeamMark';
+import { SearchTrigger } from '@/components/chrome/SearchTrigger';
+import { useFollows } from '@/hooks/useFollows';
+import type { RailCupSectionId, RailNavCategoryId } from '@/lib/constants/competition-directory';
+import './competition-rail.css';
 
 export interface RailEntry {
-  id: number;
+  id: number | string;
   label: string;
   href: string;
   logo: string | null;
+  /** Present for country directory links, whose marks are flags. */
+  countryCode?: string;
+  area?: string;
+  aliases?: string[];
+  icon?: 'rankings' | 'standings' | 'fixtures' | 'calendar';
 }
 
-/** A Browse group (Leagues, Cups, Tournaments, ...). Every competition sits in exactly one. */
-export interface RailGroup {
-  id: string;
-  label: string;
+export interface RailSection {
+  id?: RailCupSectionId | 'rankings';
+  label?: string;
   entries: RailEntry[];
+  previewSize: number;
 }
+
+export type RailGroup = {
+  label: string;
+  sections: RailSection[];
+} & (
+  | { id: RailNavCategoryId; href: string; allLabel: string }
+  | { id: 'footballHubs'; href?: never; allLabel?: never }
+);
 
 export interface RailLabels {
   nav: string;
   overall: string;
   favourites: string;
-  pinned: string;
-  popular: string;
-  showMore: string;
-  showFewer: string;
-  browse: string;
+  noFavourites: string;
   find: string;
-  count: string;
-  open: string;
-  close: string;
+  searchPlaceholder: string;
+  noResults: string;
 }
 
 export interface CompetitionRailProps {
   homeHref: string;
-  favouritesHref: string;
-  currentId: number;
-  popular: RailEntry[];
-  popularVisible: number;
-  all: RailEntry[];
   groups: RailGroup[];
   labels: RailLabels;
-  /** Home is the current page: the Home (Overall) row is highlighted. */
-  overallCurrent?: boolean;
-  /** Overrides the built-in search modal (the navbar picker closes its sheet first). */
-  onSearch?: () => void;
 }
 
-const fill = (s: string, n: string | number) => s.replace('{n}', String(n));
+const categoryIcons = {
+  leagues: ListOrdered,
+  cups: Trophy,
+  tournaments: GitFork,
+  countries: Earth,
+  qualifiers: Flag,
+  footballHubs: BookOpenText,
+  other: LayoutGrid,
+} satisfies Record<RailGroup['id'], typeof House>;
 
-function Row({ e, current, open }: { e: RailEntry; current: boolean; open: string }) {
+const entryIcons = {
+  rankings: ChartNoAxesColumnIncreasing,
+  standings: ListOrdered,
+  fixtures: ClipboardList,
+  calendar: CalendarDays,
+} satisfies Record<NonNullable<RailEntry['icon']>, typeof House>;
+
+function normalisePath(path: string) {
+  const [pathname] = path.split(/[?#]/, 1);
+  const trimmed = pathname.replace(/\/+$/, '') || '/';
+  try {
+    return decodeURI(trimmed);
+  } catch {
+    return trimmed;
+  }
+}
+
+function onDestination(path: string, href: string) {
+  const destination = normalisePath(href);
+  return path === destination || path.startsWith(`${destination}/`);
+}
+
+function normaliseSearch(value: string) {
+  return value
+    .normalize('NFKD')
+    .replace(/[\p{M}ـ]/gu, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+}
+
+function sectionPreview(section: RailSection, path: string) {
+  const rows = section.entries.slice(0, section.previewSize);
+  const active = section.entries.find((entry) => onDestination(path, entry.href));
+  if (active && rows.length && !rows.includes(active)) rows[rows.length - 1] = active;
+  return rows;
+}
+
+function EntryLink({
+  entry,
+  path,
+  category,
+}: {
+  entry: RailEntry;
+  path: string;
+  category?: string;
+}) {
+  const Icon = entry.icon ? entryIcons[entry.icon] : null;
   return (
     <IntentLink
-      href={e.href}
-      className={`railrow${current ? ' current' : ''}`}
-      aria-label={open.replace('{name}', e.label)}
-      aria-current={current ? 'true' : undefined}
+      className="competition-rail-row"
+      href={entry.href}
+      aria-current={path === normalisePath(entry.href) ? 'page' : undefined}
+      data-current={onDestination(path, entry.href) || undefined}
     >
-      <TeamMark className="mark" src={e.logo} name={e.label} variant="competition" />
-      <bdi>{e.label}</bdi>
+      {Icon ? (
+        <Icon className="competition-rail-icon" aria-hidden="true" />
+      ) : (
+        <TeamMark
+          className="competition-rail-mark"
+          src={entry.logo}
+          name={entry.label}
+          countryCode={entry.countryCode}
+          isNational={entry.countryCode ? true : undefined}
+          variant={entry.countryCode ? 'team' : 'competition'}
+          size={22}
+        />
+      )}
+      <span className="competition-rail-copy">
+        <bdi>{entry.label}</bdi>
+        {category && <small>{category}</small>}
+      </span>
     </IntentLink>
   );
 }
 
-/**
- * The template's left rail: Overall and Favourites; Pinned competitions (the
- * competitions the visitor follows); Popular competitions (active ones in editorial order, eight
- * shown, then "Show N more"); Browse competitions (Leagues, Cups, Tournaments, Qualifiers) with search.
- */
-export function CompetitionRail(p: CompetitionRailProps) {
-  const { followedComps } = useFollows();
+function RailSectionLinks({ section, path }: { section: RailSection; path: string }) {
+  const t = useTranslations('matchCentre.rail');
   const [expanded, setExpanded] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
-  const L = p.labels;
+  const preview = sectionPreview(section, path);
+  const rest = section.entries.filter((entry) => !preview.includes(entry));
 
-  const pinned = p.all.filter((e) => followedComps.has(e.id));
-  const pinnedIds = new Set(pinned.map((e) => e.id));
-  const popular = p.popular.filter((e) => !pinnedIds.has(e.id));
-  const rows = expanded ? popular : popular.slice(0, p.popularVisible);
-  const here = popular.find((e) => e.id === p.currentId);
-  if (!expanded && here && !rows.includes(here)) rows[rows.length - 1] = here;
-  const extra = popular.length - p.popularVisible;
   return (
-    <nav className="railpanel" aria-label={L.nav}>
-      <IntentLink
-        href={p.homeHref}
-        className={`railrow major${p.overallCurrent ? ' current' : ''}`}
-        aria-current={p.overallCurrent ? 'page' : undefined}
-      >
-        <NavIcon name="home" />
-        {L.overall}
-      </IntentLink>
-      <IntentLink href={p.favouritesHref} className="railrow major">
-        <NavIcon name="star" />
-        {L.favourites}
-      </IntentLink>
-
-      {pinned.length > 0 && (
-        <section className="rail-pinned">
-          <div className="railtop">
-            <h2>{L.pinned}</h2>
-          </div>
-          {pinned.map((e) => (
-            <Row key={e.id} e={e} current={e.id === p.currentId} open={L.open} />
-          ))}
-        </section>
-      )}
-
-      {popular.length > 0 && (
-        <section className="rail-popular">
-          <div className="railtop">
-            <h2>{L.popular}</h2>
-          </div>
-          {rows.map((e) => (
-            <Row key={e.id} e={e} current={e.id === p.currentId} open={L.open} />
-          ))}
-          {extra > 0 && (
-            <button
-              type="button"
-              className="rail-more"
-              aria-expanded={expanded}
-              onClick={() => setExpanded((v) => !v)}
-            >
-              {expanded ? L.showFewer : fill(L.showMore, extra)}
-              <NavIcon name="down" />
-            </button>
-          )}
-        </section>
-      )}
-
-      <div className="railtop">
-        <h2>{L.browse}</h2>
+    <div>
+      {section.label && <p className="competition-rail-subgroup">{section.label}</p>}
+      <ul>
+        {preview.map((entry) => (
+          <li key={entry.href}>
+            <EntryLink entry={entry} path={path} />
+          </li>
+        ))}
+      </ul>
+      {rest.length > 0 && (
         <button
           type="button"
-          className="iconbtn"
-          aria-label={L.find}
-          onClick={() => (p.onSearch ? p.onSearch() : setSearchOpen(true))}
+          className="competition-rail-row competition-rail-more"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((open) => !open)}
         >
-          <NavIcon name="search" />
+          <ChevronDown className="competition-rail-icon" aria-hidden="true" />
+          <span>{expanded ? t('showFewer') : t('showMore', { n: rest.length })}</span>
         </button>
-      </div>
-      <p className="railsub">{L.count}</p>
-      <div className="tree">
-        {p.groups.map((g) => (
-          <details
-            key={g.id}
-            className="zone"
-            open={g.entries.some((e) => e.id === p.currentId) || undefined}
+      )}
+      {expanded && (
+        <ul>
+          {rest.map((entry) => (
+            <li key={entry.href}>
+              <EntryLink entry={entry} path={path} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+export function CompetitionRail({ homeHref, groups, labels }: CompetitionRailProps) {
+  const pathname = normalisePath(usePathname());
+  const id = useId();
+  const t = useTranslations('matchCentre.rail');
+  const { followedComps } = useFollows();
+  const competitions = new Map<number, RailEntry>();
+  for (const group of groups) {
+    for (const section of group.sections) {
+      for (const entry of section.entries) {
+        if (typeof entry.id === 'number') competitions.set(entry.id, entry);
+      }
+    }
+  }
+  const favourites = Array.from(followedComps, (id) => competitions.get(id)).filter(
+    (entry) => entry !== undefined,
+  );
+  const [search, setSearch] = useState({ pathname, value: '' });
+  const value = search.pathname === pathname ? search.value : '';
+  const query = normaliseSearch(value);
+  const terms = query.split(' ');
+  const results = query
+    ? groups.flatMap((group) =>
+        group.sections.flatMap((section) =>
+          section.entries.flatMap((entry) => {
+            const words = normaliseSearch(
+              [entry.label, entry.area, ...(entry.aliases ?? [])].filter(Boolean).join(' '),
+            );
+            return terms.every((term) => words.includes(term)) ? [{ entry, group }] : [];
+          }),
+        ),
+      )
+    : [];
+  const currentGroup = groups.find(
+    (group) =>
+      (group.href && onDestination(pathname, group.href)) ||
+      group.sections.some((section) =>
+        section.entries.some((entry) => onDestination(pathname, entry.href)),
+      ),
+  );
+  const homeCurrent = pathname === normalisePath(homeHref);
+  const initialGroup = currentGroup?.id ?? (homeCurrent ? 'leagues' : null);
+
+  return (
+    <nav className="competition-rail" data-competition-rail aria-label={labels.nav}>
+      <ul className="competition-rail-utilities">
+        <li>
+          <IntentLink
+            className="competition-rail-row competition-rail-utility"
+            href={homeHref}
+            aria-current={homeCurrent ? 'page' : undefined}
           >
-            <summary>
-              <NavIcon name="right" />
-              {g.label}
-              <span className="treenum">{g.entries.length}</span>
+            <House className="competition-rail-icon" aria-hidden="true" />
+            <span>{labels.overall}</span>
+          </IntentLink>
+        </li>
+        <li>
+          <details data-rail-favourites>
+            <summary className="competition-rail-summary competition-rail-utility">
+              <Star
+                className="competition-rail-icon"
+                data-saved={favourites.length > 0 || undefined}
+                aria-hidden="true"
+              />
+              <span>{labels.favourites}</span>
+              <ChevronDown className="competition-rail-chevron" aria-hidden="true" />
             </summary>
-            <div className="branches">
-              {g.entries.map((e) => (
-                <IntentLink
-                  key={e.id}
-                  href={e.href}
-                  className={`leaf${e.id === p.currentId ? ' current' : ''}`}
-                >
-                  <TeamMark className="mark" src={e.logo} name={e.label} variant="competition" />
-                  <bdi>{e.label}</bdi>
-                </IntentLink>
-              ))}
+            <div className="competition-rail-branches">
+              {favourites.length ? (
+                <ul>
+                  {favourites.map((entry) => (
+                    <li key={entry.href}>
+                      <EntryLink entry={entry} path="" />
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="competition-rail-empty">{labels.noFavourites}</p>
+              )}
             </div>
           </details>
-        ))}
+        </li>
+      </ul>
+
+      <div className="competition-rail-block">
+        <div role="search" aria-label={labels.find}>
+          <label className="sr-only" htmlFor={`${id}-search`}>
+            {labels.find}
+          </label>
+          <div className="competition-rail-input">
+            <Search className="competition-rail-icon" aria-hidden="true" />
+            <input
+              id={`${id}-search`}
+              type="search"
+              autoComplete="off"
+              aria-controls={`${id}-results`}
+              placeholder={labels.searchPlaceholder}
+              value={value}
+              onChange={(event) => setSearch({ pathname, value: event.currentTarget.value })}
+              onKeyDown={(event) => {
+                if (event.key !== 'Escape' || !value) return;
+                event.preventDefault();
+                event.stopPropagation();
+                setSearch({ pathname, value: '' });
+              }}
+            />
+          </div>
+        </div>
+        <p className="sr-only" role="status">
+          {query &&
+            (results.length ? t('resultCount', { count: results.length }) : labels.noResults)}
+        </p>
+        <div id={`${id}-results`} data-rail-search-results hidden={!query}>
+          {results.length ? (
+            <ul>
+              {results.map(({ entry, group }) => (
+                <li key={entry.href}>
+                  <EntryLink entry={entry} path={pathname} category={group.label} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            query && <p className="competition-rail-empty">{labels.noResults}</p>
+          )}
+          {query.length >= 2 && (
+            <SearchTrigger label={t('searchTeamsPlayers')} initialQuery={value.trim()} />
+          )}
+        </div>
       </div>
 
-      {searchOpen && <SearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />}
+      <div key={pathname} className="competition-rail-block" hidden={!!query}>
+        {groups.map((group) => {
+          const Icon = categoryIcons[group.id];
+          return (
+            <details
+              key={group.id}
+              name={`${id}-groups`}
+              open={group.id === initialGroup}
+              data-rail-category={group.id}
+              data-active-category={group.id === currentGroup?.id || undefined}
+            >
+              <summary className="competition-rail-summary">
+                <Icon className="competition-rail-icon" aria-hidden="true" />
+                <span>{group.label}</span>
+                <ChevronDown className="competition-rail-chevron" aria-hidden="true" />
+              </summary>
+              <div className="competition-rail-branches">
+                {group.sections.map((section) => (
+                  <RailSectionLinks
+                    key={section.id ?? group.id}
+                    section={section}
+                    path={query ? '' : pathname}
+                  />
+                ))}
+                {group.href && (
+                  <IntentLink
+                    className="competition-rail-row competition-rail-all"
+                    href={group.href}
+                    aria-current={
+                      !query && pathname === normalisePath(group.href) ? 'page' : undefined
+                    }
+                    data-rail-all
+                  >
+                    <ArrowRight className="competition-rail-icon" aria-hidden="true" />
+                    <span>{group.allLabel}</span>
+                  </IntentLink>
+                )}
+              </div>
+            </details>
+          );
+        })}
+      </div>
     </nav>
   );
 }

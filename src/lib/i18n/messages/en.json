@@ -147,7 +147,7 @@
   "mobileTabBar": {
     "matches": "Matches",
     "home": "Home",
-    "wc26": "WC26",
+    "browse": "Browse",
     "search": "Search",
     "favorites": "Favorites",
     "settings": "Settings",
@@ -795,8 +795,8 @@
     "viewMore": "View more",
     "showFewer": "Show fewer",
     "noFixturesOnDay": "No league fixtures on the selected day.",
-    "pinCompetition": "Pin {name}",
-    "unpinCompetition": "Unpin {name}",
+    "addCompetitionFavourite": "Add {name} to favourites",
+    "removeCompetitionFavourite": "Remove {name} from favourites",
     "starFixture": "Save {match}",
     "unstarFixture": "Remove {match} from saved matches",
     "allStats": "All stats",
@@ -1120,9 +1120,31 @@
   },
   "matchCentre": {
     "rail": {
+      "navigation": "Football navigation",
+      "search": "Search competitions, countries and football pages",
+      "searchPlaceholder": "Search football",
+      "searchTeamsPlayers": "Search teams and players",
+      "noResults": "No results",
+      "resultCount": "{count, plural, one {# result} other {# results}}",
+      "subgroup": {
+        "domesticCups": "Domestic cups",
+        "clubCups": "Continental club cups"
+      },
+      "hubs": {
+        "botolaFixtures": "Botola Pro fixtures",
+        "botolaCalendar": "Botola Pro 2026/27 calendar"
+      },
+      "all": {
+        "leagues": "All leagues",
+        "cups": "All cups",
+        "tournaments": "All tournaments",
+        "countries": "All countries",
+        "qualifiers": "All qualifiers",
+        "other": "All other competitions"
+      },
       "overall": "Home",
       "favourites": "Favourites",
-      "pinned": "Pinned competitions",
+      "noFavourites": "No saved competitions",
       "popular": "Popular competitions",
       "showMore": "Show {n} more",
       "showFewer": "Show fewer",
@@ -1176,7 +1198,9 @@
         "leagues": "Leagues",
         "cups": "Cups",
         "tournaments": "Tournaments",
+        "countries": "Countries",
         "qualifiers": "Qualifiers",
+        "footballHubs": "Botola guides",
         "other": "Other"
       }
     },

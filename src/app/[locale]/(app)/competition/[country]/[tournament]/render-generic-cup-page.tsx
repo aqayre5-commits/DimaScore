@@ -42,7 +42,6 @@ import { LeagueStandingsTab } from '@/components/league/LeagueStandingsTab';
 import { GenericGroupStandings } from '@/components/tournament/GenericGroupStandings';
 import { LeagueRightRail } from '@/components/league/LeagueRightRail';
 import { LeagueRightRailCard } from '@/components/league/LeagueRightRailCard';
-import { LeagueLeftRail } from '@/components/league/LeagueLeftRail';
 import { getLeagueCountryName } from '@/lib/constants/league-content';
 import { teamLabel } from '@/lib/i18n/localized-names';
 import { arabicCompetitionName } from '@/lib/i18n/localized-names';
@@ -91,7 +90,6 @@ export async function renderGenericCupPage(
   rawLocale: string,
   rawCountry: string,
   seasonParam?: string,
-  competitionLogos?: Record<number, string | null>,
 ) {
   const tBc = await getTranslations({ locale: rawLocale, namespace: 'breadcrumb' });
   const tL = await getTranslations({ locale: rawLocale, namespace: 'leaguePage' });
@@ -275,13 +273,6 @@ export async function renderGenericCupPage(
             matchesCount={mainFixturesCount}
           />
         }
-        leftRail={
-          <LeagueLeftRail
-            locale={locale}
-            activeCompetitionId={competition.id}
-            competitionLogos={competitionLogos}
-          />
-        }
         center={<CenterTabs tabs={tabs} />}
         rightRailTop={
           genericFeaturedMatches.length > 0 ? (
@@ -294,26 +285,25 @@ export async function renderGenericCupPage(
           ) : undefined
         }
         rightRail={
-          <LeagueRightRail
-            competitionName={competitionName}
-            coverage={coverage}
-            topScorers={topScorers.slice(0, 3)}
-            topAssists={topAssists.slice(0, 3)}
-            locale={locale}
-          />
+          <>
+            {genericFeaturedMatches.length > 1 && (
+              <LeagueRightRailCard
+                featuredMatches={genericFeaturedMatches.slice(1)}
+                locale={locale}
+                competitionName={competitionName}
+              />
+            )}
+            <LeagueRightRail
+              competitionName={competitionName}
+              coverage={coverage}
+              topScorers={topScorers.slice(0, 3)}
+              topAssists={topAssists.slice(0, 3)}
+              locale={locale}
+            />
+          </>
         }
         belowCenter={
           <>
-            {/* Mobile-only: surface the right-rail featured matches (hidden xl:block rail). */}
-            {genericFeaturedMatches.length > 0 && (
-              <div className="lg:hidden">
-                <LeagueRightRailCard
-                  featuredMatches={genericFeaturedMatches}
-                  locale={locale}
-                  competitionName={competitionName}
-                />
-              </div>
-            )}
             <LeagueAboutCard competition={competition} seasonYear={seasonYear} locale={locale} />
             {coverage?.injuries && <InjuriesTab injuries={cupInjuries} />}
             <RelatedCompetitions

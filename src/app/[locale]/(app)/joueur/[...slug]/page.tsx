@@ -206,26 +206,15 @@ export default async function PlayerPage({ params }: PageProps) {
             <FeaturedMatchCard fixture={upcomingFixture} locale={typedLocale} />
           ) : undefined
         }
-        leftRail={
-          <div className="space-y-4">
-            <PlayerInfoCard player={player} locale={typedLocale} />
-          </div>
-        }
         center={<CenterTabs tabs={tabs} />}
         rightRail={
           <div className="space-y-4">
+            <PlayerInfoCard player={player} locale={typedLocale} />
             <PlayerTransfers transfers={transfers} locale={typedLocale} />
           </div>
         }
         belowCenter={
           <div className="mt-6 space-y-6">
-            {/* Mobile-only: surface the right-rail (next match + transfers), hidden xl:block. */}
-            <div className="space-y-4 lg:hidden">
-              {upcomingFixture && (
-                <FeaturedMatchCard fixture={upcomingFixture} locale={typedLocale} />
-              )}
-              <PlayerTransfers transfers={transfers} locale={typedLocale} />
-            </div>
             <PlayerMediaSection playerId={player.id} locale={typedLocale} />
           </div>
         }

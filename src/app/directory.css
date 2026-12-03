@@ -15,4 +15,5 @@
 @source "../components/providers";
 @source "../components/ui";
 @source "../components/shared";
-@source "../components/league/LeagueLeftRail.tsx";
+@source "../components/match/centre/CompetitionRail.tsx";
+@source "../components/match/centre/CompetitionSheet.tsx";

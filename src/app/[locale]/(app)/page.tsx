@@ -13,14 +13,13 @@ import { getCurrentSeasonYear } from '@/lib/db/queries/league';
 import { getHomeWindowFixtures } from '@/lib/db/queries/home-page';
 import { getHomeFeaturedSnapshot } from '@/lib/home/editorial';
 import { directoryEntries, POPULAR_ORDER } from '@/lib/constants/competition-directory';
+import { resolveCompetitionLogo } from '@/lib/constants/competition-logos';
 import { getLeagueCountryName } from '@/lib/constants/league-content';
 import { competitionDisplayName } from '@/lib/competitions/display-name';
+import { getCachedCompetitionDirectoryLogos } from '@/components/match/centre/rail-props';
 import { toSiteDateKey } from '@/lib/utils/date';
 import { shiftDayKey, homeDayKey, type HomeFixture } from '@/lib/home/model';
 import type { TeamSnapshot } from '@/lib/db/queries-hydrate';
-import { CompetitionRail } from '@/components/match/centre/CompetitionRail';
-import { getRailProps } from '@/components/match/centre/rail-props';
-import { NavCompetitionRegister } from '@/components/chrome/NavCompetitionRegister';
 import { mcFont } from '@/components/match/centre/font';
 import {
   HomePage as HomeView,
@@ -170,10 +169,9 @@ async function HomeContent({ params }: PageProps) {
   const locale = requireLocale((await params).locale);
   setRequestLocale(locale);
   const typedLocale: Locale = locale;
-  const [win, featured, nav, t, tHome, tMenu, tMatch, tLeague] = await Promise.all([
+  const [win, featured, t, tHome, tMenu, tMatch, tLeague] = await Promise.all([
     getCachedHomeWindow(),
     getInitialFeatured(),
-    getRailProps(typedLocale, -1),
     getTranslations({ locale, namespace: 'homepage' }),
     getTranslations({ locale, namespace: 'home' }),
     getTranslations({ locale, namespace: 'megaMenu' }),
@@ -219,78 +217,78 @@ async function HomeContent({ params }: PageProps) {
   const leagueSeasons = Object.fromEntries(
     leagueIds.filter((id) => seasons[id] != null).map((id) => [id, seasons[id]]),
   );
-  const tables = await getCachedStandings(leagueIds, leagueSeasons);
-  const railLogo = new Map(nav.rail.all.map((e) => [e.id, e.logo]));
+  const [tables, directoryLogos] = await Promise.all([
+    getCachedStandings(leagueIds, leagueSeasons),
+    getCachedCompetitionDirectoryLogos().catch(() => []),
+  ]);
+  const marks = new Map(directoryLogos.map((row) => [row.id, row]));
   const standings: HomeStandingsOption[] = tables.flatMap(({ id, season, rows }) => {
     const entry = directory.get(id);
     if (!entry) return [];
+    const mark = marks.get(id);
     return [
       {
         id,
         season,
         label: tMenu.has(entry.labelKey) ? tMenu(entry.labelKey) : String(id),
         href: `${entry.href}#${STANDINGS_HASH[typedLocale]}`,
-        logo: railLogo.get(id) ?? compRows.get(id)?.logoUrl ?? null,
+        logo: resolveCompetitionLogo(
+          id,
+          mark?.logo ?? compRows.get(id)?.logoUrl ?? null,
+          mark?.status,
+        ),
         rows: rows.map((r) => ({ ...r, team: slimTeam(r.team, typedLocale) })),
       },
     ];
   });
 
   const dayKeys = [-1, 0, 1].map((n) => shiftDayKey(win.todayKey, n));
-  const overall = nav.rail.labels.overall;
-  const rail = { ...nav.rail, overallCurrent: true };
 
   return (
     <>
-      <NavCompetitionRegister current={{ id: -1, label: overall, short: overall }} rail={rail} />
       <div className={`mc ${mcFont.variable}`}>
-        <div className="shell">
-          <aside className="rail">
-            <CompetitionRail {...rail} />
-          </aside>
-          <div className="mc-mainarea">
-            <HomeView
-              locale={typedLocale}
-              todayKey={win.todayKey}
-              now={win.now}
-              dayKeys={dayKeys}
-              fixtures={fixtures}
-              competitions={competitions}
-              editorialOrder={[...POPULAR_ORDER]}
-              standings={standings}
-              featured={featured}
-              labels={{
-                heading: t('pageHeading'),
-                featuredMatch: tLeague('featuredMatch'),
-                comingUp: tHome('comingUp'),
-                todaysMatches: tHome('todaysMatches'),
-                chooseDay: tHome('chooseDay'),
-                all: tHome('all'),
-                live: tHome('live'),
-                upcoming: tHome('upcoming'),
-                finished: tHome('finished'),
-                liveStandings: tHome('liveStandings'),
-                chooseLeague: tHome('chooseLeague'),
-                playerStats: {
-                  heading: tHome('playerStats'),
-                  chooseStat: tHome('chooseStat'),
-                  loading: tHome('loadingStats'),
-                  error: tHome('statsError'),
-                  retry: tHome('retryStats'),
-                },
-                matchCentre: tHome('matchCentre'),
-                today: t('today'),
-                yesterday: t('yesterday'),
-                tomorrow: t('tomorrow'),
-                liveTag: tMatch('live'),
-                halfTime: tMatch('halfTime'),
-                fullTime: tMatch('fullTime'),
-                noMatchesDay: tHome('noMatchesDay'),
-                noMatchesFilter: tHome('noMatchesFilter'),
-                showAll: tHome('showAll'),
-              }}
-            />
-          </div>
+        <div className="mc-mainarea">
+          <HomeView
+            locale={typedLocale}
+            todayKey={win.todayKey}
+            now={win.now}
+            dayKeys={dayKeys}
+            fixtures={fixtures}
+            competitions={competitions}
+            editorialOrder={[...POPULAR_ORDER]}
+            standings={standings}
+            featured={featured}
+            labels={{
+              heading: t('pageHeading'),
+              featuredMatch: tLeague('featuredMatch'),
+              comingUp: tHome('comingUp'),
+              todaysMatches: tHome('todaysMatches'),
+              chooseDay: tHome('chooseDay'),
+              all: tHome('all'),
+              live: tHome('live'),
+              upcoming: tHome('upcoming'),
+              finished: tHome('finished'),
+              liveStandings: tHome('liveStandings'),
+              chooseLeague: tHome('chooseLeague'),
+              playerStats: {
+                heading: tHome('playerStats'),
+                chooseStat: tHome('chooseStat'),
+                loading: tHome('loadingStats'),
+                error: tHome('statsError'),
+                retry: tHome('retryStats'),
+              },
+              matchCentre: tHome('matchCentre'),
+              today: t('today'),
+              yesterday: t('yesterday'),
+              tomorrow: t('tomorrow'),
+              liveTag: tMatch('live'),
+              halfTime: tMatch('halfTime'),
+              fullTime: tMatch('fullTime'),
+              noMatchesDay: tHome('noMatchesDay'),
+              noMatchesFilter: tHome('noMatchesFilter'),
+              showAll: tHome('showAll'),
+            }}
+          />
         </div>
       </div>
     </>

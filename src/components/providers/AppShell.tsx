@@ -7,10 +7,28 @@ import { TodaysMatchLinks } from '@/components/chrome/TodaysMatchLinks';
 import { MobileBottomTabBar } from '@/components/chrome/MobileBottomTabBar';
 import { QueryProvider } from '@/components/providers/QueryProvider';
 import { VisibilityRefresh } from '@/components/providers/VisibilityRefresh';
+import {
+  CompetitionRail,
+  type CompetitionRailProps,
+} from '@/components/match/centre/CompetitionRail';
+import { getRailProps } from '@/components/match/centre/rail-props';
+import { mcFont } from '@/components/match/centre/font';
 import type { Locale } from '@/lib/i18n/config';
+import './site-shell.css';
 
-export async function AppShell({ children, locale }: { children: React.ReactNode; locale: Locale }) {
+async function SiteRail({ data }: { data: Promise<CompetitionRailProps> }) {
+  return <CompetitionRail {...await data} />;
+}
+
+export async function AppShell({
+  children,
+  locale,
+}: {
+  children: React.ReactNode;
+  locale: Locale;
+}) {
   const t = await getTranslations({ locale, namespace: 'chrome' });
+  const rail = getRailProps(locale);
 
   return (
     <QueryProvider>
@@ -36,12 +54,21 @@ export async function AppShell({ children, locale }: { children: React.ReactNode
           view and being pushed down when the page body streams in (home CLS was 0.89, footer).
           Short static pages (StaticPage, FAQ) mark their root with data-fit-content and opt out,
           so they don't get a screen of blank space above the footer. */}
-      <main
-        id="main"
-        className="min-h-[calc(100svh-88px)] min-w-0 flex-1 has-[[data-fit-content]]:min-h-0"
-      >
-        {children}
-      </main>
+      <div className={`ds-public-shell ${mcFont.variable}`}>
+        <aside className="ds-site-rail" data-site-rail>
+          <div className="ds-site-rail-scroll">
+            <Suspense fallback={null}>
+              <SiteRail data={rail} />
+            </Suspense>
+          </div>
+        </aside>
+        <main
+          id="main"
+          className="ds-public-main min-h-[calc(100svh-88px)] min-w-0 has-[[data-fit-content]]:min-h-0"
+        >
+          {children}
+        </main>
+      </div>
       <Suspense>
         <TodaysMatchLinks locale={locale} />
       </Suspense>
@@ -49,7 +76,7 @@ export async function AppShell({ children, locale }: { children: React.ReactNode
           static shell instead of as one more streamed boundary competing with the page body. */}
       <Footer />
       <Suspense>
-        <MobileBottomTabBar />
+        <MobileBottomTabBar rail={rail} />
       </Suspense>
     </QueryProvider>
   );

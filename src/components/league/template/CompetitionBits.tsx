@@ -151,7 +151,6 @@ export function CompetitionIdentity({
   seasonYear,
   availableSeasons,
   currentSeasonYear,
-  locale,
   basePath,
   seasonLinks,
 }: {
@@ -175,7 +174,7 @@ export function CompetitionIdentity({
   const t = useTranslations('leaguePage');
   const router = useRouter();
   const { followedComps, toggleComp } = useFollows();
-  const pinned = followedComps.has(competitionId);
+  const isFavourite = followedComps.has(competitionId);
   const sorted = [...availableSeasons].sort((a, b) => b.year - a.year);
   const shown = (() => {
     const top = sorted.slice(0, 8);
@@ -237,8 +236,10 @@ export function CompetitionIdentity({
       <button
         type="button"
         className="pl-pin"
-        aria-pressed={pinned}
-        aria-label={pinned ? t('unpinCompetition', { name }) : t('pinCompetition', { name })}
+        aria-pressed={isFavourite}
+        aria-label={t(isFavourite ? 'removeCompetitionFavourite' : 'addCompetitionFavourite', {
+          name,
+        })}
         onClick={() => toggleComp(competitionId)}
       >
         <StarIcon />

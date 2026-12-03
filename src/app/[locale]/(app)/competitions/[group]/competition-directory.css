@@ -1,0 +1,74 @@
+.ds-competition-directory {
+  padding: 20px 14px 28px;
+  color: var(--text-primary);
+  font-family: var(--mc-font), Arial, sans-serif;
+}
+
+[lang='ar'] .ds-competition-directory {
+  font-family: var(--font-arabic-faces), var(--mc-font), Arial, sans-serif;
+}
+
+.ds-competition-directory h1 {
+  margin-block: 0 18px;
+  font-size: clamp(24px, 2.4vi, 34px);
+  font-weight: 720;
+  line-height: 1.2;
+}
+
+.ds-competition-directory h2 {
+  margin-block: 0 9px;
+  font-size: 18px;
+  font-weight: 660;
+}
+
+.ds-competition-directory section + section {
+  margin-block-start: 22px;
+}
+
+.ds-competition-directory ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.ds-competition-directory-link {
+  display: grid;
+  grid-template-columns: 25px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  block-size: 100%;
+  min-block-size: 52px;
+  padding: 8px 11px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  font-weight: 620;
+  overflow-wrap: anywhere;
+}
+
+.ds-competition-directory-link:hover {
+  background: var(--bg-surface);
+}
+
+.ds-competition-directory-link:focus-visible {
+  outline: 2px solid var(--accent-green);
+  outline-offset: 2px;
+}
+
+.ds-competition-directory-link small {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 450;
+}
+
+[dir='rtl'] .ds-competition-directory-link > svg:last-child {
+  transform: scaleX(-1);
+}
+
+@media (min-width: 768px) {
+  .ds-competition-directory {
+    padding-inline: 0;
+  }
+}

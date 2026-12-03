@@ -4,11 +4,13 @@ import { useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { Settings } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { cn } from '@/lib/utils';
 
-const loadSettings = () => import('./SettingsSheetPanel').then((module) => module.SettingsSheetPanel);
+const loadSettings = () =>
+  import('./SettingsSheetPanel').then((module) => module.SettingsSheetPanel);
 const SettingsPanel = dynamic(loadSettings, { ssr: false });
 
-export function SettingsSheet() {
+export function SettingsSheet({ className }: { className: string }) {
   const t = useTranslations('mobileTabBar');
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [opened, setOpened] = useState(false);
@@ -27,7 +29,7 @@ export function SettingsSheet() {
         data-slot="sheet-trigger"
         aria-haspopup="dialog"
         aria-expanded={open}
-        className="flex flex-col items-center gap-0.5 px-3 py-1 text-text-tertiary"
+        className={cn(className, 'text-text-tertiary')}
         onFocus={warmSettings}
         onPointerEnter={(event) => {
           if (event.pointerType === 'mouse') warmSettings();

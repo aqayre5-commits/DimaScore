@@ -147,7 +147,7 @@
   "mobileTabBar": {
     "matches": "Matchs",
     "home": "Accueil",
-    "wc26": "CM26",
+    "browse": "Explorer",
     "search": "Recherche",
     "favorites": "Favoris",
     "settings": "Paramètres",
@@ -795,8 +795,8 @@
     "viewMore": "Voir plus",
     "showFewer": "Réduire",
     "noFixturesOnDay": "Aucun match de championnat ce jour-là.",
-    "pinCompetition": "Épingler {name}",
-    "unpinCompetition": "Désépingler {name}",
+    "addCompetitionFavourite": "Ajouter {name} aux favoris",
+    "removeCompetitionFavourite": "Retirer {name} des favoris",
     "starFixture": "Enregistrer {match}",
     "unstarFixture": "Retirer {match} des matchs enregistrés",
     "allStats": "Toutes les stats",
@@ -1120,9 +1120,31 @@
   },
   "matchCentre": {
     "rail": {
+      "navigation": "Navigation football",
+      "search": "Rechercher une compétition, un pays ou une page de football",
+      "searchPlaceholder": "Rechercher",
+      "searchTeamsPlayers": "Rechercher des équipes et joueurs",
+      "noResults": "Aucun résultat",
+      "resultCount": "{count, plural, one {# résultat} other {# résultats}}",
+      "subgroup": {
+        "domesticCups": "Coupes nationales",
+        "clubCups": "Coupes continentales de clubs"
+      },
+      "hubs": {
+        "botolaFixtures": "Matchs de Botola Pro",
+        "botolaCalendar": "Calendrier Botola Pro 2026/27"
+      },
+      "all": {
+        "leagues": "Tous les championnats",
+        "cups": "Toutes les coupes",
+        "tournaments": "Tous les tournois",
+        "countries": "Tous les pays",
+        "qualifiers": "Toutes les qualifications",
+        "other": "Toutes les autres compétitions"
+      },
       "overall": "Accueil",
       "favourites": "Favoris",
-      "pinned": "Compétitions épinglées",
+      "noFavourites": "Aucune compétition enregistrée",
       "popular": "Compétitions populaires",
       "showMore": "Afficher {n} de plus",
       "showFewer": "Afficher moins",
@@ -1176,7 +1198,9 @@
         "leagues": "Championnats",
         "cups": "Coupes",
         "tournaments": "Tournois",
+        "countries": "Pays",
         "qualifiers": "Qualifications",
+        "footballHubs": "Guides Botola",
         "other": "Autres"
       }
     },

@@ -236,13 +236,13 @@ main:has(.country-directory) { background: #11221b; }
 .country-feature-placeholder { min-block-size: 244px; }
 [dir='rtl'] .country-directory :is(h1, h2) { letter-spacing: normal; }
 
-@media (max-width: 900px) {
+@container public-content (max-width: 900px) {
   .country-directory { padding-inline: 22px; }
   .country-follow { inset-inline-end: 22px; }
   .country-layout { gap: 22px; }
 }
 
-@media (max-width: 700px) {
+@container public-content (max-width: 700px) {
   .country-directory { padding-inline: 14px; }
   .country-identity { gap: 10px; min-block-size: 70px; padding: 5px 0 15px; padding-inline-end: 87px; }
   .country-identity p { margin-block-start: 3px; font-size: 12px; }
@@ -264,7 +264,7 @@ main:has(.country-directory) { background: #11221b; }
   .country-squad-flag { inline-size: 19px; block-size: 14px; }
 }
 
-@media (max-width: 357px) {
+@container public-content (max-width: 357px) {
   .country-directory { padding-inline: 10px; }
   .country-follow { inset-inline-end: 10px; }
   .country-identity { gap: 8px; }
@@ -279,7 +279,74 @@ main:has(.country-directory) { background: #11221b; }
   display: grid;
   gap: 9px;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-  padding-block: 0 32px;
+}
+
+.country-index-identity { padding-inline-end: 0; }
+.country-index-tabs { grid-template-columns: repeat(2, max-content); }
+.country-index-content { padding-block: 16px 32px; }
+
+@container public-content (max-width: 700px) {
+  .country-index-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.country-ranking-filter {
+  padding: 10px;
+  border-block-end: 1px solid var(--rule);
+}
+
+.country-ranking-filter input {
+  inline-size: min(100%, 20rem);
+  min-block-size: 44px;
+  padding-inline: 10px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.country-ranking-filter input::placeholder { color: var(--muted); opacity: 1; }
+.country-ranking-empty { padding: 20px 12px; color: var(--muted); text-align: center; }
+
+.country-ranking-table {
+  inline-size: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.country-ranking-table :is(th, td) {
+  min-inline-size: 0;
+  padding: 9px 6px;
+  border-block-end: 1px solid var(--rule);
+}
+
+.country-ranking-table th {
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+  text-align: start;
+}
+
+.country-ranking-table :is(th, td):first-child {
+  inline-size: 4rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+.country-ranking-table :is(th, td):last-child {
+  inline-size: 5.75rem;
+  text-align: end;
+  padding-inline-end: 12px;
+}
+
+.country-ranking-table td:is(:first-child, :last-child) { font-variant-numeric: tabular-nums; }
+.country-ranking-table td:last-child { font-weight: 650; }
+.country-ranking-table tbody tr:last-child td { border-block-end: 0; }
+
+.country-ranking-country {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  overflow-wrap: anywhere;
 }
 
 .country-directory-row[data-has-page='false'] {
@@ -444,7 +511,7 @@ main:has(.country-directory) { background: #11221b; }
   outline-offset: 2px;
 }
 
-@media (max-width: 700px) {
+@container public-content (max-width: 700px) {
   .country-match-card {
     grid-template-columns: minmax(47px, 17%) minmax(0, 1fr) 13px;
     gap: 7px;

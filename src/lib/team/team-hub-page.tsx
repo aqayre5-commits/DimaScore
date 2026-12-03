@@ -17,9 +17,6 @@ import { getTeamDisplayName } from '@/lib/utils/team-name';
 import { loadTeamHub, type TeamHubData } from '@/lib/team/load-team-hub';
 import { hubPath, type HubKind, type HubTab } from '@/lib/team/hub-paths';
 import { TeamHub } from '@/components/team-hub/TeamHub';
-import { CompetitionRail } from '@/components/match/centre/CompetitionRail';
-import { getRailProps } from '@/components/match/centre/rail-props';
-import { NavCompetitionRegister } from '@/components/chrome/NavCompetitionRegister';
 import { mcFont } from '@/components/match/centre/font';
 import '@/components/match/centre/match-centre.css';
 
@@ -130,8 +127,6 @@ export async function TeamHubPage({
   if (team.slug !== teamSlug || route.kind !== kind)
     permanentRedirect(hubPath(typedLocale, kind, team.slug, tabNow));
   const tabPaths = tabPathsOf(typedLocale, kind, data);
-  const railId = data.primaryCompetitionId ?? data.competitions[0]?.id ?? 0;
-  const { rail, current } = await getRailProps(typedLocale, railId);
 
   const breadcrumbs: BreadcrumbSegment[] = [{ label: tBc('football'), href: `/${locale}` }];
   const crumbComp =
@@ -162,15 +157,9 @@ export async function TeamHubPage({
           buildBreadcrumbList(breadcrumbs, pageUrl, baseUrl),
         )}
       />
-      <NavCompetitionRegister current={current} rail={rail} />
       <div className={`mc ${mcFont.variable}`}>
-        <div className="shell">
-          <div className="rail">
-            <CompetitionRail {...rail} />
-          </div>
-          <div className="mc-mainarea">
-            <TeamHub data={data} locale={typedLocale} initialTab={tabNow} tabPaths={tabPaths} />
-          </div>
+        <div className="mc-mainarea">
+          <TeamHub data={data} locale={typedLocale} initialTab={tabNow} tabPaths={tabPaths} />
         </div>
       </div>
     </>

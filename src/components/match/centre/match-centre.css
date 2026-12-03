@@ -2269,6 +2269,7 @@ html:not([data-theme='light']) .mc .lu-direction {
     max-width: 464px;
   }
   .mc .lu-toolbar {
+    flex-wrap: wrap;
     gap: 6px;
     margin-bottom: 12px;
   }

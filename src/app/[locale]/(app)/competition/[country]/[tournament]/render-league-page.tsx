@@ -43,9 +43,6 @@ import { directoryEntries } from '@/lib/constants/competition-directory';
 import { competitionDisplayName, competitionHeading } from '@/lib/competitions/display-name';
 import { getLeagueIntro, getLeagueCountryName } from '@/lib/constants/league-content';
 import { teamLabel } from '@/lib/i18n/localized-names';
-import { CompetitionRail } from '@/components/match/centre/CompetitionRail';
-import { getRailProps } from '@/components/match/centre/rail-props';
-import { NavCompetitionRegister } from '@/components/chrome/NavCompetitionRegister';
 import { mcFont } from '@/components/match/centre/font';
 import type { BreadcrumbSegment } from '@/components/chrome/SeoBreadcrumb';
 import '@/components/match/centre/match-centre.css';
@@ -166,9 +163,9 @@ export async function renderLeaguePage(
   const requestedYear = seasonParam ? Number(seasonParam) : null;
   const roundMatch = /^(?:round-|matchday-)?(\d+)$/.exec(roundSlug ?? '');
   const requestedRound = roundMatch ? Number(roundMatch[1]) : null;
-  // Independent reads (translation bundles, season snapshot, rail, today key) run together; only the
+  // Independent reads (translation bundles, season snapshot and today key) run together; only the
   // league data below needs the resolved season year. This used to be six awaits in series.
-  const [tBc, tL, tMenu, season, snapshotTime, railProps, homeCardLabels] = await Promise.all([
+  const [tBc, tL, tMenu, season, snapshotTime, homeCardLabels] = await Promise.all([
     getTranslations({ locale: rawLocale, namespace: 'breadcrumb' }),
     getTranslations({ locale: rawLocale, namespace: 'leaguePage' }),
     getTranslations({ locale: rawLocale, namespace: 'megaMenu' }),
@@ -177,7 +174,6 @@ export async function renderLeaguePage(
       requestedYear != null && Number.isFinite(requestedYear) ? requestedYear : null,
     ),
     getSiteTime(),
-    getRailProps(locale, competition.id),
     competition.id === PREMIER_LEAGUE_ID ? getHomeCardLabels(rawLocale) : null,
   ]);
   const todayKey = toSiteDateKey(new Date(snapshotTime));
@@ -228,7 +224,6 @@ export async function renderLeaguePage(
         timeZone: SITE_TZ,
       }).format(new Date(statsMeta.throughAt))
     : null;
-  const { rail, current: railCurrent } = railProps;
 
   const competitionName = competitionDisplayName(
     competition.name,
@@ -337,49 +332,43 @@ export async function renderLeaguePage(
           }),
         )}
       />
-      <NavCompetitionRegister current={railCurrent} rail={rail} />
       <div className={`mc ${mcFont.variable}`}>
-        <div className="shell">
-          <aside className="rail">
-            <CompetitionRail {...rail} />
-          </aside>
-          <div className="mc-mainarea">
-            <CompetitionPage
-              locale={locale}
-              competitionId={competition.id}
-              competitionName={competitionName}
-              logoSrc={logoSrc}
-              invertLogo={invertLogo}
-              countryName={countryName}
-              countryFlag={flag}
-              introText={introText}
-              seasonYear={seasonYear}
-              seasonLabel={seasonLabel}
-              availableSeasons={availableSeasons}
-              currentSeasonYear={currentSeasonYear}
-              basePath={basePath}
-              hashes={hashes}
-              fixtures={fixtures}
-              standings={standings}
-              topMatches={topMatches}
-              rounds={rounds}
-              defaultRound={requestedRound ?? currentRound ?? 1}
-              initialTab={requestedRound == null ? 'overview' : 'fixtures'}
-              topScorers={topScorers}
-              topAssists={topAssists}
-              topCards={topCards}
-              clubs={clubs}
-              tableCaption={tL('tableCaption', {
-                competition: competitionName,
-                season: seasonLabel,
-              })}
-              todayKey={todayKey}
-              homeCards={homeCards}
-              statsPlayerCount={statsMeta.playerCount}
-              statsThroughLabel={statsThroughLabel}
-              matchweek={matchweek}
-            />
-          </div>
+        <div className="mc-mainarea">
+          <CompetitionPage
+            locale={locale}
+            competitionId={competition.id}
+            competitionName={competitionName}
+            logoSrc={logoSrc}
+            invertLogo={invertLogo}
+            countryName={countryName}
+            countryFlag={flag}
+            introText={introText}
+            seasonYear={seasonYear}
+            seasonLabel={seasonLabel}
+            availableSeasons={availableSeasons}
+            currentSeasonYear={currentSeasonYear}
+            basePath={basePath}
+            hashes={hashes}
+            fixtures={fixtures}
+            standings={standings}
+            topMatches={topMatches}
+            rounds={rounds}
+            defaultRound={requestedRound ?? currentRound ?? 1}
+            initialTab={requestedRound == null ? 'overview' : 'fixtures'}
+            topScorers={topScorers}
+            topAssists={topAssists}
+            topCards={topCards}
+            clubs={clubs}
+            tableCaption={tL('tableCaption', {
+              competition: competitionName,
+              season: seasonLabel,
+            })}
+            todayKey={todayKey}
+            homeCards={homeCards}
+            statsPlayerCount={statsMeta.playerCount}
+            statsThroughLabel={statsThroughLabel}
+            matchweek={matchweek}
+          />
         </div>
       </div>
     </>

@@ -41,9 +41,6 @@ import { competitionDisplayName, competitionHeading } from '@/lib/competitions/d
 import { getLeagueCountryName } from '@/lib/constants/league-content';
 import { teamLabel } from '@/lib/i18n/localized-names';
 import { localizeRound } from '@/lib/i18n/feed-labels';
-import { CompetitionRail } from '@/components/match/centre/CompetitionRail';
-import { getRailProps } from '@/components/match/centre/rail-props';
-import { NavCompetitionRegister } from '@/components/chrome/NavCompetitionRegister';
 import { mcFont } from '@/components/match/centre/font';
 import type { BreadcrumbSegment } from '@/components/chrome/SeoBreadcrumb';
 import '@/components/match/centre/match-centre.css';
@@ -117,7 +114,7 @@ export async function renderDomesticCupPage(
   const requestedYear = seasonParam ? Number(seasonParam) : null;
   // Independent reads run together (was ten awaits in series across this renderer); only the cup
   // data below needs the resolved season year.
-  const [tBc, tL, tMenu, tCup, season, todayKey, railProps] = await Promise.all([
+  const [tBc, tL, tMenu, tCup, season, todayKey] = await Promise.all([
     getTranslations({ locale: rawLocale, namespace: 'breadcrumb' }),
     getTranslations({ locale: rawLocale, namespace: 'leaguePage' }),
     getTranslations({ locale: rawLocale, namespace: 'megaMenu' }),
@@ -128,7 +125,6 @@ export async function renderDomesticCupPage(
       GROUP_STAGE_TEMPLATE_IDS.has(competition.id),
     ),
     getSiteTodayKey(),
-    getRailProps(locale, competition.id),
   ]);
   const { seasonYear, seasons: availableSeasons, currentSeasonYear } = season;
 
@@ -190,8 +186,6 @@ export async function renderDomesticCupPage(
 
   const hideStats =
     topScorers.length + topAssists.length + topCards.length === 0 && !statsMeta.playerCount;
-
-  const { rail, current: railCurrent } = railProps;
 
   const seasonLabel = SINGLE_YEAR_EDITION_IDS.has(competition.id)
     ? editionYearLabel(competition.id, seasonYear)
@@ -272,47 +266,41 @@ export async function renderDomesticCupPage(
           }),
         )}
       />
-      <NavCompetitionRegister current={railCurrent} rail={rail} />
       <div className={`mc ${mcFont.variable}`}>
-        <div className="shell">
-          <div className="rail">
-            <CompetitionRail {...rail} />
-          </div>
-          <div className="mc-mainarea">
-            <DomesticCupPage
-              locale={locale}
-              competitionId={competition.id}
-              competitionName={competitionName}
-              logoSrc={logoSrc}
-              invertLogo={invertLogo}
-              countryName={countryName}
-              countryFlag={flag}
-              seasonYear={seasonYear}
-              seasonLabel={seasonLabel}
-              availableSeasons={availableSeasons}
-              currentSeasonYear={currentSeasonYear}
-              basePath={basePath}
-              editionPath={editionPath}
-              seasonLinks={seasonLinks}
-              bracketHref={bracketHref}
-              initialBracket={bracket}
-              hashes={hashes}
-              fixtures={fixtures}
-              rounds={rounds}
-              topScorers={topScorers}
-              topAssists={topAssists}
-              topCards={topCards}
-              clubs={clubs}
-              todayKey={todayKey}
-              statsPlayerCount={statsMeta.playerCount}
-              statsThroughLabel={statsThroughLabel}
-              statsFromLabel={hideStats ? null : statsFromLabel}
-              hideStats={hideStats}
-              initialRoundSlug={initialRoundSlug ?? null}
-              leaguePhase={phaseFormat ? { standings, zones: phaseFormat.zones } : null}
-              groupStage={groupMode ? { standings, format: editionFormat } : null}
-            />
-          </div>
+        <div className="mc-mainarea">
+          <DomesticCupPage
+            locale={locale}
+            competitionId={competition.id}
+            competitionName={competitionName}
+            logoSrc={logoSrc}
+            invertLogo={invertLogo}
+            countryName={countryName}
+            countryFlag={flag}
+            seasonYear={seasonYear}
+            seasonLabel={seasonLabel}
+            availableSeasons={availableSeasons}
+            currentSeasonYear={currentSeasonYear}
+            basePath={basePath}
+            editionPath={editionPath}
+            seasonLinks={seasonLinks}
+            bracketHref={bracketHref}
+            initialBracket={bracket}
+            hashes={hashes}
+            fixtures={fixtures}
+            rounds={rounds}
+            topScorers={topScorers}
+            topAssists={topAssists}
+            topCards={topCards}
+            clubs={clubs}
+            todayKey={todayKey}
+            statsPlayerCount={statsMeta.playerCount}
+            statsThroughLabel={statsThroughLabel}
+            statsFromLabel={hideStats ? null : statsFromLabel}
+            hideStats={hideStats}
+            initialRoundSlug={initialRoundSlug ?? null}
+            leaguePhase={phaseFormat ? { standings, zones: phaseFormat.zones } : null}
+            groupStage={groupMode ? { standings, format: editionFormat } : null}
+          />
         </div>
       </div>
     </>

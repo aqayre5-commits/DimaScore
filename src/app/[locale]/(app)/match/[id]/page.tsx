@@ -45,9 +45,6 @@ import { localizeRound } from '@/lib/i18n/feed-labels';
 import { MatchLiveUpdater } from '@/components/match/MatchLiveUpdater';
 import { MatchCentre } from '@/components/match/centre/MatchCentre';
 import { MatchBoard } from '@/components/match/centre/MatchBoard';
-import { CompetitionRail } from '@/components/match/centre/CompetitionRail';
-import { getRailProps } from '@/components/match/centre/rail-props';
-import { NavCompetitionRegister } from '@/components/chrome/NavCompetitionRegister';
 import { mcFont } from '@/components/match/centre/font';
 import type { McMatch, McTable, McTeam, McUpcoming } from '@/components/match/centre/types';
 import '@/components/match/centre/match-centre.css';
@@ -136,16 +133,6 @@ async function getCachedPanels(
       : null,
     teamStats,
   };
-}
-
-async function MatchRail({ locale, competitionId }: { locale: Locale; competitionId: number }) {
-  const { rail, current } = await getRailProps(locale, competitionId);
-  return (
-    <>
-      <NavCompetitionRegister current={current} rail={rail} />
-      <CompetitionRail {...rail} />
-    </>
-  );
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
@@ -394,20 +381,13 @@ export default async function MatchDetailPage({ params }: PageProps) {
         data-edge-status={match.statusCode}
         data-edge-ko={Math.floor(match.kickoffAt.getTime() / 1000)}
       >
-        <div className="shell">
-          <aside className="rail">
-            <Suspense fallback={null}>
-              <MatchRail locale={typedLocale} competitionId={match.competition.id} />
-            </Suspense>
-          </aside>
-          <div className="mc-mainarea">
-            <div className="mc-page">
-              <MatchBoard match={view} />
-            </div>
-            <Suspense fallback={null}>
-              <MatchPanels match={view} />
-            </Suspense>
+        <div className="mc-mainarea">
+          <div className="mc-page">
+            <MatchBoard match={view} />
           </div>
+          <Suspense fallback={null}>
+            <MatchPanels match={view} />
+          </Suspense>
         </div>
       </div>
     </>

@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
+import { CountriesDirectoryHeader } from '@/components/directory/CountriesDirectoryHeader';
 import type { DirectoryPageParams } from '@/components/directory/CountryDirectoryPage';
 import { directoryIndexMetadata } from '@/lib/seo/country-directory-metadata';
 import { DirectoryFlag } from '@/components/directory/DirectoryFlag';
@@ -25,8 +26,17 @@ async function CountryList({ locale }: { locale: Locale }) {
     <ul className="country-index country-list">
       {countries.map((country) => (
         <li className="country-panel" key={country.code}>
-          <Link className="country-directory-row" href={countryDirectoryPath(locale, country.code)} prefetch={false}>
-            <DirectoryFlag country={country} className="country-squad-flag" width={25} height={18} />
+          <Link
+            className="country-directory-row"
+            href={countryDirectoryPath(locale, country.code)}
+            prefetch={false}
+          >
+            <DirectoryFlag
+              country={country}
+              className="country-squad-flag"
+              width={25}
+              height={18}
+            />
             <strong className="country-row-copy">{country.name}</strong>
             <ChevronRight aria-hidden="true" className="country-chevron" />
           </Link>
@@ -38,20 +48,14 @@ async function CountryList({ locale }: { locale: Locale }) {
 
 export default async function CountriesPage({ params }: { params: DirectoryPageParams }) {
   const locale = requireLocale((await params).locale);
-  const t = await getTranslations({ locale, namespace: 'countryDirectory' });
   return (
     <div className="country-directory">
-      <nav aria-label={t('breadcrumb')} className="country-breadcrumb">
-        <Link href={`/${locale}`} prefetch={false}>{t('home')}</Link>
-        <ChevronRight aria-hidden="true" className="country-chevron" />
-        <span aria-current="page">{t('countries')}</span>
-      </nav>
-      <header className="country-identity">
-        <div><h1>{t('countries')}</h1><p>{t('countriesDescription')}</p></div>
-      </header>
-      <Suspense fallback={<div aria-hidden="true" className="country-body-placeholder" />}>
-        <CountryList locale={locale} />
-      </Suspense>
+      <CountriesDirectoryHeader locale={locale} view="countries" />
+      <div className="country-index-content">
+        <Suspense fallback={<div aria-hidden="true" className="country-body-placeholder" />}>
+          <CountryList locale={locale} />
+        </Suspense>
+      </div>
     </div>
   );
 }

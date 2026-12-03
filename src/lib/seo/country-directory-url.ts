@@ -21,9 +21,15 @@ export function countriesDirectoryPath(locale: Locale): string {
   return `/${locale}/countries`;
 }
 
-/** True for the localized index and the canonical country detail routes. */
+export function countryRankingsPath(locale: Locale): string {
+  return `${countriesDirectoryPath(locale)}/rankings`;
+}
+
+/** True for the localized index, rankings and canonical country detail routes. */
 export function isCountryDirectoryPath(pathname: string): boolean {
-  return /^\/(?:en|fr|ar)\/(?:countries|edition\/maroc|country\/(?:[a-z]{2}|gb-(?:eng|sct|wls|nir)))\/?$/.test(pathname);
+  return /^\/(?:en|fr|ar)\/(?:countries(?:\/rankings)?|edition\/maroc|country\/(?:[a-z]{2}|gb-(?:eng|sct|wls|nir)))\/?$/.test(
+    pathname,
+  );
 }
 
 export function countryDirectoryPath(locale: Locale, countryCode: string): string {

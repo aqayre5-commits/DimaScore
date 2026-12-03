@@ -18,11 +18,6 @@ vi.mock('@/hooks/useLiveFixtures', () => ({
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8');
 const PAGE = read('src/app/[locale]/(app)/page.tsx');
-const at = (needle: string) => {
-  const i = PAGE.indexOf(needle);
-  expect(i, `${needle} missing from page.tsx`).toBeGreaterThan(-1);
-  return i;
-};
 
 describe('home page order (DOM order = visual order)', () => {
   const VIEW = read('src/components/home/HomePage.tsx');
@@ -32,9 +27,12 @@ describe('home page order (DOM order = visual order)', () => {
     return i;
   };
 
-  it('renders the redesigned Home (rail, then the Home view), not the old homepage', () => {
+  it('renders the redesigned Home under the shared navigation shell', () => {
     expect(PAGE).not.toMatch(/<HomeFeatured|<HomeMatchTabs|<LeagueLeftRail|<HomeRailWidgets/);
-    expect(at('<CompetitionRail')).toBeLessThan(at('<HomeView'));
+    expect(PAGE).toContain('<HomeView');
+    expect(PAGE).not.toContain('<CompetitionRail');
+    const shell = read('src/components/providers/AppShell.tsx');
+    expect(shell).toMatch(/<aside[^>]*data-site-rail[\s\S]*<SiteRail[^>]*\/>[\s\S]*<main/);
   });
 
   it('reads: H1, featured match, coming up, matches, live standings', () => {

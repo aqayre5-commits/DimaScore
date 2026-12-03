@@ -1,7 +1,7 @@
 /*
  * Competition route skeleton. Lives inside `.mc` / `.pl`, so it uses the same tokens as the page
  * (--light, --line, --card-radius, --competition-header-size, --section, --gutter) and the same
- * `.shell` / `.rail` / `.mc-mainarea` / `.pl-*` geometry from match-centre.css and
+ * `.mc-mainarea` / `.pl-*` geometry from match-centre.css and
  * competition-page.css; this file only adds the placeholder bars.
  */
 .cs .cs-bar {
@@ -24,35 +24,6 @@
   .cs [data-cs] {
     animation: none;
   }
-}
-
-/* rail */
-.cs .cs-rail {
-  display: grid;
-  gap: 14px;
-  padding: 4px 3px 10px 0;
-}
-.cs .cs-rail-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 34px;
-}
-.cs .cs-rail-row > i {
-  flex: none;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--light);
-}
-.cs .cs-rail-row .cs-bar {
-  flex: 1;
-  max-width: 150px;
-}
-.cs .cs-rail-head {
-  width: 96px;
-  height: 12px;
-  margin-top: 8px;
 }
 
 /* identity */

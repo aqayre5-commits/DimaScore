@@ -1,7 +1,5 @@
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
-import { cacheLife } from 'next/cache';
-import { inArray } from 'drizzle-orm';
 import type { Locale } from '@/lib/i18n/config';
 import { SeoBreadcrumb, type BreadcrumbSegment } from '@/components/chrome/SeoBreadcrumb';
 import { type MegaMenuEntry } from '@/lib/constants/competitions-mega-menu';
@@ -11,8 +9,6 @@ import {
   getMetadataForCompetitionSeason,
 } from '@/lib/constants/tournament-metadata';
 import { findCupContentBySlug, findEditionYearBySlug } from '@/lib/constants/cup-content';
-import { competitions } from '@/lib/db/schema';
-import { db } from '@/lib/db/client';
 import { getCachedCompetition } from '@/lib/competitions/cached-competition';
 import { resolveCompetitionSeason } from '@/lib/competitions/league-season-query';
 import { renderCupPage } from './render-cup-page';
@@ -20,25 +16,11 @@ import { renderLeaguePage } from './render-league-page';
 import { renderGenericCupPage } from './render-generic-cup-page';
 import { renderDomesticCupPage } from './render-domestic-cup-page';
 import { getCompetitionFormat } from '@/lib/competitions/formats';
-import { NavCompetitionRegister } from '@/components/chrome/NavCompetitionRegister';
-import { getRailProps } from '@/components/match/centre/rail-props';
 import { GROUP_STAGE_TEMPLATE_IDS } from '@/lib/competitions/group-stage';
 
 /** Normalize slug → competition entry. Locale is unused; aliases share one ID. */
 export function resolveEntry(tournament: string, locale?: Locale): MegaMenuEntry | undefined {
   return resolveCompetitionEntry(tournament);
-}
-
-const LEFT_RAIL_COMP_IDS = [200, 201, 822, 1, 922, 6, 39, 140, 78, 135, 61, 2, 3, 848];
-
-async function getLeftRailLogos(): Promise<Record<number, string | null>> {
-  'use cache';
-  cacheLife('minutes');
-  const rows = await db
-    .select({ id: competitions.id, logoUrl: competitions.logoUrl })
-    .from(competitions)
-    .where(inArray(competitions.id, LEFT_RAIL_COMP_IDS));
-  return Object.fromEntries(rows.map((r) => [r.id, r.logoUrl]));
 }
 
 interface CompetitionContentProps {
@@ -62,28 +44,7 @@ interface CompetitionContentProps {
  * and dispatches. Reads NO request-time dynamic APIs (no searchParams), so the
  * default route (season undefined) prerenders fully static.
  */
-export function CompetitionContent(props: CompetitionContentProps) {
-  return (
-    <>
-      {/* Sibling async components render concurrently: the rail lookup used to be awaited here
-       *before* the body started, putting it in front of every other read on the page. */}
-      <NavRegistration rawLocale={props.rawLocale} rawTournament={props.rawTournament} />
-      <CompetitionBody {...props} />
-    </>
-  );
-}
-
-/** The mobile navbar competition picker (template "PL ▾") gets this competition and the rail. */
-async function NavRegistration({
-  rawLocale,
-  rawTournament,
-}: Pick<CompetitionContentProps, 'rawLocale' | 'rawTournament'>) {
-  const entry = resolveEntry(decodeURIComponent(rawTournament));
-  const nav = await getRailProps(rawLocale as Locale, entry?.competitionId ?? -1);
-  return <NavCompetitionRegister current={nav.current} rail={nav.rail} />;
-}
-
-async function CompetitionBody({
+export async function CompetitionContent({
   rawLocale,
   rawCountry,
   rawTournament,
@@ -129,16 +90,7 @@ async function CompetitionBody({
 
   // Cup-metadata path (constants-driven, e.g. WC 2026 / AFCON / WAFCON)
   if (metadata?.type === 'cup') {
-    const competitionLogos = await getLeftRailLogos();
-    return renderCupPage(
-      metadata,
-      typedLocale,
-      rawLocale,
-      rawCountry,
-      rawTournament,
-      seasonParam,
-      competitionLogos,
-    );
+    return renderCupPage(metadata, typedLocale, rawLocale, rawCountry, rawTournament, seasonParam);
   }
 
   if (!entry) {
@@ -154,13 +106,9 @@ async function CompetitionBody({
   // (and with each other) instead of queueing behind it. The renderers await the same memoised
   // promises (React `cache`), so nothing is fetched twice.
   const competitionPromise = getCachedCompetition(entry.competitionId);
+  // Warm the request-cached edition lookup while the competition row loads.
   const requestedYear = season != null && Number.isFinite(season) ? season : null;
-  const warm: Promise<unknown>[] = [
-    getRailProps(typedLocale, entry.competitionId),
-    resolveCompetitionSeason(entry.competitionId, requestedYear),
-  ];
-  // Warm-ups are best-effort: a failure here resurfaces where the renderer awaits the same promise.
-  for (const w of warm) w.catch(() => {});
+  void resolveCompetitionSeason(entry.competitionId, requestedYear).catch(() => {});
   const competition = await competitionPromise;
   if (!competition) {
     return <ComingSoon locale={rawLocale} tournament={tournament} />;
@@ -178,8 +126,6 @@ async function CompetitionBody({
       roundSlug,
     );
   }
-
-  const competitionLogos = await getLeftRailLogos();
 
   if (competition.type === 'Cup') {
     const format = getCompetitionFormat(competition.id);
@@ -208,7 +154,6 @@ async function CompetitionBody({
       rawLocale,
       rawCountry,
       seasonParam,
-      competitionLogos,
     );
   }
 

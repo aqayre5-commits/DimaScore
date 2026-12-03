@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Flag } from '@/components/shared/Flag';
 import type { ResolvedFifaRankingRow } from '@/lib/constants/fifa-ranking';
 import type { Locale } from '@/lib/i18n/config';
+import { countryRankingsPath } from '@/lib/seo/country-directory-url';
 
 interface Props {
   rows: ResolvedFifaRankingRow[];
@@ -47,7 +48,7 @@ export function HomeFifaRanking({ rows, locale, labels }: Props) {
       </div>
 
       <Link
-        href={`/${locale}/classement-fifa`}
+        href={countryRankingsPath(locale)}
         className="block border-t border-border-subtle px-4 py-2.5 text-center text-xs font-medium text-accent-green transition-colors hover:bg-bg-surface-2"
       >
         {labels.viewFullRanking}

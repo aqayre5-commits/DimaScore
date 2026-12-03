@@ -1,7 +1,8 @@
 'use client';
 
 import { teamHref } from '@/lib/team/hub-paths';
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { Search, X } from 'lucide-react';
@@ -16,81 +17,77 @@ import { CompetitionLogo } from '@/components/shared/Logo';
 
 interface SearchModalProps {
   open: boolean;
+  initialQuery?: string;
   onClose: () => void;
 }
 
-export function SearchModal({ open, onClose }: SearchModalProps) {
+export function SearchModal({ open, initialQuery = '', onClose }: SearchModalProps) {
   const t = useTranslations('search');
   const locale = useLocale() as Locale;
   const router = useRouter();
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initialQuery);
   const [results, setResults] = useState<SearchResults | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(initialQuery.trim().length >= 2);
   const [searchError, setSearchError] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
-  const debounceRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   // Reset state on open change (render-time pattern, no effect)
   const [prevOpen, setPrevOpen] = useState(open);
   if (prevOpen !== open) {
     setPrevOpen(open);
     if (open) {
-      setQuery('');
+      setQuery(initialQuery);
       setResults(null);
+      setLoading(initialQuery.trim().length >= 2);
+      setSearchError(false);
       setActiveIndex(-1);
     }
   }
 
-  // Focus input when modal opens
   useEffect(() => {
-    if (open) {
-      const timer = setTimeout(() => inputRef.current?.focus(), 50);
-      return () => clearTimeout(timer);
+    const dialog = dialogRef.current;
+    if (open && dialog && !dialog.open) {
+      dialog.showModal();
+      inputRef.current?.focus();
     }
   }, [open]);
 
-  // Escape to close
+  const searchTerm = query.trim();
   useEffect(() => {
-    if (!open) return;
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') onClose();
-    }
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
-
-  // Debounced search
-  const doSearch = useCallback((q: string) => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    if (q.trim().length < 2) {
-      setResults(null);
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    debounceRef.current = setTimeout(async () => {
+    if (!open || searchTerm.length < 2) return;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
       try {
-        setSearchError(false);
-        const res = await fetch(`/api/v1/search?q=${encodeURIComponent(q)}&limit=5`);
-        if (res.ok) {
-          const data: SearchResults = await res.json();
+        const res = await fetch(`/api/v1/search?q=${encodeURIComponent(searchTerm)}&limit=5`, {
+          signal: controller.signal,
+        });
+        if (!res.ok) throw new Error('Search unavailable');
+        const data: SearchResults = await res.json();
+        if (!controller.signal.aborted) {
           setResults(data);
           setActiveIndex(-1);
-        } else {
-          setSearchError(true);
         }
       } catch {
-        setSearchError(true);
+        if (!controller.signal.aborted) setSearchError(true);
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     }, 250);
-  }, []);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [open, searchTerm]);
 
   function handleInputChange(value: string) {
     setQuery(value);
-    doSearch(value);
+    if (value.trim() === searchTerm) return;
+    setResults(null);
+    setSearchError(false);
+    setActiveIndex(-1);
+    setLoading(value.trim().length >= 2);
   }
 
   // Build flat list for keyboard nav
@@ -134,7 +131,7 @@ export function SearchModal({ open, onClose }: SearchModalProps) {
   }
 
   function navigate(href: string) {
-    onClose();
+    dialogRef.current?.close();
     router.push(href);
   }
 
@@ -147,14 +144,19 @@ export function SearchModal({ open, onClose }: SearchModalProps) {
 
   let flatIdx = 0;
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center pt-[15vh]">
-      {/* Backdrop */}
-      {}
-      <div className="absolute inset-0 bg-black/50" onClick={onClose} aria-hidden="true" />
-
-      {/* Modal */}
-      <div className="relative z-10 w-full max-w-lg rounded-xl border border-border-subtle bg-bg-canvas shadow-2xl">
+  return createPortal(
+    <dialog
+      ref={dialogRef}
+      aria-label={t('trigger')}
+      className="fixed inset-x-0 top-[15vh] bottom-auto mx-auto mt-0 w-[calc(100%-1.5rem)] max-w-lg rounded-xl border border-border-subtle bg-bg-canvas p-0 shadow-2xl backdrop:bg-black/50"
+      onClose={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) dialogRef.current?.close();
+      }}
+    >
+      <div>
         {/* Search input */}
         <div className="flex items-center gap-3 border-b border-border-subtle px-4 py-3">
           <Search className="size-5 shrink-0 text-text-tertiary" />
@@ -165,13 +167,14 @@ export function SearchModal({ open, onClose }: SearchModalProps) {
             onChange={(e) => handleInputChange(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder={t('placeholder')}
-            className="flex-1 bg-transparent text-base text-text-primary placeholder:text-text-tertiary outline-none"
+            aria-label={t('placeholder')}
+            className="min-w-0 flex-1 rounded-sm bg-transparent text-base text-text-primary placeholder:text-text-tertiary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-azure"
           />
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => dialogRef.current?.close()}
             aria-label={t('close')}
-            className="shrink-0 text-text-tertiary hover:text-text-secondary"
+            className="grid size-11 shrink-0 place-items-center rounded-md text-text-tertiary hover:text-text-secondary focus-visible:outline-2 focus-visible:outline-accent-azure"
           >
             <X className="size-5" />
           </button>
@@ -301,7 +304,8 @@ export function SearchModal({ open, onClose }: SearchModalProps) {
           </div>
         )}
       </div>
-    </div>
+    </dialog>,
+    document.body,
   );
 }
 
