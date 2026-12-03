@@ -2,7 +2,6 @@
   --rail-ink: light-dark(#101512, #f0f3f1);
   --rail-muted: light-dark(#52605b, #afbab5);
   --rail-border: light-dark(#cdd5d2, #404946);
-  --rail-field-border: light-dark(#879992, #67746d);
   --rail-hover: light-dark(#f4f8f5, #242f29);
   --rail-selected: light-dark(#e2f4e7, #233d30);
   --rail-category-tint: light-dark(#eef6f1, #20342b);
@@ -23,9 +22,7 @@
   margin: 0;
 }
 
-.competition-rail
-  :is(.competition-rail-utilities, .competition-rail-block)
-  + .competition-rail-block {
+.competition-rail .competition-rail-block {
   border-block-start: 1px solid var(--rail-border);
   margin-block-start: 12px;
   padding-block-start: 11px;
@@ -151,96 +148,13 @@
   font-weight: 600;
 }
 
-.competition-rail .competition-rail-more {
-  inline-size: 100%;
-  color: var(--rail-muted);
-  text-align: start;
-  cursor: pointer;
-}
-
-.competition-rail-more[aria-expanded='true'] .competition-rail-icon {
-  transform: rotate(180deg);
-}
-
 .competition-rail-all:dir(rtl) .competition-rail-icon {
   transform: scaleX(-1);
 }
 
-.competition-rail-copy {
-  display: grid;
-  min-inline-size: 0;
-  gap: 2px;
-}
-
-.competition-rail-copy small {
-  color: var(--rail-muted);
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.competition-rail-input {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-block-size: 44px;
-  padding-inline-start: 8px;
-  border: 1px solid var(--rail-field-border);
-  border-radius: 6px;
-  color: var(--rail-muted);
-}
-
-.competition-rail-input .competition-rail-icon {
-  inline-size: 17px;
-  block-size: 17px;
-  padding: 0;
-}
-
-.competition-rail-input input {
-  flex: 1;
-  min-inline-size: 0;
-  min-block-size: 42px;
-  border: 0;
-  padding-block: 4px;
-  padding-inline: 0 8px;
-  background: transparent;
-  color: var(--rail-ink);
-  font: inherit;
-  font-size: 16px;
-}
-
-.competition-rail-input input::placeholder {
-  color: var(--rail-muted);
-  opacity: 1;
-}
-
-.competition-rail :is(.competition-rail-row, .competition-rail-summary):focus-visible,
-.competition-rail .competition-rail-input:focus-within {
+.competition-rail :is(.competition-rail-row, .competition-rail-summary):focus-visible {
   outline: 2px solid var(--rail-focus);
   outline-offset: 2px;
-}
-
-.competition-rail-input input:focus {
-  outline: none;
-}
-
-.competition-rail [data-rail-search-results] {
-  margin-block-start: 6px;
-}
-
-.competition-rail-site-search {
-  display: none;
-}
-
-.ds-site-rail .competition-rail-site-search {
-  display: block;
-  margin-block-start: 4px;
-  border-block-start: 1px solid var(--rail-border);
-}
-
-.competition-rail-site-search > button {
-  inline-size: 100%;
-  text-align: start;
-  cursor: pointer;
 }
 
 .competition-rail-empty {

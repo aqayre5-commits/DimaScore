@@ -16,7 +16,6 @@ import {
   type RailNavCategoryId,
 } from '@/lib/constants/competition-directory';
 import { resolveCompetitionLogo } from '@/lib/constants/competition-logos';
-import { getCountryLabel } from '@/lib/constants/country-slugs';
 import { getDirectoryCountries } from '@/lib/directory/country';
 import {
   countriesDirectoryPath,
@@ -36,7 +35,7 @@ const preferredEntries = {
   qualifiers: [29, 32],
 } satisfies Record<string, Array<number | string>>;
 
-function previewOrder(entries: RailEntry[], preferred: Array<number | string>) {
+function prioritiseEntries(entries: RailEntry[], preferred: Array<number | string>) {
   const byId = new Map(entries.map((entry) => [entry.id, entry]));
   const featured: RailEntry[] = [];
   for (const id of preferred) {
@@ -75,16 +74,15 @@ export async function getCachedCompetitionDirectoryLogos() {
     .where(inArray(competitions.id, ids));
 }
 
-/** Share one localized catalogue across the common rail and the full category directories. */
+/** Share one localized catalogue across desktop and mobile navigation. */
 export const getRailProps = cache(async (locale: Locale): Promise<CompetitionRailProps> => {
   // Cloudflare builds run with empty DB reads. Resolve the catalogue at request time.
   await connection();
-  const [logos, countries, t, menu, englishMenu, hubs, countryLabels] = await Promise.all([
+  const [logos, countries, t, menu, hubs, countryLabels] = await Promise.all([
     getCachedCompetitionDirectoryLogos().catch(() => []),
     getDirectoryCountries(locale).catch(() => []),
     getTranslations({ locale, namespace: 'matchCentre.rail' }),
     getTranslations({ locale, namespace: 'megaMenu' }),
-    getTranslations({ locale: 'en', namespace: 'megaMenu' }),
     getFootballHubRailGroup(locale),
     getTranslations({ locale, namespace: 'countryDirectory' }),
   ]);
@@ -96,17 +94,11 @@ export const getRailProps = cache(async (locale: Locale): Promise<CompetitionRai
   const all = directory.map((entry) => {
     const id = entry.competitionId;
     const mark = marks.get(id);
-    const label = menu(entry.labelKey);
-    const englishName = englishMenu(entry.labelKey);
     return {
       id,
-      label,
+      label: menu(entry.labelKey),
       href: entry.href,
       logo: resolveCompetitionLogo(id, mark?.logo ?? null, mark?.status ?? null),
-      area: getCountryLabel(entry.countryKey, locale),
-      aliases: [englishName, getCountryLabel(entry.countryKey, 'en')].filter(
-        (name) => name !== label,
-      ),
     };
   });
   const countryEntries = countries.map((country) => ({
@@ -126,8 +118,7 @@ export const getRailProps = cache(async (locale: Locale): Promise<CompetitionRai
           {
             id,
             label: t(`subgroup.${id}`),
-            entries: previewOrder(entries, preferredEntries[id]),
-            previewSize: 2,
+            entries: prioritiseEntries(entries, preferredEntries[id]),
           },
         ]
       : [];
@@ -136,15 +127,11 @@ export const getRailProps = cache(async (locale: Locale): Promise<CompetitionRai
     const entries = id === 'countries' ? countryEntries : (byCategory.get(id) ?? []);
     if (!entries.length && id !== 'countries') return [];
     const preferred = id === 'cups' || id === 'other' ? [] : preferredEntries[id];
-    const preview = {
-      entries: previewOrder(entries, preferred),
-      previewSize: preferred.length || 3,
-    };
-    const sections: RailSection[] = id === 'cups' ? cupSections : [preview];
+    const sections: RailSection[] =
+      id === 'cups' ? cupSections : [{ entries: prioritiseEntries(entries, preferred) }];
     if (id === 'countries') {
       sections.unshift({
         id: 'rankings',
-        previewSize: 1,
         entries: [
           {
             id: 'fifa-rankings',
@@ -160,8 +147,10 @@ export const getRailProps = cache(async (locale: Locale): Promise<CompetitionRai
       {
         id,
         label: t(`group.${id}`),
-        href: id === 'countries' ? countriesDirectoryPath(locale) : `/${locale}/competitions/${id}`,
-        allLabel: t(`all.${id}`),
+        directory:
+          id === 'countries'
+            ? { href: countriesDirectoryPath(locale), label: t('allCountries') }
+            : undefined,
         sections,
       },
     ];
@@ -174,9 +163,6 @@ export const getRailProps = cache(async (locale: Locale): Promise<CompetitionRai
       overall: t('overall'),
       favourites: t('favourites'),
       noFavourites: t('noFavourites'),
-      find: t('search'),
-      searchPlaceholder: t('searchPlaceholder'),
-      noResults: t('noResults'),
     },
   };
 });

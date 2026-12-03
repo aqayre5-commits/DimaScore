@@ -1127,11 +1127,6 @@
   "matchCentre": {
     "rail": {
       "navigation": "التنقل في كرة القدم",
-      "search": "ابحث عن مسابقة أو بلد أو صفحة كرة قدم",
-      "searchPlaceholder": "ابحث",
-      "searchTeamsPlayers": "البحث عن الفرق واللاعبين",
-      "noResults": "لا نتائج",
-      "resultCount": "{count, plural, zero {لا نتائج} one {نتيجة واحدة} two {نتيجتان} few {# نتائج} many {# نتيجة} other {# نتيجة}}",
       "subgroup": {
         "domesticCups": "الكؤوس المحلية",
         "clubCups": "كؤوس الأندية القارية"
@@ -1140,20 +1135,11 @@
         "botolaFixtures": "مباريات البطولة الاحترافية",
         "botolaCalendar": "برنامج البطولة الاحترافية 2026/27"
       },
-      "all": {
-        "leagues": "كل الدوريات",
-        "cups": "كل الكؤوس",
-        "tournaments": "كل البطولات",
-        "countries": "كل البلدان",
-        "qualifiers": "كل التصفيات",
-        "other": "كل المسابقات الأخرى"
-      },
+      "allCountries": "كل البلدان",
       "overall": "الرئيسية",
       "favourites": "المفضلة",
       "noFavourites": "لا توجد مسابقات محفوظة",
       "popular": "المسابقات الشائعة",
-      "showMore": "عرض {n} أخرى",
-      "showFewer": "عرض أقل",
       "browse": "تصفّح المسابقات",
       "find": "ابحث عن مسابقة أو فريق",
       "count": "{n} مسابقة",

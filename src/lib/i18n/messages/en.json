@@ -1127,11 +1127,6 @@
   "matchCentre": {
     "rail": {
       "navigation": "Football navigation",
-      "search": "Search competitions, countries and football pages",
-      "searchPlaceholder": "Search football",
-      "searchTeamsPlayers": "Search teams and players",
-      "noResults": "No results",
-      "resultCount": "{count, plural, one {# result} other {# results}}",
       "subgroup": {
         "domesticCups": "Domestic cups",
         "clubCups": "Continental club cups"
@@ -1140,20 +1135,11 @@
         "botolaFixtures": "Botola Pro fixtures",
         "botolaCalendar": "Botola Pro 2026/27 calendar"
       },
-      "all": {
-        "leagues": "All leagues",
-        "cups": "All cups",
-        "tournaments": "All tournaments",
-        "countries": "All countries",
-        "qualifiers": "All qualifiers",
-        "other": "All other competitions"
-      },
+      "allCountries": "All countries",
       "overall": "Home",
       "favourites": "Favourites",
       "noFavourites": "No saved competitions",
       "popular": "Popular competitions",
-      "showMore": "Show {n} more",
-      "showFewer": "Show fewer",
       "browse": "Browse competitions",
       "find": "Find a competition or team",
       "count": "{n} competitions",

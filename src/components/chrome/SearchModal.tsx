@@ -17,19 +17,18 @@ import { CompetitionLogo } from '@/components/shared/Logo';
 
 interface SearchModalProps {
   open: boolean;
-  initialQuery?: string;
   onClose: () => void;
 }
 
-export function SearchModal({ open, initialQuery = '', onClose }: SearchModalProps) {
+export function SearchModal({ open, onClose }: SearchModalProps) {
   const t = useTranslations('search');
   const locale = useLocale() as Locale;
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const [query, setQuery] = useState(initialQuery);
+  const [query, setQuery] = useState('');
   const [results, setResults] = useState<SearchResults | null>(null);
-  const [loading, setLoading] = useState(initialQuery.trim().length >= 2);
+  const [loading, setLoading] = useState(false);
   const [searchError, setSearchError] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
 
@@ -38,9 +37,9 @@ export function SearchModal({ open, initialQuery = '', onClose }: SearchModalPro
   if (prevOpen !== open) {
     setPrevOpen(open);
     if (open) {
-      setQuery(initialQuery);
+      setQuery('');
       setResults(null);
-      setLoading(initialQuery.trim().length >= 2);
+      setLoading(false);
       setSearchError(false);
       setActiveIndex(-1);
     }

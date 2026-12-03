@@ -51,6 +51,6 @@ export async function getFootballHubRailGroup(locale: Locale) {
   return {
     id: 'footballHubs' as const,
     label: t('matchCentre.rail.group.footballHubs'),
-    sections: [{ entries, previewSize: entries.length }],
+    sections: [{ entries }],
   };
 }
