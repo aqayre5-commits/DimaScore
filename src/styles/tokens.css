@@ -30,10 +30,9 @@
   --accent-violet: #9b59b6;
   --score-live: #ff4757;
   --score-live-bg: #ff475714;
-  /* Brand logo colours. Light theme uses the source hex; dark uses brightened
-     variants of the same hue so they stay legible on the dark surface. */
-  --brand-green: #2aa86e;
-  --brand-red: #f0405a;
+  /* White tints of the logo's emerald (38%) and ruby (34%) for dark surfaces. */
+  --brand-green: #659380;
+  --brand-red: #db6670;
 }
 
 /* ─── Light mode — option I / F (Revamp R9) ───
@@ -63,8 +62,8 @@
   --accent-violet: #7d3c98;
   --score-live: #cf2a3c;
   --score-live-bg: #cf2a3c14;
-  --brand-green: #0b7a4b;
-  --brand-red: #c8102e;
+  --brand-green: #075132;
+  --brand-red: #c81727;
 }
 
 /* ─── Tailwind @theme mapping ─── */

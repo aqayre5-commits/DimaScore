@@ -15,9 +15,10 @@ export function BrandLink({ locale, placement, intent }: BrandLinkProps) {
   const header = placement === 'header';
   const DestinationLink = intent ? IntentLink : Link;
   const size = header ? 32 : 24;
-  const className = header
-    ? 'ds-topbar-brand'
-    : 'ds-footer-brand self-start text-xl font-bold text-text-primary';
+  const className = header ? 'ds-topbar-brand' : 'ds-footer-brand self-start text-xl font-bold';
+  const name = header ? 'DimaScore' : t('name');
+  const prefix = name.startsWith('ديما') ? 'ديما' : 'Dima';
+  const splitAt = name.startsWith(prefix) ? prefix.length : name.length;
 
   return (
     <DestinationLink href={`/${locale}`} className={`ds-brand-link ${className}`}>
@@ -30,14 +31,10 @@ export function BrandLink({ locale, placement, intent }: BrandLinkProps) {
         loading={header ? 'eager' : undefined}
         unoptimized
       />
-      {header ? (
-        <bdi dir="ltr">
-          <span className="text-brand-green">Dima</span>
-          <span className="text-brand-red">Score</span>
-        </bdi>
-      ) : (
-        <bdi>{t('name')}</bdi>
-      )}
+      <bdi className="text-brand-green" dir={header ? 'ltr' : undefined}>
+        {name.slice(0, splitAt)}
+        {splitAt < name.length && <span className="text-brand-red">{name.slice(splitAt)}</span>}
+      </bdi>
     </DestinationLink>
   );
 }

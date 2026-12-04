@@ -43,6 +43,10 @@ describe.each([
     },
   );
 
+  it.each(['brand-green', 'brand-red'])('%s is readable on the brand surface', (fg) => {
+    expect(contrast(t[fg], t['bg-surface'])).toBeGreaterThanOrEqual(4.5);
+  });
+
   it('white on the LIVE badge is at least 3:1 (bold 10px caps are UI text, checked at 4.5 for light)', () => {
     expect(contrast('#ffffff', t['score-live'])).toBeGreaterThanOrEqual(t === light ? 4.5 : 3);
   });
