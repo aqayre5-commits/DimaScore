@@ -8,7 +8,6 @@ import {
   directoryEntries,
   INACTIVE_RAIL_COMPETITION_IDS,
 } from '@/lib/constants/competition-directory';
-import { getDirectoryCountries } from '@/lib/directory/country';
 import type { Locale } from '@/lib/i18n/config';
 import ar from '@/lib/i18n/messages/ar.json';
 import en from '@/lib/i18n/messages/en.json';
@@ -44,8 +43,6 @@ export async function getCachedCompetitionDirectoryLogos() {
               isNotNull(fixtures.awayTeamId),
             ),
           )}) else false end`,
-      countryCode: competitions.countryCode,
-      type: competitions.type,
       name: competitions.name,
       slug: competitions.slug,
     })
@@ -56,9 +53,6 @@ export async function getCachedCompetitionDirectoryLogos() {
 // Cloudflare builds use empty DB reads. Resolve the shared catalogue at request time.
 export const getRailProps = cache(async (locale: Locale): Promise<CompetitionRailProps> => {
   await connection();
-  const [coverage, hubs] = await Promise.all([
-    getCachedCompetitionDirectoryLogos().catch(() => []),
-    getDirectoryCountries(locale).catch(() => []),
-  ]);
-  return buildCompetitionRail(locale, coverage, hubs, competitionLabels);
+  const coverage = await getCachedCompetitionDirectoryLogos().catch(() => []);
+  return buildCompetitionRail(locale, coverage, competitionLabels);
 });

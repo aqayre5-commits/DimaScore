@@ -37,7 +37,7 @@ function CompetitionBrowseContent({
   section: Exclude<BrowserSection, 'teams' | 'nationalTeams'>;
 }) {
   const data = use(rail);
-  if (section === 'competitions') return <CompetitionRail {...data} inSheet />;
+  if (section === 'competitions') return <CompetitionRail {...data} />;
   if (section === 'favourites') return <CompetitionFavourites groups={data.groups} />;
   return <CompetitionCategoryList key={section} groups={data.groups} category={section} />;
 }
@@ -81,6 +81,7 @@ export function CompetitionSheet({
       ref={panelRef}
       open={flyout ? true : undefined}
       data-navigation-flyout={flyout ? '' : undefined}
+      data-full-competition-rail={section === 'competitions' ? '' : undefined}
       className={`mc-sheet ${flyout ? 'ds-navigation-flyout' : 'ds-navigation-sheet'} ${mcFont.variable}`}
       style={
         flyout ? ({ '--navigation-anchor': `${flyout.anchor}px` } as CSSProperties) : undefined

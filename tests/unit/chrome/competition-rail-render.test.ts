@@ -12,13 +12,6 @@ import en from '@/lib/i18n/messages/en.json';
 
 const followedComps = vi.hoisted(() => new Set<number>());
 
-const state = vi.hoisted(() => ({
-  mode: 'type' as 'type' | 'country',
-  countryCode: null as string | null,
-  searches: { type: '', country: '' },
-  expanded: {},
-}));
-
 vi.mock('@/hooks/useFollows', () => ({
   useFollows: () => ({ followedComps }),
 }));
@@ -26,11 +19,6 @@ vi.mock('@/hooks/useFollows', () => ({
 vi.mock('next/navigation', () => ({
   usePathname: () => '/en/competition/england/premier-league/tracker',
 }));
-vi.mock('@/components/match/centre/competition-rail-state', () => ({
-  useCompetitionRailState: () => state,
-  updateCompetitionRail: vi.fn(),
-}));
-
 const botola = {
   id: 200,
   label: 'Botola Pro',
@@ -45,35 +33,24 @@ const throneCup = {
   logo: null,
   searchTerms: [],
 };
+const premier = {
+  id: 39,
+  label: 'Premier League',
+  href: '/en/competition/england/premier-league',
+  logo: null,
+  searchTerms: [],
+};
 const props: CompetitionRailProps = {
   countriesHref: '/en/countries',
-  rankingsHref: '/en/countries#fifa-rankings',
   groups: [
-    {
-      id: 'leagues',
-      entries: [
-        botola,
-        {
-          id: 39,
-          label: 'Premier League',
-          href: '/en/competition/england/premier-league',
-          logo: null,
-          searchTerms: [],
-        },
-      ],
-    },
+    { id: 'leagues', entries: [botola, premier] },
     { id: 'cups', entries: [throneCup] },
   ],
-  countries: [
-    {
-      code: 'MA',
-      label: 'Morocco',
-      flag: '/flags/ma.svg',
-      hubHref: '/en/edition/maroc',
-      leagues: [botola],
-      cups: [throneCup],
-      searchTerms: ['Morocco', 'Maroc'],
-    },
+  openGroups: [
+    { id: 'popular', entries: [botola, premier, throneCup] },
+    { id: 'tournaments', entries: [] },
+    { id: 'qualifiers', entries: [] },
+    { id: 'womensClubs', entries: [] },
   ],
 };
 
@@ -88,35 +65,34 @@ function renderWithIntl(children: ReactNode) {
   return renderToStaticMarkup(createElement(NextIntlClientProvider, intlProps));
 }
 
-function renderRail(inSheet = false) {
-  return renderWithIntl(createElement(CompetitionRail, { ...props, inSheet }));
-}
-
 describe('shared competition rail navigation', () => {
-  beforeEach(() => {
-    state.mode = 'type';
-    state.countryCode = null;
-    state.searches = { type: '', country: '' };
-  });
-
-  it('shows both default groups and marks the current competition on a tracker subpage', () => {
-    const rail = renderRail();
-    expect(rail).toContain('href="' + botola.href + '"');
-    expect(rail).toContain('href="' + throneCup.href + '"');
+  it('places the competition destinations once in the approved open sequence', () => {
+    const rail = renderWithIntl(createElement(CompetitionRail, props));
+    const ordered = [
+      'Popular competitions',
+      'Tournaments',
+      'Find a competition',
+      'Qualifiers',
+      'Women’s club competitions',
+      'Country directory',
+    ];
+    const positions = ordered.map((label) => rail.indexOf(label));
+    expect(positions).not.toContain(-1);
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+    for (const entry of [botola, premier, throneCup]) {
+      expect(rail.split('href="' + entry.href + '"')).toHaveLength(2);
+    }
     expect(rail).toMatch(
       /<a[^>]*aria-current="location"[^>]*href="\/en\/competition\/england\/premier-league"/,
     );
-  });
-
-  it.each([false, true])('omits utility shortcuts in the rail (sheet=%s)', (inSheet) => {
-    const rail = renderRail(inSheet);
-    expect(rail).not.toContain('href="/en"');
+    expect(rail).toMatch(
+      /<\/div><a[^>]*data-rail-country-directory="true"[^>]*href="\/en\/countries"/,
+    );
+    expect(rail).not.toContain('By type');
     expect(rail).not.toContain('Favourites');
-    expect(rail).toContain('By type');
-    expect(rail).toContain('By country');
   });
 
-  it('shows a full chosen category independently of the shared browse state', () => {
+  it('shows the full existing category in its own navigation view', () => {
     const moreEntries = Array.from({ length: 3 }, (_, i) => ({
       id: i + 900,
       label: 'League ' + (i + 1),
@@ -128,9 +104,6 @@ describe('shared competition rail navigation', () => {
       { id: 'leagues' as const, entries: [...props.groups[0].entries, ...moreEntries] },
       props.groups[1],
     ];
-    state.mode = 'country';
-    state.countryCode = 'MA';
-    state.searches.type = 'unrelated';
     const list = renderWithIntl(
       createElement(CompetitionCategoryList, { groups, category: 'leagues' }),
     );
@@ -144,23 +117,6 @@ describe('shared competition rail navigation', () => {
     expect(list).not.toContain(throneCup.href);
     expect(list).not.toContain('By country');
     expect(list).not.toContain('<h2');
-  });
-
-  it('offers a local country button and renders destination links only in the country detail', () => {
-    state.mode = 'country';
-    const countries = renderRail();
-    expect(countries).toMatch(/<button[^>]*type="button"[^>]*data-rail-country="MA"/);
-    expect(countries).not.toContain('href="/en/edition/maroc"');
-    expect(countries).not.toContain('href="' + throneCup.href + '"');
-
-    state.countryCode = 'MA';
-    const detail = renderRail(true);
-    expect(detail).toContain('Back to countries');
-    expect(detail).toContain('href="' + throneCup.href + '"');
-    expect(detail).toContain('href="/en/edition/maroc"');
-    expect(detail).toContain('Morocco football');
-    expect(detail).not.toContain('data-rail-country="MA"');
-    expect(detail).not.toContain('class="competition-rail-heading"');
   });
 });
 

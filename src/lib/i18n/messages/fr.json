@@ -1169,6 +1169,8 @@
       "byCountry": "Par pays",
       "findCompetition": "Trouver une compétition",
       "findCountry": "Trouver un pays",
+      "countryDirectory": "Annuaire des pays",
+      "competitionResults": "{count, plural, one {# compétition} other {# compétitions}}",
       "clearSearch": "Effacer la recherche",
       "noCompetitions": "Aucune compétition trouvée",
       "noCountries": "Aucun pays trouvé",
@@ -1241,6 +1243,7 @@
         "cups": "Coupes",
         "tournaments": "Tournois",
         "countries": "Pays",
+        "womensClubs": "Compétitions féminines de clubs",
         "qualifiers": "Qualifications",
         "other": "Autres"
       }

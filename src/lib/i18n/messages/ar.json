@@ -1169,6 +1169,8 @@
       "byCountry": "حسب البلد",
       "findCompetition": "ابحث عن مسابقة",
       "findCountry": "ابحث عن بلد",
+      "countryDirectory": "دليل البلدان",
+      "competitionResults": "{count, plural, one {مسابقة واحدة} two {مسابقتان} few {# مسابقات} many {# مسابقة} other {# مسابقة}}",
       "clearSearch": "مسح البحث",
       "noCompetitions": "لم يتم العثور على مسابقات",
       "noCountries": "لم يتم العثور على بلدان",
@@ -1241,6 +1243,7 @@
         "cups": "الكؤوس",
         "tournaments": "البطولات",
         "countries": "البلدان",
+        "womensClubs": "مسابقات الأندية النسائية",
         "qualifiers": "التصفيات",
         "other": "أخرى"
       }

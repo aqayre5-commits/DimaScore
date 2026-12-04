@@ -66,52 +66,6 @@
   }
 }
 
-.competition-rail .competition-rail-hub[aria-current='page'] {
-  color: var(--ds-active-ink);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.competition-rail-heading {
-  margin: 0;
-  font-size: 20px;
-  font-weight: var(--ds-type-section-weight);
-  line-height: var(--ds-type-section-leading);
-  letter-spacing: var(--ds-type-section-tracking);
-}
-
-.competition-rail-modes {
-  display: flex;
-  gap: 8px 18px;
-  margin-block-start: 6px;
-  border-block-end: 1px solid var(--rail-border);
-}
-
-.competition-rail .competition-rail-modes button {
-  position: relative;
-  min-block-size: var(--rail-control-height);
-  padding: 4px 2px;
-  line-height: 1.2;
-}
-
-.competition-rail .competition-rail-modes button[aria-selected='true'] {
-  color: var(--ds-active-ink);
-  font-weight: 650;
-}
-
-.competition-rail-modes button[aria-selected='true']::after {
-  content: '';
-  position: absolute;
-  inset-inline: 0;
-  inset-block-end: -1px;
-  block-size: 2px;
-  background-color: currentColor;
-}
-
-.competition-rail-panel {
-  min-inline-size: 0;
-}
-
 .competition-rail-search {
   display: flex;
   align-items: center;
@@ -160,34 +114,7 @@
   border-radius: 4px;
 }
 
-.competition-rail-group + .competition-rail-group {
-  margin-block-start: 8px;
-  padding-block-start: 10px;
-  border-block-start: 1px solid var(--rail-border);
-}
-
-.competition-rail-group:has(> .competition-rail-group-heading > .competition-rail-summary) {
-  padding-block-start: 0;
-}
-
-.competition-rail-group:has(> .competition-rail-group-heading > .competition-rail-summary)
-  + .competition-rail-group:has(> .competition-rail-group-heading > .competition-rail-summary) {
-  margin-block-start: 0;
-}
-
-.competition-rail-group-heading {
-  margin: 0 0 4px;
-  font-size: 16px;
-  font-weight: var(--ds-type-label-weight);
-  line-height: var(--ds-type-section-leading);
-  letter-spacing: var(--ds-type-label-tracking);
-}
-
-.competition-rail-group-heading:has(> .competition-rail-summary) {
-  margin-block-end: 0;
-}
-
-.competition-rail :is(.competition-rail-row, .competition-rail-country-row) {
+.competition-rail .competition-rail-row {
   position: relative;
   display: grid;
   grid-template-columns: var(--rail-mark-size) minmax(0, 1fr);
@@ -222,136 +149,136 @@
   object-fit: contain;
 }
 
-.competition-rail-icon,
-.competition-rail-chevron,
-.competition-rail-direction {
+.competition-rail-icon {
   inline-size: 16px;
   block-size: 16px;
   flex: none;
   stroke-width: 1.75;
 }
 
-.competition-rail-chevron,
-.competition-rail-direction {
-  inline-size: 14px;
-  block-size: 14px;
-}
-
-.competition-rail :dir(rtl) > .competition-rail-direction {
-  scale: -1 1;
-}
-
-.competition-rail :is(.competition-rail-summary, .competition-rail-hub) {
+.competition-rail[data-open-competition-rail] {
+  --rail-muted: light-dark(#536159, #afbab5);
+  --rail-row-size: 15px;
+  --rail-item-height: 34px;
+  --rail-control-height: 36px;
+  --rail-mark-size: 22px;
+  --rail-indent: 3px;
+  --rail-crest-column: 24px;
+  font-family: var(--font-ibm-plex-sans, 'IBM Plex Sans'), Arial, sans-serif;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-block-size: var(--rail-control-height);
-  font-weight: 650;
+  flex-direction: column;
+  block-size: 100%;
+  min-block-size: 0;
 }
 
-.competition-rail .competition-rail-summary {
-  inline-size: 100%;
+[dir='rtl'] .competition-rail[data-open-competition-rail] {
+  font-family:
+    var(--font-arabic-faces, var(--font-ibm-plex-sans, 'IBM Plex Sans')),
+    var(--font-ibm-plex-sans, 'IBM Plex Sans'), Arial, sans-serif;
 }
 
-.competition-rail-summary[aria-expanded='true'] > .competition-rail-chevron {
-  rotate: 180deg;
+.competition-rail-scroll {
+  flex: 1;
+  min-block-size: 0;
+  padding-block: 3px 12px;
+  padding-inline-end: 5px;
+  overflow: auto;
+  overscroll-behavior-block: contain;
+  scrollbar-width: thin;
+  scrollbar-color: light-dark(#c3cdc7, #52605b) transparent;
+  scroll-padding-block: 4px;
 }
 
-.competition-rail .competition-rail-action {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-block-size: var(--rail-control-height);
-  margin-inline-start: calc(var(--rail-indent) + var(--rail-mark-size) + 10px);
-  color: var(--rail-accent);
-  font-size: 14px;
-  font-weight: var(--ds-type-action-weight);
+.competition-rail-group + .competition-rail-group {
+  margin-block-start: 20px;
 }
 
-.competition-rail .competition-rail-country-row {
-  grid-template-columns: var(--rail-mark-size) minmax(0, 1fr) 14px;
-  min-block-size: var(--rail-control-height);
-}
-
-.competition-rail-country-row .competition-rail-direction {
+.competition-rail-group-heading {
+  margin-block: 0 5px;
+  padding-inline: var(--rail-indent);
   color: var(--rail-muted);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.375;
 }
 
-.competition-rail-country-list [data-featured-end='true']:not(:last-child) {
-  margin-block-end: 4px;
-  padding-block-end: 4px;
-  border-block-end: 1px solid var(--rail-border);
+.competition-rail[data-open-competition-rail] .competition-rail-search {
+  margin-block: 15px;
 }
 
-.competition-rail-flag {
-  display: inline-grid;
-  place-items: center;
+.competition-rail[data-open-competition-rail] .competition-rail-row,
+.competition-rail .competition-rail-directory {
+  grid-template-columns: var(--rail-crest-column) minmax(0, 1fr);
+  align-items: center;
+  column-gap: 10px;
+  padding-inline: var(--rail-indent);
+  background: var(--surface);
+}
+
+.competition-rail[data-open-competition-rail] .competition-rail-row {
+  padding-block: 5px;
+  font-weight: 400;
+  line-height: 1.31;
+}
+
+.competition-rail[data-open-competition-rail] :is(a, button):focus-visible,
+.competition-rail[data-open-competition-rail] .competition-rail-search:has(input:focus-visible) {
+  outline-offset: -2px;
+}
+
+.competition-rail .competition-rail-directory {
+  display: grid;
   flex: none;
-  inline-size: 24px;
-  block-size: 16px;
-  border-radius: 2px;
+  min-block-size: 48px;
+  padding-block: 10px;
+  border-block-start: 1px solid var(--rail-border);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.competition-rail-directory .competition-rail-icon {
+  justify-self: center;
+}
+
+.competition-rail-directory[aria-current='page'] {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.competition-rail-result-count {
+  margin-block: 0 6px;
+  padding-inline: var(--rail-indent);
+  color: var(--rail-muted);
+  font-size: 13px;
+}
+
+.mc-sheet .competition-rail[data-open-competition-rail] {
+  --rail-row-size: 16px;
+  --rail-item-height: 44px;
+  --rail-control-height: 44px;
+}
+
+.mc-sheet.ds-navigation-sheet[data-full-competition-rail][open] {
+  display: flex;
+  flex-direction: column;
+  block-size: 100dvh;
+  padding-block-end: 0;
   overflow: hidden;
 }
 
-.competition-rail-flag :is(img, svg) {
-  inline-size: 100%;
-  block-size: 100%;
-  object-fit: contain;
+.mc-sheet[data-full-competition-rail] .competition-sheet-header {
+  flex: none;
 }
 
-.competition-rail .competition-rail-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-block-size: var(--rail-control-height);
-  margin-block-start: 6px;
-  color: var(--rail-muted);
-  font-size: 14px;
+.mc-sheet[data-full-competition-rail] .competition-sheet-body {
+  flex: 1;
+  min-block-size: 0;
+  padding-block-end: 0;
 }
 
-.competition-rail-country-heading {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 5px 0 15px;
-  font-size: 23px;
-  font-weight: var(--ds-type-section-weight);
-  line-height: var(--ds-type-section-leading);
-  letter-spacing: var(--ds-type-section-tracking);
-  overflow-wrap: anywhere;
-}
-
-.competition-rail-country-heading .competition-rail-flag {
-  inline-size: 32px;
-  block-size: 22px;
-}
-
-.competition-rail .competition-rail-hub {
-  margin-block-start: 10px;
-  padding-block-start: 4px;
-  border-block-start: 1px solid var(--rail-border);
-  color: var(--rail-accent);
-  font-weight: var(--ds-type-action-weight);
-  overflow-wrap: anywhere;
-}
-
-.competition-rail-other-links {
-  margin-block-start: 8px;
-  padding-block-start: 4px;
-  border-block-start: 1px solid var(--rail-border);
-}
-
-.competition-rail .competition-rail-other-links .competition-rail-action {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-block-size: var(--rail-control-height);
-  margin-inline-start: 0;
-  color: var(--rail-muted);
-  font-size: 14px;
-  font-weight: 530;
+.mc-sheet .competition-rail-directory {
+  padding-block-end: max(10px, env(safe-area-inset-bottom));
 }
 
 .competition-rail-empty {

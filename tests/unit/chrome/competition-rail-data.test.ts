@@ -11,11 +11,9 @@ import fr from '@/lib/i18n/messages/fr.json';
 
 const labels = { ar: ar.megaMenu, en: en.megaMenu, fr: fr.megaMenu };
 
-function coveredCompetition(id: number, countryCode: string | null, type: 'League' | 'Cup') {
+function coveredCompetition(id: number) {
   return {
     id,
-    countryCode,
-    type,
     name: {},
     slug: `provider-${id}`,
     logo: null,
@@ -25,30 +23,12 @@ function coveredCompetition(id: number, countryCode: string | null, type: 'Leagu
 }
 
 const covered = [
-  coveredCompetition(200, 'MA', 'League'),
-  coveredCompetition(201, 'MA', 'League'),
-  coveredCompetition(39, 'GB-ENG', 'League'),
-  coveredCompetition(140, 'ES', 'League'),
-  coveredCompetition(186, 'DZ', 'League'),
-  coveredCompetition(61, 'FR', 'League'),
-  coveredCompetition(44, 'GB-ENG', 'League'),
-  coveredCompetition(822, 'MA', 'Cup'),
-  coveredCompetition(12, 'MA', 'Cup'), // The provider can report a continental cup's host.
-  coveredCompetition(2, null, 'Cup'),
-  coveredCompetition(45, 'GB-ENG', 'Cup'),
-  coveredCompetition(143, 'ES', 'Cup'),
-  coveredCompetition(922, 'MA', 'Cup'),
-  coveredCompetition(31, null, 'Cup'),
-  { ...coveredCompetition(32, null, 'Cup'), hasFixture: true },
-  coveredCompetition(999999, 'MA', 'League'), // No registered public competition page.
+  ...[200, 201, 39, 140, 186, 61, 44, 822, 12, 2, 45, 143, 922, 31].map(coveredCompetition),
+  { ...coveredCompetition(32), hasFixture: true },
+  coveredCompetition(999999), // No registered public competition page.
 ];
 
-const hubs = [
-  { code: 'MA', name: 'Morocco', flagUrl: '/flags/ma.svg' },
-  { code: 'SN', name: 'Senegal', flagUrl: '/flags/sn.svg' },
-];
-
-const catalogue = (locale: Locale = 'en') => buildCompetitionRail(locale, covered, hubs, labels);
+const catalogue = (locale: Locale = 'en') => buildCompetitionRail(locale, covered, labels);
 
 describe('shared competition rail data', () => {
   it('ranks the approved English Leagues and Cups first', () => {
@@ -73,7 +53,6 @@ describe('shared competition rail data', () => {
     const { groups } = buildCompetitionRail(
       'en',
       covered.filter(({ id }) => id !== 186 && id !== 2),
-      hubs,
       labels,
     );
     expect(groups[0].entries.slice(0, 4).map(({ id }) => id)).toEqual([200, 39, 140, 61]);
@@ -84,30 +63,27 @@ describe('shared competition rail data', () => {
     expect(ids).toContain(32);
   });
 
-  it('keeps domestic coverage and published hubs independently discoverable', () => {
-    const { countries, countriesHref, rankingsHref, groups } = catalogue();
-    expect(countries.map(({ code }) => code)).toEqual(['MA', 'DZ', 'GB-ENG', 'FR', 'SN', 'ES']);
-    const [morocco, algeria, england] = countries;
-    expect(morocco.hubHref).toBe('/en/edition/maroc');
-    expect(morocco.leagues.map(({ id }) => id)).toEqual([200, 201]);
-    expect(morocco.cups.map(({ id }) => id)).toEqual([822]);
-    expect(morocco.cups[0].href).toBe('/en/competition/morocco/coupe-du-trone');
-    expect(groups.find(({ id }) => id === 'cups')?.entries.some(({ id }) => id === 12)).toBe(true);
-    expect(algeria.hubHref).toBeUndefined();
-    expect(england.leagues.map(({ id }) => id)).toContain(44);
-    expect(countries.find(({ code }) => code === 'SN')).toMatchObject({
-      hubHref: '/en/country/sn',
-      leagues: [],
-      cups: [],
-    });
+  it('keeps all 48 approved rail destinations in order without waiting for logo coverage', () => {
+    const { openGroups, countriesHref } = buildCompetitionRail('en', [], labels);
+    expect(openGroups.map(({ id, entries }) => [id, entries.map((entry) => entry.id)])).toEqual([
+      [
+        'popular',
+        [
+          200, 39, 140, 307, 12, 2, 822, 20, 186, 233, 202, 61, 78, 135, 201, 203, 301, 45, 143, 3,
+          848,
+        ],
+      ],
+      ['tournaments', [6, 1, 922, 8, 15, 4, 538, 973, 1015, 490, 587, 9, 5, 480, 524, 950, 920]],
+      ['qualifiers', [29, 36, 953, 960]],
+      ['womensClubs', [44, 142, 82, 139, 525, 1191]],
+    ]);
     expect(countriesHref).toBe('/en/countries');
-    expect(rankingsHref).toBe('/en/countries#fifa-rankings');
   });
 
   it.each(['en', 'ar', 'fr'] as const)(
     'keeps identity, edition and aliases stable in %s',
     (locale) => {
-      const { countries, groups } = catalogue(locale);
+      const { openGroups, groups, countriesHref } = catalogue(locale);
       const all = groups.flatMap(({ entries }) => entries);
       expect(new Set(all.map(({ id }) => id)).size).toBe(all.length);
       const wafcon = all.find(({ id }) => id === 922);
@@ -124,12 +100,17 @@ describe('shared competition rail data', () => {
       expect(
         all.filter(({ searchTerms }) => matchesRailSearch('EPL', searchTerms)).map(({ id }) => id),
       ).toEqual([39]);
-      expect(
-        countries
-          .filter(({ searchTerms }) => matchesRailSearch('Algerie', searchTerms))
-          .map(({ code }) => code),
-      ).toEqual(['DZ']);
-      expect(countries[0].hubHref).toBe(`/${locale}/edition/maroc`);
+      const approved = openGroups.flatMap(({ entries }) => entries);
+      expect(new Set(approved.map(({ href }) => href)).size).toBe(48);
+      expect(countriesHref).toBe(`/${locale}/countries`);
+      const search = (query: string) =>
+        approved.filter(({ searchTerms }) => matchesRailSearch(query, searchTerms));
+      expect(search('Botola').map(({ id }) => id)).toEqual([200, 201]);
+      expect(search('Botola Morocco').map(({ id }) => id)).toEqual([200, 201]);
+      expect(search('UWCL').map(({ id }) => id)).toEqual([525]);
+      expect(search('Algerie').map(({ id }) => id)).toEqual([186]);
+      expect(search('WAFCON').map(({ id }) => id)).toEqual([922]);
+      if (locale === 'en') expect(search('WAFCON')[0].href).toBe('/en/competition/caf/wafcon-2024');
     },
   );
 });

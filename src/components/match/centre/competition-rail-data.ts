@@ -1,50 +1,30 @@
 import {
   groupRailEntries,
   railCompetitionEntries,
-  railCupSection,
-  railGroupOf,
   type RailGroupId,
 } from '@/lib/constants/competition-directory';
 import { resolveCompetitionLogo } from '@/lib/constants/competition-logos';
 import { ALL_ENTRIES } from '@/lib/constants/competitions-mega-menu';
-import { getCountryNames } from '@/lib/constants/country-names-i18n';
 import { locales, type Locale } from '@/lib/i18n/config';
-import { flagImageSrc } from '@/lib/logos/flag-src';
+import { countriesDirectoryPath } from '@/lib/seo/country-directory-url';
 import {
-  countriesDirectoryPath,
-  countryDirectoryPath,
-  countryRankingsPath,
-  normalizeCountryDirectoryCode,
-} from '@/lib/seo/country-directory-url';
+  buildOpenRailGroups,
+  type CompetitionLabels,
+  type OpenRailGroup,
+  type RailEntry,
+} from './open-competition-rail';
 
-export interface RailEntry {
-  id: number;
-  label: string;
-  href: string;
-  logo: string | null;
-  searchTerms: string[];
-}
+export type { RailEntry } from './open-competition-rail';
 
 export interface RailGroup {
   id: RailGroupId;
   entries: RailEntry[];
 }
 
-export interface RailCountry {
-  code: string;
-  label: string;
-  flag: string | null;
-  hubHref?: string;
-  leagues: RailEntry[];
-  cups: RailEntry[];
-  searchTerms: string[];
-}
-
 export interface CompetitionRailProps {
   groups: RailGroup[];
-  countries: RailCountry[];
+  openGroups: OpenRailGroup[];
   countriesHref: string;
-  rankingsHref: string;
 }
 
 interface CompetitionCoverage {
@@ -52,19 +32,9 @@ interface CompetitionCoverage {
   logo: string | null;
   status: Parameters<typeof resolveCompetitionLogo>[2];
   hasFixture: boolean;
-  countryCode: string | null;
-  type: string;
   name: Record<string, string>;
   slug: string;
 }
-
-interface PublishedCountryHub {
-  code: string;
-  name: string;
-  flagUrl: string | null;
-}
-
-type CompetitionLabels = Readonly<Record<Locale, Readonly<Record<string, string>>>>;
 
 const shortlists = {
   leagues: [200, 39, 140, 186],
@@ -85,9 +55,6 @@ const extraCompetitionAliases: Readonly<Partial<Record<number, string[]>>> = {
   39: ['EPL', 'English Premier League'],
   822: ['Throne Cup'],
 };
-
-const countryPriority: Readonly<Partial<Record<string, number>>> = { MA: 0, DZ: 1 };
-const federationKeys = new Set(['fifa', 'uefa', 'caf', 'afc', 'ioc']);
 
 function normalizedSearch(value: string): string {
   return value
@@ -115,34 +82,18 @@ function withShortlist(group: RailGroup): RailGroup {
   return { ...group, entries: [...group.entries].sort((a, b) => rank(a.id) - rank(b.id)) };
 }
 
-function baseCountry(code: string, locale: Locale, hub?: PublishedCountryHub): RailCountry {
-  const localized = getCountryNames(code);
-  const label = hub?.name ?? localized?.[locale] ?? code;
-  return {
-    code,
-    label,
-    flag: hub ? hub.flagUrl : code === 'MA' ? '/flags/ma.svg' : flagImageSrc({ countryCode: code }),
-    ...(hub && { hubHref: countryDirectoryPath(locale, code) }),
-    leagues: [],
-    cups: [],
-    searchTerms: [...new Set([label, code, ...Object.values(localized ?? {})])],
-  };
-}
-
-/** Build one covered catalogue for browsing, search and country details. */
+/** Assemble the independent catalogues for the navbar and the full competition rail. */
 export function buildCompetitionRail(
   locale: Locale,
   coverage: readonly CompetitionCoverage[],
-  hubs: readonly PublishedCountryHub[],
   labels: CompetitionLabels,
 ): CompetitionRailProps {
   const byId = new Map(coverage.map((row) => [row.id, row]));
   const coveredInactiveIds = new Set(coverage.filter((row) => row.hasFixture).map((row) => row.id));
   const entries: RailEntry[] = [];
-  const domesticMembership = new Map<number, { countryCode: string; group: 'leagues' | 'cups' }>();
 
   for (const registration of railCompetitionEntries(locale, coveredInactiveIds)) {
-    const { competitionId: id, labelKey, countryKey, href } = registration;
+    const { competitionId: id, labelKey, href } = registration;
     const mark = byId.get(id);
     if (!mark) continue;
 
@@ -173,47 +124,11 @@ export function buildCompetitionRail(
         ),
       ],
     });
-
-    const countryCode = normalizeCountryDirectoryCode(mark.countryCode ?? '');
-    const group = railGroupOf(id);
-    if (!countryCode || federationKeys.has(countryKey)) continue;
-    if (
-      (group === 'leagues' && mark.type === 'League') ||
-      (group === 'cups' && mark.type === 'Cup' && railCupSection(id) === 'domesticCups')
-    ) {
-      domesticMembership.set(id, { countryCode, group });
-    }
   }
 
-  const countries = new Map<string, RailCountry>();
-  for (const hub of hubs) {
-    const code = normalizeCountryDirectoryCode(hub.code);
-    if (code) countries.set(code, baseCountry(code, locale, hub));
-  }
-
-  const groups = groupRailEntries(entries, locale).map(withShortlist);
-  for (const group of groups) {
-    for (const entry of group.entries) {
-      const domestic = domesticMembership.get(entry.id);
-      if (!domestic) continue;
-      const country =
-        countries.get(domestic.countryCode) ?? baseCountry(domestic.countryCode, locale);
-      country[domestic.group].push(entry);
-      countries.set(country.code, country);
-    }
-  }
-
-  const collator = new Intl.Collator(locale);
-  const countryRank = ({ code }: RailCountry) => countryPriority[code] ?? 2;
   return {
-    groups,
-    countries: [...countries.values()].sort(
-      (a, b) =>
-        countryRank(a) - countryRank(b) ||
-        collator.compare(a.label, b.label) ||
-        a.code.localeCompare(b.code),
-    ),
+    groups: groupRailEntries(entries, locale).map(withShortlist),
+    openGroups: buildOpenRailGroups(locale, coverage, labels),
     countriesHref: countriesDirectoryPath(locale),
-    rankingsHref: countryRankingsPath(locale),
   };
 }
