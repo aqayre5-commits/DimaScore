@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  matchweekLabelIndexes,
   positionBounds,
   positionHistoryWindow,
   positionSegments,
@@ -46,6 +47,13 @@ describe('standings position history', () => {
     expect(positionHistoryWindow(observations, 1, 'whole').map(({ number }) => number)).toEqual([
       1, 2, 3, 4, 5, 6, 7, 8, 9,
     ]);
+  });
+
+  it('labels every step when it fits and keeps the same label interval on narrow plots', () => {
+    expect([...matchweekLabelIndexes(13, 320)]).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    expect([...matchweekLabelIndexes(13, 240)]).toEqual([0, 2, 4, 6, 8, 10, 12]);
+    expect([...matchweekLabelIndexes(38, 240)]).toEqual([0, 4, 8, 12, 16, 20, 24, 28, 32, 36]);
+    expect([...matchweekLabelIndexes(1, 240)]).toEqual([0]);
   });
 
   it('uses solid cubic segments through every observation with level tangents at a reversal', () => {

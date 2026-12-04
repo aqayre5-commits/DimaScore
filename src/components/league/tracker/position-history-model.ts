@@ -3,6 +3,26 @@ export interface PositionHistoryWeek {
   ranks: Readonly<Record<number, number | null | undefined>>;
 }
 
+export const POSITION_HISTORY_STYLES = ['blue', 'amber', 'magenta', 'teal'] as const;
+
+export interface PositionHistoryClub {
+  id: number;
+  style: (typeof POSITION_HISTORY_STYLES)[number];
+}
+
+export function matchweekLabelIndexes(weekCount: number, plotWidth: number): Set<number> {
+  if (weekCount <= 1) return new Set(weekCount === 1 ? [0] : []);
+
+  const labelGap = 22;
+  const last = weekCount - 1;
+  const weekGap = Math.max(1, plotWidth) / last;
+  const step = Math.ceil(labelGap / weekGap);
+  const labels = new Set<number>();
+  for (let index = 0; index <= last; index += step) labels.add(index);
+  if ((last % step) * weekGap >= labelGap) labels.add(last);
+  return labels;
+}
+
 export function positionHistoryWindow(
   weeks: readonly PositionHistoryWeek[],
   selectedWeek: number,

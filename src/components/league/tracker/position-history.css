@@ -1,6 +1,8 @@
 .tracker-position-chart {
-  --tracker-chart-lightness: 0.49;
-  --tracker-chart-chroma: 0.15;
+  --tracker-blue: #145eaa;
+  --tracker-amber: #974900;
+  --tracker-magenta: #a02367;
+  --tracker-teal: #006d61;
   align-self: start;
   min-width: 0;
   color: var(--ink);
@@ -10,8 +12,10 @@
 }
 
 html:not([data-theme='light']) .tracker-position-chart {
-  --tracker-chart-lightness: 0.8;
-  --tracker-chart-chroma: 0.14;
+  --tracker-blue: #7bb7ff;
+  --tracker-amber: #ffc26b;
+  --tracker-magenta: #f694cb;
+  --tracker-teal: #68dfcc;
 }
 
 .tracker-chart-heading,
@@ -34,12 +38,6 @@ html:not([data-theme='light']) .tracker-position-chart {
   font-weight: 730;
   letter-spacing: -0.035em;
   line-height: 1.2;
-}
-
-.tracker-chart-heading p {
-  margin: 3px 0 0;
-  color: var(--muted);
-  font-size: 13px;
 }
 
 .tracker-chart-controls {
@@ -97,19 +95,39 @@ html:not([data-theme='light']) .tracker-position-chart {
 
 .tracker-chart-key {
   flex: none;
-  width: 23px;
+  width: 38px;
   height: 16px;
+}
+
+.tracker-position-chart [data-tracker-style='blue'] {
+  --tracker-stroke: var(--tracker-blue);
+}
+
+.tracker-position-chart [data-tracker-style='amber'] {
+  --tracker-stroke: var(--tracker-amber);
+  --tracker-dash: 11 5;
+}
+
+.tracker-position-chart [data-tracker-style='magenta'] {
+  --tracker-stroke: var(--tracker-magenta);
+  --tracker-dash: 3 5;
+}
+
+.tracker-position-chart [data-tracker-style='teal'] {
+  --tracker-stroke: var(--tracker-teal);
+  --tracker-dash: 9 4 1 4;
 }
 
 .tracker-chart-marker,
 .tracker-chart-line {
-  stroke: oklch(var(--tracker-chart-lightness) var(--tracker-chart-chroma) var(--tracker-hue));
+  stroke: var(--tracker-stroke);
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
 .tracker-chart-line {
   stroke-width: 2.65;
+  stroke-dasharray: var(--tracker-dash, none);
   fill: none;
 }
 
@@ -150,6 +168,7 @@ html:not([data-theme='light']) .tracker-position-chart {
   stroke-width: 1;
 }
 
+.tracker-chart-axis,
 .tracker-chart-week-tick,
 .tracker-chart-crosshair {
   stroke: var(--border);
@@ -183,8 +202,15 @@ html:not([data-theme='light']) .tracker-position-chart {
 }
 
 .tracker-chart-tooltip dt {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.tracker-chart-tooltip dt svg {
+  flex: none;
 }
 
 .tracker-chart-tooltip dd {

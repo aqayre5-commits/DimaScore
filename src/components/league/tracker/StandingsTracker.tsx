@@ -9,6 +9,7 @@ import { PeriodSelect } from '@/components/league/template/CompetitionBits';
 import type { TrackerEdition, TrackerTeam } from '@/lib/competitions/standings-tracker';
 import type { Locale } from '@/lib/i18n/config';
 import { PositionHistory } from './PositionHistory';
+import { POSITION_HISTORY_STYLES, type PositionHistoryClub } from './position-history-model';
 import './standings-tracker.css';
 
 interface TrackerProps {
@@ -65,19 +66,21 @@ function TrackerEditionView({
   const viewTabs = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<View>('top');
   const [weekIndex, setWeekIndex] = useState(edition.weeks.length - 1);
-  const [selectedClub, setSelectedClub] = useState<number | null>(null);
-  const [comparisons, setComparisons] = useState<number[]>([]);
+  const [selectedClub, setSelectedClub] = useState<PositionHistoryClub | null>(null);
+  const [comparisons, setComparisons] = useState<PositionHistoryClub[]>([]);
   const [allResults, setAllResults] = useState(false);
   const { teams, weeks } = edition;
   const week = weeks[weekIndex];
   const clubsById = new Map(teams.map((club) => [club.id, club]));
   const rows = view === 'top' ? week.rows.slice(0, 7) : week.rows.slice(-7);
   const firstRelegation = rows.find(({ zone }) => zone === 'relegation');
-  const primary =
-    selectedClub ??
+  const defaultClub =
     (view === 'top' ? rows.at(-1)?.teamId : firstRelegation?.teamId) ??
     rows[0]?.teamId ??
     teams[0]?.id;
+  const focus =
+    selectedClub ??
+    (defaultClub == null ? null : { id: defaultClub, style: POSITION_HISTORY_STYLES[0] });
   const group = new Set(rows.map(({ teamId }) => teamId));
   const results = week.results
     .filter(({ homeTeamId, awayTeamId }) => group.has(homeTeamId) || group.has(awayTeamId))
@@ -116,16 +119,27 @@ function TrackerEditionView({
   }
 
   function chooseClub(teamId: number) {
-    if (teamId !== primary) {
-      setComparisons((items) =>
-        items.flatMap((item) => (item === teamId ? (primary == null ? [] : [primary]) : [item])),
-      );
-      setSelectedClub(teamId);
+    if (focus && teamId !== focus.id) {
+      const comparison = comparisons.find((club) => club.id === teamId);
+      if (comparison) {
+        setComparisons((items) => items.map((club) => (club.id === teamId ? focus : club)));
+      }
+      setSelectedClub(comparison ?? { id: teamId, style: focus.style });
     }
     if (window.matchMedia('(max-width: 767px)').matches) {
       chart.current?.focus({ preventScroll: true });
       chart.current?.scrollIntoView({ block: 'start' });
     }
+  }
+
+  function addComparison(teamId: number) {
+    if (!focus || teamId === focus.id || comparisons.some((club) => club.id === teamId)) return;
+    const style = POSITION_HISTORY_STYLES.find(
+      (style) => style !== focus.style && comparisons.every((club) => club.style !== style),
+    );
+    if (!style) return;
+    setSelectedClub(focus);
+    setComparisons([...comparisons, { id: teamId, style }]);
   }
 
   const panelId = `${id}-table`;
@@ -242,7 +256,7 @@ function TrackerEditionView({
                   return (
                     <tr
                       key={row.teamId}
-                      data-selected={row.teamId === primary || undefined}
+                      data-selected={row.teamId === focus?.id || undefined}
                       data-tracker-zone={zone ? row.zone : undefined}
                     >
                       <td>{number(row.rank)}</td>
@@ -250,7 +264,7 @@ function TrackerEditionView({
                         <button
                           className="tracker-club-button"
                           type="button"
-                          aria-pressed={row.teamId === primary}
+                          aria-pressed={row.teamId === focus?.id}
                           aria-label={t('showClubHistory', { club: club.name })}
                           onClick={() => chooseClub(row.teamId)}
                         >
@@ -294,7 +308,7 @@ function TrackerEditionView({
           </div>
         </div>
 
-        {primary != null && (
+        {focus && (
           <div className="tracker-chart-wrap" ref={chart} tabIndex={-1}>
             <PositionHistory
               teams={teams.map(({ id, name, logo }) => ({ id, name, logoUrl: logo }))}
@@ -303,18 +317,12 @@ function TrackerEditionView({
                 ranks: Object.fromEntries(rows.map(({ teamId, rank }) => [teamId, rank])),
               }))}
               selectedWeek={weekIndex}
-              focus={primary}
+              focus={focus}
               mode={view}
               comparisons={comparisons}
-              onAddComparison={(club) =>
-                setComparisons((items) =>
-                  items.length < 3 && !items.includes(club) && club !== primary
-                    ? [...items, club]
-                    : items,
-                )
-              }
-              onRemoveComparison={(club) =>
-                setComparisons((items) => items.filter((id) => id !== club))
+              onAddComparison={addComparison}
+              onRemoveComparison={(id) =>
+                setComparisons((items) => items.filter((club) => club.id !== id))
               }
             />
           </div>

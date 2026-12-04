@@ -1,21 +1,15 @@
 import { useFormatter, useTranslations } from 'next-intl';
 import { X } from 'lucide-react';
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type CSSProperties,
-  type KeyboardEvent,
-  type PointerEvent,
-} from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { TeamMark } from '@/components/shared/TeamMark';
 import { PeriodSelect } from '@/components/league/template/CompetitionBits';
 import {
+  matchweekLabelIndexes,
   positionBounds,
   positionHistoryWindow,
   positionSegments,
   smoothPositionPath,
+  type PositionHistoryClub,
   type PositionHistoryWeek,
 } from './position-history-model';
 import './position-history.css';
@@ -31,25 +25,25 @@ interface PositionHistoryProps {
   weeks: readonly PositionHistoryWeek[];
   selectedWeek: number;
   mode: 'top' | 'bottom';
-  focus: number;
-  comparisons: readonly number[];
+  focus: PositionHistoryClub;
+  comparisons: readonly PositionHistoryClub[];
   onAddComparison: (id: number) => void;
   onRemoveComparison: (id: number) => void;
 }
 
 type Probe = { index: number; announce: boolean } | null;
 
-function clubMarker(shape: number, x: number, y: number, radius: number) {
-  switch (shape) {
-    case 1:
+function clubMarker(style: PositionHistoryClub['style'], x: number, y: number, radius: number) {
+  switch (style) {
+    case 'amber':
       return <rect x={x - radius} y={y - radius} width={2 * radius} height={2 * radius} rx={1} />;
-    case 2:
+    case 'magenta':
       return (
         <path
           d={`M${x} ${y - radius * 1.25}l${radius * 1.12} ${radius * 2.1}h${-radius * 2.24}Z`}
         />
       );
-    case 3:
+    case 'teal':
       return (
         <path
           d={`M${x} ${y - radius * 1.2}l${radius * 1.2} ${radius * 1.2}l${-radius * 1.2} ${radius * 1.2}l${-radius * 1.2} ${-radius * 1.2}Z`}
@@ -58,10 +52,6 @@ function clubMarker(shape: number, x: number, y: number, radius: number) {
     default:
       return <circle cx={x} cy={y} r={radius} />;
   }
-}
-
-function clubStyle(teamId: number): CSSProperties {
-  return { '--tracker-hue': (158 + Math.round(teamId * 137.508)) % 360 } as CSSProperties;
 }
 
 export function PositionHistory({
@@ -84,9 +74,9 @@ export function PositionHistory({
   const [probe, setProbe] = useState<Probe>(null);
   const visibleWeeks = positionHistoryWindow(weeks, selectedWeek, range);
   const teamsById = new Map(teams.map((team) => [team.id, team]));
-  const selected = [...new Set([focus, ...comparisons])].slice(0, 4).flatMap((clubId) => {
-    const team = teamsById.get(clubId);
-    return team ? [{ team, primary: clubId === focus }] : [];
+  const selected = [focus, ...comparisons].flatMap(({ id, style }) => {
+    const team = teamsById.get(id);
+    return team ? [{ team, style, primary: id === focus.id }] : [];
   });
 
   const hasChart = visibleWeeks.length > 0 && selected.length > 0;
@@ -117,20 +107,12 @@ export function PositionHistory({
   const x = (index: number) => (last === 0 ? right : left + ((right - left) * index) / last);
   const y = (rank: number) =>
     min === max ? (top + bottom) / 2 : top + ((rank - min) * (bottom - top)) / (max - min);
-  const labelCount =
-    range === 'recent' ? visibleWeeks.length : Math.min(visibleWeeks.length, width < 470 ? 5 : 8);
-  const labels = Array.from({ length: labelCount }, (_, i) =>
-    labelCount === 1 ? 0 : Math.round((i * last) / (labelCount - 1)),
-  );
+  const labels = matchweekLabelIndexes(visibleWeeks.length, right - left);
   const inspected = probe ? visibleWeeks[probe.index] : undefined;
   const restrictedTeams = teams.filter(
     ({ id: teamId }) => !selected.some(({ team }) => team.id === teamId),
   );
   const rangeLabel = range === 'recent' ? t('lastEightWeeks') : t('fullSeason');
-  const periodLabel =
-    visibleWeeks.length === 1
-      ? t('matchweek', { number: visibleWeeks[0].number })
-      : t('matchweekRange', { first: visibleWeeks[0].number, last: visibleWeeks[last].number });
 
   function showPointer(event: PointerEvent<SVGSVGElement>) {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -199,10 +181,7 @@ export function PositionHistory({
       aria-labelledby={`${id}-heading`}
     >
       <header className="tracker-chart-heading">
-        <div>
-          <h2 id={`${id}-heading`}>{t('positionHistory')}</h2>
-          <p>{periodLabel}</p>
-        </div>
+        <h2 id={`${id}-heading`}>{t('positionHistory')}</h2>
         <span id={`${id}-range-label`} className="sr-only">
           {t('chartRange')}
         </span>
@@ -222,16 +201,16 @@ export function PositionHistory({
 
       <div className="tracker-chart-controls">
         <ul className="tracker-chart-legend">
-          {selected.map(({ team, primary }) => {
+          {selected.map(({ team, primary, style }) => {
             const symbol = (
               <svg
                 className="tracker-chart-key"
-                style={clubStyle(team.id)}
-                viewBox="0 0 26 16"
+                data-tracker-style={style}
+                viewBox="0 0 42 16"
                 aria-hidden="true"
               >
-                <path className="tracker-chart-line" d="M2 8H24" />
-                <g className="tracker-chart-marker">{clubMarker(team.id % 4, 13, 8, 3.15)}</g>
+                <path className="tracker-chart-line" d="M2 8H40" />
+                <g className="tracker-chart-marker">{clubMarker(style, 21, 8, 3.15)}</g>
               </svg>
             );
             return (
@@ -290,6 +269,9 @@ export function PositionHistory({
       </div>
 
       <div className="tracker-chart-plot">
+        <span id={`${id}-plot-description`} className="sr-only">
+          {t('chartInstructions', { min, max })}
+        </span>
         <svg
           data-tracker-plot
           ref={plot}
@@ -299,7 +281,7 @@ export function PositionHistory({
           viewBox={`0 0 ${width} ${height}`}
           role="img"
           tabIndex={0}
-          aria-labelledby={`${id}-plot-title`}
+          aria-label={t('chartTitle', { clubs: selected.map(({ team }) => team.name).join(', ') })}
           aria-describedby={`${id}-plot-description`}
           onPointerMove={(event) => {
             if (event.pointerType !== 'touch') showPointer(event);
@@ -311,10 +293,6 @@ export function PositionHistory({
           onBlur={() => setProbe(null)}
           onKeyDown={inspectWithKeyboard}
         >
-          <title id={`${id}-plot-title`}>
-            {t('chartTitle', { clubs: selected.map(({ team }) => team.name).join(', ') })}
-          </title>
-          <desc id={`${id}-plot-description`}>{t('chartInstructions', { min, max })}</desc>
           {Array.from({ length: max - min + 1 }, (_, i) => min + i).map((rank) => (
             <g key={rank}>
               <line className="tracker-chart-grid" x1={left} x2={right} y1={y(rank)} y2={y(rank)} />
@@ -323,8 +301,10 @@ export function PositionHistory({
               </text>
             </g>
           ))}
+          <line className="tracker-chart-axis" x1={left} x2={right} y1={bottom} y2={bottom} />
           {visibleWeeks.map((week, index) => {
             const position = x(index);
+            const labelled = labels.has(index);
             return (
               <g key={week.number}>
                 <line
@@ -332,9 +312,9 @@ export function PositionHistory({
                   x1={position}
                   x2={position}
                   y1={bottom}
-                  y2={bottom + 4}
+                  y2={bottom + (labelled ? 6 : 4)}
                 />
-                {labels.includes(index) && (
+                {labelled && (
                   <text x={position} y={height - 6} textAnchor="middle">
                     {number(week.number)}
                   </text>
@@ -351,7 +331,7 @@ export function PositionHistory({
               y2={bottom + 3}
             />
           )}
-          {selected.map(({ team, primary }) => {
+          {selected.map(({ team, primary, style }) => {
             const segments = positionSegments(
               visibleWeeks.map((week, offset) => {
                 const rank = week.ranks[team.id];
@@ -367,7 +347,7 @@ export function PositionHistory({
                     ? 'tracker-chart-series tracker-chart-series-primary'
                     : 'tracker-chart-series'
                 }
-                style={clubStyle(team.id)}
+                data-tracker-style={style}
               >
                 {segments.map((segment, run) => (
                   <g key={segment[0][0]}>
@@ -386,7 +366,7 @@ export function PositionHistory({
                         return null;
                       return (
                         <g key={px} className="tracker-chart-marker">
-                          {clubMarker(team.id % 4, px, py, endpoint || active ? 4.45 : 3.1)}
+                          {clubMarker(style, px, py, endpoint || active ? 4.45 : 3.1)}
                         </g>
                       );
                     })}
@@ -410,9 +390,19 @@ export function PositionHistory({
           >
             <strong>{t('matchweek', { number: inspected.number })}</strong>
             <dl>
-              {selected.map(({ team }) => (
+              {selected.map(({ team, style }) => (
                 <div key={team.id}>
                   <dt>
+                    <svg
+                      data-tracker-style={style}
+                      className="tracker-chart-marker"
+                      viewBox="0 0 12 12"
+                      width="12"
+                      height="12"
+                      aria-hidden="true"
+                    >
+                      {clubMarker(style, 6, 6, 2.75)}
+                    </svg>
                     <bdi>{team.name}</bdi>
                   </dt>
                   <dd>{pronounceRank(inspected.ranks[team.id])}</dd>
