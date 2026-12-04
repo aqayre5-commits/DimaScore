@@ -16,11 +16,7 @@
 }
 
 .ds-topbar-brand {
-  display: inline-flex;
   align-self: stretch;
-  align-items: center;
-  gap: 8px;
-  border-radius: 6px;
   font-family: var(--font-display);
   font-size: 17px;
   font-weight: 700;
@@ -29,30 +25,13 @@
   white-space: nowrap;
 }
 
-.ds-topbar-brand:focus-visible {
-  outline: 2px solid var(--accent-azure-ink);
-  outline-offset: 2px;
-}
-
-.ds-topbar-brand img {
-  inline-size: 26px;
-  block-size: 30px;
-  object-fit: contain;
-}
-
 .ds-topbar-actions {
   display: none;
 }
 
 @media (min-width: 48rem) {
   .ds-topbar-brand {
-    gap: 10px;
     font-size: 20px;
-  }
-
-  .ds-topbar-brand img {
-    inline-size: 30px;
-    block-size: 34px;
   }
 
   .ds-topbar-actions {

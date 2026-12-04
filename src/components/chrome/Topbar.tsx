@@ -1,12 +1,12 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { ChevronDown, Star } from 'lucide-react';
 import { IntentLink } from '@/components/shared/IntentLink';
 import { isCountryDirectoryPath } from '@/lib/seo/country-directory-url';
+import { BrandLink } from './BrandLink';
 import { DesktopLangSwitcher } from './DesktopLangSwitcher';
 import { SettingsSheet } from './SettingsSheet';
 import { ThemeToggle } from './ThemeToggle';
@@ -18,20 +18,15 @@ export function Topbar() {
   const locale = useLocale();
   const pathname = usePathname();
   const { section, open, openFlyout, deferFlyoutClose } = useSiteNavigation();
-  const DestinationLink = isCountryDirectoryPath(pathname) ? IntentLink : Link;
+  const intent = isCountryDirectoryPath(pathname);
+  const DestinationLink = intent ? IntentLink : Link;
   const home = pathname === `/${locale}` || pathname === `/${locale}/`;
   const currentSection = navigationSection(pathname);
 
   return (
     <nav data-app-topbar className="ds-topbar" aria-label={t('mainNav')}>
       <div className="ds-public-topbar">
-        <DestinationLink href={`/${locale}`} className="ds-topbar-brand">
-          <Image src="/master-logo-transparent.png" alt="" width={30} height={32} priority />
-          <bdi dir="ltr">
-            <span className="text-brand-green">Dima</span>
-            <span className="text-brand-red">Score</span>
-          </bdi>
-        </DestinationLink>
+        <BrandLink locale={locale} placement="header" intent={intent} />
 
         <div className="ds-topbar-links">
           <DestinationLink

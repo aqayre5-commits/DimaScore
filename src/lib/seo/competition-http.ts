@@ -31,7 +31,8 @@ type Resolution =
 const MISSING = { kind: 'missing' } as const;
 const COMPETITION_PREFIX = /^\/(fr|en|ar)\/competition(?:\/|$)/;
 const LEAF = /^(?:\/(\d{4}))?(?:\/(bracket|round\/([^/]+)))?$/;
-const OPEN_GRAPH_IMAGE = /^\/opengraph-image(?:\/[^/]+)?$/;
+// Next appends a base-36 suffix to metadata files inside a route group.
+const OPEN_GRAPH_IMAGE = /^\/opengraph-image(?:-[a-z0-9]{1,6})?(?:\/[^/]+)?$/;
 
 export function competitionPublicSeasons(
   competitionId: number,

@@ -4,6 +4,7 @@ import { notFound, permanentRedirect } from 'next/navigation';
 import { slugify } from '@/lib/ingestion/slug';
 import { locales, defaultLocale, type Locale } from '@/lib/i18n/config';
 import { BASE_URL } from '@/lib/constants/site';
+import { DEFAULT_SHARE_IMAGE } from '@/lib/seo/default-share-image';
 import { SeoBreadcrumb, type BreadcrumbSegment } from '@/components/chrome/SeoBreadcrumb';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { buildGraph, buildWebPage, buildPerson, buildBreadcrumbList } from '@/lib/seo/jsonld';
@@ -66,9 +67,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       siteName: 'DimaScore',
       locale: locale === 'ar' ? 'ar_MA' : locale === 'fr' ? 'fr_MA' : 'en_US',
       type: 'profile',
+      images: [DEFAULT_SHARE_IMAGE],
     },
     twitter: {
-      card: 'summary',
+      card: 'summary_large_image',
       title,
       description,
     },

@@ -5,6 +5,7 @@ import { type Locale } from '@/lib/i18n/config';
 import { BASE_URL } from '@/lib/constants/site';
 import { resolveCompetitionSeason } from '@/lib/competitions/league-season-query';
 import { Botola2ClassementPage } from '@/components/seo/Botola2ClassementPage';
+import { DEFAULT_SHARE_IMAGE } from '@/lib/seo/default-share-image';
 import {
   BOTOLA_2_CLASSEMENT_SLUGS,
   BOTOLA_2_COMPETITION_ID,
@@ -36,6 +37,7 @@ export async function generateBotola2ClassementMetadata(locale: string): Promise
       siteName: 'DimaScore',
       locale: OG_LOCALE[typed],
       type: 'website',
+      images: [DEFAULT_SHARE_IMAGE],
     },
     twitter: {
       card: 'summary_large_image' as const,
