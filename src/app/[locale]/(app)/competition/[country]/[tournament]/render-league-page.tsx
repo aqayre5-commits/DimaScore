@@ -30,7 +30,10 @@ import {
   getCompetitionTeams,
   getLeagueStatsMeta,
 } from '@/lib/db/queries/league';
-import { getPremierLeagueMatchweek } from '@/lib/db/queries/premier-league-matchweek';
+import {
+  getPremierLeagueMatchweek,
+  getPremierLeagueXIPeriods,
+} from '@/lib/db/queries/premier-league-matchweek';
 import { getPremierLeagueCleanSheets } from '@/lib/db/queries/premier-league-clean-sheets';
 import { PREMIER_LEAGUE_ID } from '@/lib/competitions/premier-league-featured';
 import { resolveCompetitionSeason } from '@/lib/competitions/league-season-query';
@@ -358,6 +361,7 @@ export async function renderLeaguePage(
             statsPlayerCount={statsMeta.playerCount}
             statsThroughLabel={statsThroughLabel}
             matchweek={matchweek}
+            xiPeriods={matchweek ? getPremierLeagueXIPeriods(fixtures) : undefined}
           />
         </div>
       </div>

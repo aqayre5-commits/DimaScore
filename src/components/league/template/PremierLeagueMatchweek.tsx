@@ -1,5 +1,6 @@
 'use client';
 
+import { useQuery } from '@tanstack/react-query';
 import { useId, useRef, useState, type CSSProperties } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { PitchField, PitchGraphics, PitchShirt } from '@/components/match/centre/PitchGraphics';
@@ -10,12 +11,14 @@ import type {
   MatchweekLeader,
   MatchweekRatedPlayer,
   PremierLeagueMatchweek,
+  PremierLeagueXIView,
 } from '@/lib/db/queries/premier-league-matchweek';
 import type { Locale } from '@/lib/i18n/config';
 import { teamLabel } from '@/lib/i18n/localized-names';
 import { kitCssVars } from '@/lib/match/kit-colours';
 import { shortName, slotPosition } from '@/lib/match/match-centre';
 import { matchHref } from '@/lib/seo/match-slug';
+import { PeriodSelect } from './CompetitionBits';
 
 const POSITIONS = { G: 'goalkeeper', D: 'defender', M: 'midfielder', F: 'forward' } as const;
 const FORMATION = [1, 4, 3, 3];
@@ -23,17 +26,26 @@ const FORMATION_LABEL = FORMATION.slice(1).join('–');
 const RATING_FORMAT = { minimumFractionDigits: 1, maximumFractionDigits: 1 };
 const METRICS = ['goals', 'assists', 'redCards'] as const;
 type Metric = (typeof METRICS)[number];
+type XIPeriod = number | 'season';
 
 type MatchweekCrestSource = Pick<MatchweekLeader, 'teamId' | 'teamName' | 'teamLogo'>;
 
-function ClubMark({ player }: { player: MatchweekCrestSource }) {
+function ClubMark({
+  player,
+  decorative = false,
+  size = 22,
+}: {
+  player: MatchweekCrestSource;
+  decorative?: boolean;
+  size?: number;
+}) {
   return (
     <TeamMark
       src={player.teamLogo}
       teamId={player.teamId}
       name={player.teamName}
-      alt={player.teamName}
-      size={22}
+      alt={decorative ? '' : player.teamName}
+      size={size}
     />
   );
 }
@@ -178,8 +190,102 @@ export function PremierLeagueXI({
   week,
   fixtures,
   locale,
+  seasonYear,
+  periods,
 }: {
   week: PremierLeagueMatchweek;
+  fixtures: FixtureWithTeams[];
+  locale: Locale;
+  seasonYear: number;
+  periods: { matchweeks: number[]; seasonComplete: boolean };
+}) {
+  const t = useTranslations('premierLeagueMatchweek');
+  const titleId = useId();
+  const selectionId = useId();
+  const [period, setPeriod] = useState<XIPeriod>(week.roundNumber);
+  const isDefault = period === week.roundNumber;
+  const fullSeason = period === 'season';
+  const matchweeks = [...new Set([week.roundNumber, ...periods.matchweeks])].sort((a, b) => b - a);
+  const query = useQuery({
+    queryKey: ['premier-league-xi', seasonYear, locale, period],
+    enabled: !isDefault,
+    retry: false,
+    queryFn: async ({ signal }): Promise<PremierLeagueXIView> => {
+      const params = new URLSearchParams({
+        season: String(seasonYear),
+        period: String(period),
+        locale,
+      });
+      const response = await fetch(`/api/v1/premier-league/xi?${params}`, { signal });
+      if (!response.ok) throw new Error('Unable to load Premier League XI');
+      return response.json();
+    },
+  });
+  const view = isDefault ? week : query.data;
+  const label = fullSeason ? t('fullSeason') : t('matchweekOption', { round: period });
+
+  function selectPeriod(value: string) {
+    if (value === 'season' && periods.seasonComplete) {
+      setPeriod('season');
+    } else {
+      const round = Number(value);
+      if (matchweeks.includes(round)) setPeriod(round);
+    }
+  }
+
+  return (
+    <section className="pl-matchweek-xi" aria-labelledby={titleId} data-xi-period={period}>
+      <div className="pl-head pl-matchweek-xi-head">
+        <h2 id={titleId}>{t(fullSeason ? 'seasonXI' : 'eleven')}</h2>
+        <span id={selectionId} className="sr-only">
+          {t('selectXIPeriod')}
+        </span>
+        <PeriodSelect
+          value={String(period)}
+          onChange={selectPeriod}
+          labelledBy={selectionId}
+          display={label}
+        >
+          {periods.seasonComplete && <option value="season">{t('fullSeason')}</option>}
+          {matchweeks.map((round) => (
+            <option key={round} value={round}>
+              {t('matchweekOption', { round })}
+            </option>
+          ))}
+        </PeriodSelect>
+      </div>
+      {view ? (
+        <PremierLeagueXIPitch
+          key={period}
+          view={view}
+          period={period}
+          fixtures={fixtures}
+          locale={locale}
+        />
+      ) : (
+        <PitchGraphics>
+          <div className="lu-pitch pl-matchweek-pitch pl-matchweek-pitch-placeholder">
+            <div aria-busy={!query.isError}>
+              <PitchField />
+            </div>
+            <p role="status" className="pl-matchweek-pitch-message">
+              {t(query.isError ? 'xiLoadError' : 'xiLoading')}
+            </p>
+          </div>
+        </PitchGraphics>
+      )}
+    </section>
+  );
+}
+
+function PremierLeagueXIPitch({
+  view,
+  period,
+  fixtures,
+  locale,
+}: {
+  view: PremierLeagueXIView;
+  period: XIPeriod;
   fixtures: FixtureWithTeams[];
   locale: Locale;
 }) {
@@ -187,34 +293,22 @@ export function PremierLeagueXI({
   const tLineups = useTranslations('matchCentre.lineups');
   const tLeague = useTranslations('leaguePage');
   const format = useFormatter();
-  const titleId = useId();
   const ratingsId = useId();
   const dialogTitleId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const [player, setPlayer] = useState<MatchweekRatedPlayer | null>(null);
   const [ratingsOpen, setRatingsOpen] = useState(false);
-  const hasRatings = Object.values(week.ratingLeaders).some((leaders) => leaders.length > 0);
-  const eleven = week.eleven;
+  const isSeason = period === 'season';
+  const hasRatings =
+    !isSeason && Object.values(view.ratingLeaders).some((leaders) => leaders.length > 0);
+  const eleven = view.eleven;
   const players = eleven
     ? [eleven.goalkeeper, ...eleven.defenders, ...eleven.midfielders, ...eleven.forwards]
     : [];
-  const fixture = player && fixtures.find((match) => match.id === player.fixtureId);
-  const round = t('weekCode', { round: week.roundNumber });
+  const fixture = !isSeason && player && fixtures.find((match) => match.id === player.fixtureId);
 
   return (
-    <section className="pl-matchweek-xi" aria-labelledby={titleId}>
-      <div className="pl-head">
-        <h2 id={titleId}>{t('eleven')}</h2>
-        <span className="pl-matchweek-meta">
-          {round}
-          {eleven && (
-            <>
-              {' '}
-              · <bdi dir="ltr">{FORMATION_LABEL}</bdi>
-            </>
-          )}
-        </span>
-      </div>
+    <>
       {eleven ? (
         <PitchGraphics>
           <div className="lu-pitch pl-matchweek-pitch" dir="ltr">
@@ -264,27 +358,37 @@ export function PremierLeagueXI({
           </div>
         </PitchGraphics>
       ) : (
-        <p className="pl-empty">{t('elevenUnavailable')}</p>
+        <p className="pl-empty pl-matchweek-xi-status">
+          {t(isSeason ? 'seasonXIUnavailable' : 'elevenUnavailable')}
+        </p>
       )}
-      <div className="pl-matchweek-footer">
-        <span className="pl-matchweek-meta">
-          {t('rated', { rated: week.ratedMatches, total: week.totalMatches })}
-        </span>
-        {hasRatings && (
-          <button
-            type="button"
-            className="link"
-            aria-controls={ratingsId}
-            aria-expanded={ratingsOpen}
-            onClick={() => setRatingsOpen((open) => !open)}
-          >
-            {t('allRatings')}
-          </button>
-        )}
-      </div>
-      {hasRatings && (
+      {(!isSeason || eleven) && (
+        <div className="pl-matchweek-footer">
+          <span className="pl-matchweek-meta">
+            {t('rated', { rated: view.ratedMatches, total: view.totalMatches })}
+            {eleven && (
+              <>
+                {' '}
+                · <bdi dir="ltr">{FORMATION_LABEL}</bdi>
+              </>
+            )}
+          </span>
+          {hasRatings && (
+            <button
+              type="button"
+              className="link"
+              aria-controls={ratingsId}
+              aria-expanded={ratingsOpen}
+              onClick={() => setRatingsOpen((open) => !open)}
+            >
+              {t('allRatings')}
+            </button>
+          )}
+        </div>
+      )}
+      {hasRatings && typeof period === 'number' && (
         <div id={ratingsId} hidden={!ratingsOpen}>
-          {ratingsOpen && <PremierLeagueRatings week={week} locale={locale} />}
+          {ratingsOpen && <PremierLeagueRatings view={view} round={period} locale={locale} />}
         </div>
       )}
       <dialog
@@ -297,16 +401,19 @@ export function PremierLeagueXI({
         }}
       >
         <div className="lu-modal-top">
-          <div>
-            <h2 id={dialogTitleId}>
-              <bdi>{player?.playerName}</bdi>
-            </h2>
-            {player && (
-              <p>
-                <bdi>{player.teamName}</bdi> · {t(POSITIONS[player.position])} ·{' '}
-                {t('minutes', { n: player.minutesPlayed })}
-              </p>
-            )}
+          <div className="pl-matchweek-player-heading">
+            {player && <ClubMark player={player} decorative size={32} />}
+            <div>
+              <h2 id={dialogTitleId}>
+                <bdi>{player?.playerName}</bdi>
+              </h2>
+              {player && (
+                <p>
+                  <bdi>{player.teamName}</bdi> · {t(POSITIONS[player.position])} ·{' '}
+                  {t('minutes', { n: player.minutesPlayed })}
+                </p>
+              )}
+            </div>
           </div>
           <button
             type="button"
@@ -324,17 +431,33 @@ export function PremierLeagueXI({
                 {format.number(player.rating, RATING_FORMAT)} / {format.number(10)}
               </bdi>
             </strong>
-            <IntentLink href={player.fixtureHref}>
-              {fixture ? <FixtureResult fixture={fixture} locale={locale} /> : tLeague('viewMatch')}
-            </IntentLink>
+            {isSeason ? (
+              <span className="pl-matchweek-meta">{t('seasonRating')}</span>
+            ) : (
+              <IntentLink href={player.fixtureHref}>
+                {fixture ? (
+                  <FixtureResult fixture={fixture} locale={locale} />
+                ) : (
+                  tLeague('viewMatch')
+                )}
+              </IntentLink>
+            )}
           </div>
         )}
       </dialog>
-    </section>
+    </>
   );
 }
 
-function PremierLeagueRatings({ week, locale }: { week: PremierLeagueMatchweek; locale: Locale }) {
+function PremierLeagueRatings({
+  view,
+  round,
+  locale,
+}: {
+  view: PremierLeagueXIView;
+  round: number;
+  locale: Locale;
+}) {
   const t = useTranslations('premierLeagueMatchweek');
   const tLeague = useTranslations('leaguePage');
   const format = useFormatter();
@@ -342,9 +465,9 @@ function PremierLeagueRatings({ week, locale }: { week: PremierLeagueMatchweek; 
   return (
     <section className="pl-matchweek-ratings" aria-labelledby={headingId}>
       <div className="pl-head">
-        <h2 id={headingId}>{t('ratings', { round: week.roundNumber })}</h2>
+        <h2 id={headingId}>{t('ratings', { round })}</h2>
         <span className="pl-matchweek-meta">
-          {t('rated', { rated: week.ratedMatches, total: week.totalMatches })}
+          {t('rated', { rated: view.ratedMatches, total: view.totalMatches })}
         </span>
       </div>
       <table className="pl-ranking" aria-labelledby={headingId}>
@@ -364,7 +487,7 @@ function PremierLeagueRatings({ week, locale }: { week: PremierLeagueMatchweek; 
         </thead>
         <tbody>
           {(Object.keys(POSITIONS) as (keyof typeof POSITIONS)[]).map((position) => {
-            const leaders = week.ratingLeaders[position];
+            const leaders = view.ratingLeaders[position];
             return (
               <tr key={position}>
                 <th scope="row">{t(POSITIONS[position])}</th>

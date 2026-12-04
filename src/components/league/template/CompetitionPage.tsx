@@ -5,7 +5,10 @@ import { useTranslations } from 'next-intl';
 import { mcFont } from '@/components/match/centre/font';
 import type { FixtureWithTeams, StandingRow } from '@/lib/db/queries';
 import type { TopPlayerRow, TopCardRow, RoundInfo } from '@/lib/db/queries/league';
-import type { PremierLeagueMatchweek } from '@/lib/db/queries/premier-league-matchweek';
+import type {
+  getPremierLeagueXIPeriods,
+  PremierLeagueMatchweek,
+} from '@/lib/db/queries/premier-league-matchweek';
 import type { PremierLeagueCleanSheets } from '@/lib/db/queries/premier-league-clean-sheets';
 import type { Locale } from '@/lib/i18n/config';
 import type { CompetitionTabHashes } from '@/lib/competitions/league-navigation';
@@ -104,6 +107,7 @@ export interface CompetitionPageProps {
   statsPlayerCount?: number;
   statsThroughLabel?: string | null;
   matchweek?: PremierLeagueMatchweek | null;
+  xiPeriods?: ReturnType<typeof getPremierLeagueXIPeriods>;
 }
 
 const TAB_KEYS = ['overview', 'fixtures', 'standings', 'stats', 'teams'] as const;
@@ -179,6 +183,7 @@ export function CompetitionPage({
   statsPlayerCount = 0,
   statsThroughLabel = null,
   matchweek,
+  xiPeriods,
 }: CompetitionPageProps) {
   const t = useTranslations('leaguePage');
   const teamsLabel = useTranslations('chrome')('teams');
@@ -444,10 +449,12 @@ export function CompetitionPage({
                   <p className="pl-empty">{t('comingSoon')}</p>
                 )}
               </section>
-              {matchweek && (
+              {matchweek && xiPeriods && (
                 <PremierLeagueXI
                   key={`${seasonYear}-xi-${matchweek.roundNumber}`}
                   week={matchweek}
+                  seasonYear={seasonYear}
+                  periods={xiPeriods}
                   fixtures={fixtures}
                   locale={locale}
                 />

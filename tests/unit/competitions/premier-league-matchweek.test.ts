@@ -1,11 +1,20 @@
-import { describe, expect, it } from 'vitest';
-import { getPremierLeagueMatchweek } from '@/lib/db/queries/premier-league-matchweek';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  getPremierLeagueMatchweek,
+  getPremierLeagueXI,
+  getPremierLeagueXIPeriods,
+} from '@/lib/db/queries/premier-league-matchweek';
 import type { FixtureWithTeams } from '@/lib/db/queries';
 import { fixtureLineups, fixturePlayerStats, fixtures } from '@/lib/db/schema';
 
 type MatchweekDB = Parameters<typeof getPremierLeagueMatchweek>[0];
 
-function mockDB(events: unknown[] = [], ratings: unknown[] = [], lineups: unknown[] = []) {
+function mockDB(
+  events: unknown[] = [],
+  ratings: unknown[] = [],
+  lineups: unknown[] = [],
+  onRead?: (table: unknown) => void,
+) {
   const data = new Map<unknown, unknown[]>([
     [fixtures, events],
     [fixturePlayerStats, ratings],
@@ -17,7 +26,10 @@ function mockDB(events: unknown[] = [], ratings: unknown[] = [], lineups: unknow
         const query = {
           leftJoin: () => query,
           innerJoin: () => query,
-          where: () => Promise.resolve(data.get(table)),
+          where: () => {
+            onRead?.(table);
+            return Promise.resolve(data.get(table));
+          },
         };
         return query;
       },
@@ -217,5 +229,216 @@ describe('Premier League matchweek recap', () => {
     expect(recap?.eleven?.midfielders).toHaveLength(3);
     expect(recap?.eleven?.forwards.map((entry) => entry.playerId)).toEqual([9, 10, 11]);
     expect(recap?.ratingLeaders.F.map((entry) => entry.playerId)).toEqual([9, 10, 11]);
+  });
+});
+
+function finishedSeason() {
+  const clubs = Array.from({ length: 20 }, (_, index) => index + 41);
+  const firstHalf = Array.from({ length: 19 }, (_, round) => {
+    const matches = clubs.slice(0, 10).map((homeTeamId, index) => {
+      const awayTeamId = clubs[clubs.length - index - 1];
+      return {
+        ...fixture(round * 10 + index + 1, round + 1),
+        homeTeamId,
+        awayTeamId,
+      };
+    });
+    clubs.splice(1, 0, clubs.pop()!);
+    return matches;
+  }).flat();
+  return [
+    ...firstHalf,
+    ...firstHalf.map(({ id, roundNumber, homeTeamId, awayTeamId }) => ({
+      ...fixture(id + 190, roundNumber! + 19),
+      homeTeamId: awayTeamId,
+      awayTeamId: homeTeamId,
+    })),
+  ];
+}
+
+function rating(
+  fixtureId: number,
+  teamId: number,
+  playerId: number,
+  position: string,
+  value = '8.0',
+  minutes = 90,
+) {
+  return {
+    fixtureId,
+    teamId,
+    playerId,
+    position,
+    minutes,
+    rating: value,
+    slug: `player-${playerId}`,
+    first: null,
+    last: null,
+    names: { en: `Player ${playerId}` },
+    birthDate: null,
+  };
+}
+
+function twoSidedCoverage(matches: ReturnType<typeof finishedSeason>) {
+  return matches.flatMap(({ id, homeTeamId, awayTeamId }) => [
+    rating(id, homeTeamId, 1000 + homeTeamId, 'G', '6.0', 1),
+    rating(id, awayTeamId, 1000 + awayTeamId, 'G', '6.0', 1),
+  ]);
+}
+
+describe('Premier League XI periods', () => {
+  it('lists valid played rounds and opens a season only after every pairing has a final score', () => {
+    const schedule = finishedSeason();
+    const postponed = { ...schedule[0], roundNumber: 38 };
+    const cancelled = { ...postponed, id: 1000, statusCode: 'CANC', homeScore: null };
+    const relabelled = [postponed, ...schedule.slice(1), cancelled];
+    expect(getPremierLeagueXIPeriods(relabelled)).toEqual({
+      matchweeks: Array.from({ length: 38 }, (_, index) => 38 - index),
+      seasonComplete: true,
+    });
+    expect(getPremierLeagueXIPeriods(schedule.slice(1)).seasonComplete).toBe(false);
+    expect(
+      getPremierLeagueXIPeriods([...schedule.slice(1), { ...schedule[1], id: 1000 }])
+        .seasonComplete,
+    ).toBe(false);
+    expect(
+      getPremierLeagueXIPeriods([...schedule, { ...postponed, id: 1000, homeScore: 1 }])
+        .seasonComplete,
+    ).toBe(false);
+    expect(
+      getPremierLeagueXIPeriods([
+        fixture(1, 39),
+        fixture(2, 12, { statusCode: 'NS' }),
+        fixture(3, 10),
+      ]),
+    ).toEqual({ matchweeks: [10], seasonComplete: false });
+  });
+
+  it('reads the selected week without event data and skips unplayed or invalid periods', async () => {
+    const onRead = vi.fn();
+    const ratings = [rating(1, 41, 1, ' g '), rating(1, 42, 2, 'F')];
+    const db = mockDB([], ratings, [], onRead);
+    const schedule = [
+      fixture(1, 4),
+      fixture(2, 4, { statusCode: 'NS' }),
+      fixture(3, 5, { statusCode: 'NS' }),
+    ];
+    for (const period of [5, 39, 'season'] as const) {
+      expect(await getPremierLeagueXI(db, 2026, schedule, period, 'en')).toBeNull();
+    }
+    expect(onRead).not.toHaveBeenCalled();
+
+    expect(await getPremierLeagueXI(db, 2026, schedule, 4, 'en')).toMatchObject({
+      ratedMatches: 1,
+      totalMatches: 2,
+      ratingLeaders: { G: [{ playerId: 1 }], F: [{ playerId: 2 }] },
+    });
+    expect(onRead.mock.calls.map(([table]) => table)).toEqual([fixturePlayerStats, fixtureLineups]);
+  });
+
+  it('requires 90% two-sided ratings and a complete eligible team', async () => {
+    const schedule = finishedSeason();
+    const ratings = [
+      ...twoSidedCoverage(schedule.slice(0, 341)),
+      rating(schedule[341].id, schedule[341].homeTeamId, 1, 'G'),
+      rating(schedule[341].id, schedule[341].awayTeamId, 2, 'F', '11.0'),
+    ];
+    const onRead = vi.fn();
+    const unavailable = {
+      totalMatches: 380,
+      eleven: null,
+      ratingLeaders: { G: [], D: [], M: [], F: [] },
+    };
+    expect(
+      await getPremierLeagueXI(mockDB([], ratings, [], onRead), 2026, schedule, 'season', 'en'),
+    ).toEqual({
+      ...unavailable,
+      ratedMatches: 341,
+    });
+    expect(
+      await getPremierLeagueXI(
+        mockDB([], twoSidedCoverage(schedule.slice(0, 342)), [], onRead),
+        2026,
+        schedule,
+        'season',
+        'en',
+      ),
+    ).toEqual({ ...unavailable, ratedMatches: 342 });
+    expect(onRead.mock.calls.map(([table]) => table)).toEqual([
+      fixturePlayerStats,
+      fixturePlayerStats,
+    ]);
+  });
+
+  it('selects eleven distinct players by weighted season rating, primary role and rated minutes', async () => {
+    const schedule = finishedSeason();
+    const covered = schedule.slice(0, 342);
+    const appearances = covered.filter(
+      ({ homeTeamId, awayTeamId }) => homeTeamId === 41 || awayTeamId === 41,
+    );
+    const transferred = covered[341];
+    const latestClub =
+      transferred.homeTeamId === 41 ? transferred.awayTeamId : transferred.homeTeamId;
+    const roles = ['G', ' d ', 'D', 'D', 'D', 'M', 'M', 'M', 'F', 'F', 'F', 'F', 'F'];
+    const ratings = [
+      ...twoSidedCoverage(covered),
+      ...roles.flatMap((position, index) =>
+        appearances
+          .slice(0, 19)
+          .map(({ id }, appearance) =>
+            rating(
+              id,
+              41,
+              index + 1,
+              position,
+              index === 12 ? '9.9' : '8.0',
+              index === 12 && appearance === 18 ? 89 : 90,
+            ),
+          ),
+      ),
+      rating(transferred.id, latestClub, 2, 'M', '8.0', 75),
+      rating(appearances[19].id, 41, 9, 'F', '8.2', 90),
+      rating(appearances[19].id, 41, 12, 'F', '8.1', 30),
+      rating(appearances[19].id, 41, 13, 'F', '10.0', 200),
+      rating(schedule[379].id, schedule[379].homeTeamId, 10, 'F', '10.0', 90),
+    ];
+    const kit = { primary: '#AA0000', number: '#FFFFFF', border: '#AA0000', source: 'api' };
+    const lineups = [
+      {
+        fixtureId: transferred.id,
+        teamId: latestClub,
+        starters: [{ player: { id: 2, number: 23 } }],
+        substitutes: [],
+        colors: { player: kit },
+      },
+    ];
+    // Input order need not match kickoff order or ranking order.
+    const view = await getPremierLeagueXI(
+      mockDB([], ratings.reverse(), lineups),
+      2026,
+      schedule,
+      'season',
+      'en',
+    );
+    expect(view?.ratedMatches).toBe(342);
+    expect(view?.eleven?.goalkeeper.playerId).toBe(1);
+    expect(view?.eleven?.defenders.map((player) => player.playerId)).toEqual([2, 3, 4, 5]);
+    expect(view?.eleven?.defenders[0]).toMatchObject({
+      teamId: latestClub,
+      fixtureId: transferred.id,
+      kit,
+      shirtNumber: 23,
+      position: 'D',
+      minutesPlayed: 1785,
+    });
+    expect(view?.eleven?.midfielders.map((player) => player.playerId)).toEqual([6, 7, 8]);
+    expect(view?.eleven?.forwards.map((player) => player.playerId)).toEqual([9, 12, 10]);
+    expect(view?.eleven?.forwards[0]?.rating).toBeCloseTo(8.01);
+    expect(view?.eleven?.forwards[1]?.rating).toBeCloseTo(
+      (19 * 90 * 8 + 30 * 8.1) / (19 * 90 + 30),
+      6,
+    );
+    expect(view?.eleven?.forwards[2]?.minutesPlayed).toBe(1710);
+    expect(view?.ratingLeaders).toEqual({ G: [], D: [], M: [], F: [] });
   });
 });
