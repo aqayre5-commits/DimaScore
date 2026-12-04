@@ -227,7 +227,7 @@ export function PremierLeagueXI({
     !fullSeason && view?.eleven
       ? (view.eleven.formation?.replaceAll('-', '–') ?? FORMATION_LABEL)
       : null;
-  const label = fullSeason ? t('fullSeason') : t('matchweekOption', { round: period });
+  const label = fullSeason ? t('fullSeason') : t('shortMatchweekOption', { round: period });
 
   function selectPeriod(value: string) {
     if (value === 'season' && periods.seasonComplete) {
@@ -242,7 +242,7 @@ export function PremierLeagueXI({
     <section className="pl-matchweek-xi" aria-labelledby={titleId} data-xi-period={period}>
       <div className="pl-head pl-matchweek-xi-head">
         <div className="pl-matchweek-xi-title">
-          <h2 id={titleId}>{t(fullSeason ? 'seasonXI' : 'eleven')}</h2>
+          <h2 id={titleId}>{t(fullSeason ? 'seasonXI' : 'teamOfTheWeek')}</h2>
           <div className="pl-matchweek-formation" aria-live="polite">
             {formation && (
               <>
@@ -263,8 +263,8 @@ export function PremierLeagueXI({
         >
           {periods.seasonComplete && <option value="season">{t('fullSeason')}</option>}
           {matchweeks.map((round) => (
-            <option key={round} value={round}>
-              {t('matchweekOption', { round })}
+            <option key={round} value={round} aria-label={t('matchweekOption', { round })}>
+              {t('shortMatchweekOption', { round })}
             </option>
           ))}
         </PeriodSelect>
