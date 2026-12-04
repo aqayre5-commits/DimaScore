@@ -231,9 +231,6 @@
   min-block-size: clamp(264px, 24.75vw, 356px);
   padding: clamp(12px, 1.25vw, 18px) var(--card-inset) 4px;
 }
-.mc :is(.ds-home, .pl-home-cards) .hero[data-home-layout]:hover {
-  background: var(--hover);
-}
 .mc :is(.ds-home, .pl-home-cards) .hero[data-home-layout] .herotop {
   align-items: start;
 }
