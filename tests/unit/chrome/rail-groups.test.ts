@@ -4,7 +4,6 @@ import {
   groupRailEntries,
   INACTIVE_RAIL_COMPETITION_IDS,
   orderRailCompetitions,
-  orderPopularRailCompetitions,
   railCompetitionEntries,
   railGroupOf,
   RAIL_GROUP_ORDER,
@@ -16,20 +15,14 @@ const entries = (locale: 'en' | 'fr' | 'ar' = 'en') =>
   directoryEntries(locale).map((e) => ({ id: e.competitionId, label: e.labelKey }));
 
 describe('rail competition catalogue', () => {
-  it('puts running editions first and ranks each part for Morocco and MENA fans', () => {
-    const list = [
-      { id: 2, countryKey: 'uefa', label: 'Champions League' },
-      { id: 233, countryKey: 'egypte', label: 'Egyptian Premier League' },
-      { id: 12, countryKey: 'caf', label: 'CAF Champions League' },
-      { id: 30, countryKey: 'fifa', label: 'World Cup qualifying Asia' },
-      { id: 29, countryKey: 'fifa', label: 'World Cup qualifying Africa' },
-      { id: 200, countryKey: 'maroc', label: 'Botola Pro' },
-      { id: 4, countryKey: 'uefa', label: 'EURO' },
-    ];
-    const running = orderPopularRailCompetitions(list, 'en', new Set([2, 233, 12]));
-    expect(running.map(({ id }) => id)).toEqual([12, 233, 2, 200, 29, 30, 4]);
-    const undated = orderPopularRailCompetitions(list, 'en', new Set());
-    expect(undated.map(({ id }) => id)).toEqual([200, 12, 29, 233, 30, 2, 4]);
+  it('ranks the leading competitions together regardless of their format', () => {
+    const list = entries().filter(({ label }) => label !== 'worldCup2026');
+
+    expect(
+      orderRailCompetitions(list, 'en')
+        .slice(0, 6)
+        .map(({ id }) => id),
+    ).toEqual([6, 200, 39, 140, 2, 12]);
   });
 
   it('orders the complete Popular list across categories with a stable fallback', () => {

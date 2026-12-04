@@ -1366,21 +1366,60 @@ export function StatsBoard({
   );
 }
 
+export interface CompetitionClub {
+  id: number;
+  slug: string;
+  name: string;
+  logoUrl: string | null;
+  logoStatus?: LogoStatus | null;
+  code?: string | null;
+  primaryColor?: string | null;
+  secondaryColor?: string | null;
+}
+
+function ClubLinks({ teams, locale }: { teams: CompetitionClub[]; locale: Locale }) {
+  return teams.map((team) => (
+    <li key={team.id}>
+      <IntentLink className="pl-club-link" href={teamHref(locale, team)}>
+        <Crest
+          src={team.logoUrl}
+          status={team.logoStatus}
+          name={team.name}
+          code={team.code}
+          primary={team.primaryColor}
+          secondary={team.secondaryColor}
+        />
+        <bdi>{team.name}</bdi>
+      </IntentLink>
+    </li>
+  ));
+}
+
+export function ClubDirectory({
+  teams,
+  locale,
+  label,
+}: {
+  teams: CompetitionClub[];
+  locale: Locale;
+  label: string;
+}) {
+  const t = useTranslations('leaguePage');
+  if (teams.length === 0) return <p className="pl-empty">{t('comingSoon')}</p>;
+
+  return (
+    <ul className="pl-club-directory" role="list" aria-label={label}>
+      <ClubLinks teams={teams} locale={locale} />
+    </ul>
+  );
+}
+
 export function ClubDetails({
   teams,
   intro,
   locale,
 }: {
-  teams: {
-    id: number;
-    slug: string;
-    name: string;
-    logoUrl: string | null;
-    logoStatus?: import('@/lib/logos/status').LogoStatus | null;
-    code?: string | null;
-    primaryColor?: string | null;
-    secondaryColor?: string | null;
-  }[];
+  teams: CompetitionClub[];
   intro: string | null;
   locale: Locale;
 }) {
@@ -1395,21 +1434,7 @@ export function ClubDetails({
         </summary>
         {intro ? <p>{intro}</p> : null}
         <ul>
-          {teams.map((team) => (
-            <li key={team.id}>
-              <Crest
-                src={team.logoUrl}
-                status={team.logoStatus}
-                name={team.name}
-                code={team.code}
-                primary={team.primaryColor}
-                secondary={team.secondaryColor}
-              />
-              <IntentLink href={teamHref(locale, team)}>
-                <bdi>{team.name}</bdi>
-              </IntentLink>
-            </li>
-          ))}
+          <ClubLinks teams={teams} locale={locale} />
         </ul>
       </details>
     </section>

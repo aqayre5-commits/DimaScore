@@ -5,11 +5,12 @@ import {
   allowedSeasons,
   publicEditionYears,
   seasonRetention,
+  type SeasonWindow,
 } from '@/lib/competitions/allowed-seasons';
 import { resolveRedirectRoundSlug } from '@/lib/competitions/round-redirect';
 
 export interface SeasonSnapshot {
-  availableSeasons: { year: number; isCurrent: boolean; fixtureCount: number }[];
+  availableSeasons: (SeasonWindow & { isCurrent: boolean; fixtureCount: number })[];
   currentSeasonYear: number | null;
 }
 

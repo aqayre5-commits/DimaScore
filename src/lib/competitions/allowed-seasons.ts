@@ -13,6 +13,7 @@
  */
 
 import { getCompetitionFormat, type CompetitionFormatKind } from './formats';
+import { toSiteDateKey } from '@/lib/utils/date';
 
 export type SeasonRetention = 'latest-only' | 'current-and-previous';
 
@@ -112,9 +113,13 @@ function toTime(value: string | Date | null | undefined): number | null {
 export function editionHasStartedOrHeld(season: SeasonWindow, now: Date): boolean {
   const nowMs = now.getTime();
   const start = toTime(season.startDate);
-  if (start != null && start <= nowMs) return true;
   const end = toTime(season.endDate);
-  if (end != null && end <= nowMs) return true;
+  const reached = (value: SeasonWindow['startDate'], timestamp: number | null) =>
+    timestamp != null &&
+    (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
+      ? value <= toSiteDateKey(now)
+      : timestamp <= nowMs);
+  if (reached(season.startDate, start) || reached(season.endDate, end)) return true;
   if (start == null && end == null) {
     const year = season.year;
     const currentYear = now.getUTCFullYear();
@@ -126,10 +131,14 @@ export function editionHasStartedOrHeld(season: SeasonWindow, now: Date): boolea
   return false;
 }
 
+export function knownEditionWindow(competitionId: number, year: number) {
+  return KNOWN_EDITION_WINDOWS[competitionId]?.find((window) => window.year === year);
+}
+
 // Bind known windows when the caller passes a competition id.
 function withKnownWindow(competitionId: number, season: SeasonWindow): SeasonWindow {
   if (season.startDate || season.endDate) return season;
-  const hit = (KNOWN_EDITION_WINDOWS[competitionId] ?? []).find((w) => w.year === season.year);
+  const hit = knownEditionWindow(competitionId, season.year);
   if (!hit) return season;
   return { ...season, startDate: hit.start, endDate: hit.end };
 }

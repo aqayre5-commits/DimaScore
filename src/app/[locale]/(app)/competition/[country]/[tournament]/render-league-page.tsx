@@ -303,6 +303,11 @@ export async function renderLeaguePage(
     name: teamLabel(team, locale),
     logoUrl: team.logoUrl,
   }));
+  if (competition.id === PREMIER_LEAGUE_ID) {
+    clubs.sort(
+      (first, second) => first.name.localeCompare(second.name, locale) || first.id - second.id,
+    );
+  }
   const pageUrl = `${BASE_URL}/${locale}/competition/${rawCountry}/${rawTournament}`;
 
   return (

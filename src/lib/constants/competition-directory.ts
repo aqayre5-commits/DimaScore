@@ -26,34 +26,6 @@ export function orderRailCompetitions<T extends { id: number; label: string }>(
   );
 }
 
-// The regional domestic competitions covered by the site, including its Turkish coverage.
-const menaCountryKeys = new Set([
-  'algerie',
-  'tunisie',
-  'egypte',
-  'arabie-saoudite',
-  'emirats',
-  'turquie',
-]);
-
-function popularAudiencePriority({ id, countryKey }: { id: number; countryKey: string }) {
-  if (countryKey === 'maroc') return 0;
-  if (countryKey === 'caf' || id === 29) return 1; // African World Cup qualification
-  if (menaCountryKeys.has(countryKey) || countryKey === 'afc' || id === 30) return 2;
-  return 3;
-}
-
-/** Running editions lead, with the same audience and editorial ranking in both parts. */
-export function orderPopularRailCompetitions<
-  T extends { id: number; label: string; countryKey: string },
->(entries: readonly T[], locale: Locale, runningIds: ReadonlySet<number>): T[] {
-  return orderRailCompetitions(entries, locale).sort(
-    (a, b) =>
-      Number(runningIds.has(b.id)) - Number(runningIds.has(a.id)) ||
-      popularAudiencePriority(a) - popularAudiencePriority(b),
-  );
-}
-
 export interface DirectoryEntry {
   competitionId: number;
   labelKey: string;
@@ -110,8 +82,12 @@ export function railCompetitionEntries(
     const destination = directoryEntry(entry, locale);
     if (seen.has(destination.href)) return [];
     seen.add(destination.href);
-    const editionYear = findEditionYearBySlug(entry.competitionId, entry.slugs[locale]);
-    return [{ ...destination, editionYear }];
+    return [
+      {
+        ...destination,
+        editionYear: findEditionYearBySlug(entry.competitionId, entry.slugs[locale]),
+      },
+    ];
   });
 }
 

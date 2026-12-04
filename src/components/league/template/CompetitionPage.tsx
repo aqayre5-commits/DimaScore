@@ -40,6 +40,8 @@ import {
   PlayerRanking,
   StatsBoard,
   ClubDetails,
+  ClubDirectory,
+  type CompetitionClub,
   PeriodSelect,
   mapScorers,
   mapAssists,
@@ -100,16 +102,7 @@ export interface CompetitionPageProps {
   topAssists: TopPlayerRow[];
   topCards: TopCardRow[];
   cleanSheets?: PremierLeagueCleanSheets;
-  clubs: {
-    id: number;
-    slug: string;
-    name: string;
-    logoUrl: string | null;
-    logoStatus?: import('@/lib/logos/status').LogoStatus | null;
-    code?: string | null;
-    primaryColor?: string | null;
-    secondaryColor?: string | null;
-  }[];
+  clubs: CompetitionClub[];
   tableCaption?: string;
   todayKey: string;
   homeCards?: CompetitionHomeCards;
@@ -122,6 +115,12 @@ const TAB_KEYS = ['overview', 'fixtures', 'standings', 'stats', 'teams'] as cons
 type TabKey = (typeof TAB_KEYS)[number];
 
 function hashToKey(hashes: CompetitionTabHashes, hash: string): TabKey | null {
+  try {
+    hash = decodeURIComponent(hash);
+  } catch {
+    return null;
+  }
+
   const entries: [TabKey, string][] = [
     ['overview', hashes.overview],
     ['fixtures', hashes.fixtures],
@@ -147,9 +146,9 @@ function initScript(hashes: CompetitionTabHashes): string {
     stats: 'stats',
     teams: 'teams',
   };
-  return `(function(){try{var r=document.currentScript.parentElement;var h=location.hash.slice(1);var a=${JSON.stringify(
+  return `(function(){try{var r=document.currentScript.parentElement;var h=decodeURIComponent(location.hash.slice(1));var a=${JSON.stringify(
     map,
-  )};var k=a[h];if(k)r.setAttribute('data-tab',k);}catch(e){}})();`;
+  )};if(Object.hasOwn(a,h))r.setAttribute('data-tab',a[h]);}catch(e){}})();`;
 }
 
 export function CompetitionPage({
@@ -186,6 +185,7 @@ export function CompetitionPage({
   matchweek,
 }: CompetitionPageProps) {
   const t = useTranslations('leaguePage');
+  const teamsLabel = useTranslations('chrome')('teams');
   const rootRef = useRef<HTMLDivElement>(null);
   const patched = usePatchedFixtures(fixtures);
   const timeZone = useViewerTimeZone();
@@ -311,13 +311,14 @@ export function CompetitionPage({
       setTab(key);
       rootRef.current?.setAttribute('data-tab', key);
       const hash = hashes[key];
-      if (window.location.hash.slice(1) !== hash) {
+      if (window.location.hash.slice(1) !== encodeURIComponent(hash)) {
         window.history.replaceState(null, '', `#${hash}`);
       }
     },
     [hashes],
   );
 
+  const isPremierLeague = competitionId === PREMIER_LEAGUE_ID;
   const visibleTabs: { key: TabKey; hash: string; label: string }[] = [
     { key: 'overview', hash: hashes.overview, label: t('overviewTab') },
     { key: 'fixtures', hash: hashes.fixtures, label: t('viewFixtures') },
@@ -325,17 +326,23 @@ export function CompetitionPage({
     { key: 'stats', hash: hashes.stats, label: t('stats') },
   ];
 
-  function onTabKey(e: KeyboardEvent, index: number) {
-    let next: number | null = null;
-    if (e.key === 'ArrowRight') next = (index + 1) % visibleTabs.length;
-    if (e.key === 'ArrowLeft') next = (index - 1 + visibleTabs.length) % visibleTabs.length;
-    if (next == null) return;
+  if (isPremierLeague) {
+    visibleTabs.push({ key: 'teams', hash: hashes.teams, label: teamsLabel });
+  }
+
+  function onTabKey(e: KeyboardEvent<HTMLAnchorElement>, index: number) {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const direction = locale === 'ar' ? -1 : 1;
+    const step = e.key === 'ArrowRight' ? direction : -direction;
+    const next = visibleTabs[(index + step + visibleTabs.length) % visibleTabs.length];
     e.preventDefault();
-    select(visibleTabs[next].key);
+    select(next.key);
+    e.currentTarget.parentElement
+      ?.querySelector<HTMLAnchorElement>(`[data-pl-tab="${next.key}"]`)
+      ?.focus();
   }
 
   const todayLabel = t('today');
-  const isPremierLeague = competitionId === PREMIER_LEAGUE_ID;
   const showProvisionalNote = !isPremierLeague;
   const rail = (
     <UpcomingRail
@@ -416,67 +423,71 @@ export function CompetitionPage({
               )}
             </section>
             {rail}
-            <section className="pl-schedule">
-              <div className="pl-head">
-                <h2 id="pl-day-heading">{t('fixtures')}</h2>
-                {days.length > 0 && (
-                  <PeriodSelect
-                    labelledBy="pl-day-heading"
-                    value={selectedDay}
-                    onChange={setDay}
-                    display={formatDateLabel(selectedDay, locale, todayLabel, timeZone)}
-                  >
-                    {days.map((d) => (
-                      <option key={d} value={d}>
-                        {formatDateLabel(d, locale, todayLabel, timeZone)}
-                      </option>
-                    ))}
-                  </PeriodSelect>
+            <div className="pl-main">
+              <section className="pl-schedule">
+                <div className="pl-head">
+                  <h2 id="pl-day-heading">{t('fixtures')}</h2>
+                  {days.length > 0 && (
+                    <PeriodSelect
+                      labelledBy="pl-day-heading"
+                      value={selectedDay}
+                      onChange={setDay}
+                      display={formatDateLabel(selectedDay, locale, todayLabel, timeZone)}
+                    >
+                      {days.map((d) => (
+                        <option key={d} value={d}>
+                          {formatDateLabel(d, locale, todayLabel, timeZone)}
+                        </option>
+                      ))}
+                    </PeriodSelect>
+                  )}
+                </div>
+                {dayFixtures.length === 0 ? (
+                  <p className="pl-empty">{t('noFixturesOnDay')}</p>
+                ) : (
+                  dayFixtures.map((f) => (
+                    <CompetitionMatchRow
+                      key={f.id}
+                      fixture={f}
+                      locale={locale}
+                      minute={homeCards ? f.minute : undefined}
+                    />
+                  ))
                 )}
-              </div>
-              {dayFixtures.length === 0 ? (
-                <p className="pl-empty">{t('noFixturesOnDay')}</p>
-              ) : (
-                dayFixtures.map((f) => (
-                  <CompetitionMatchRow
-                    key={f.id}
-                    fixture={f}
-                    locale={locale}
-                    minute={homeCards ? f.minute : undefined}
-                  />
-                ))
-              )}
-            </section>
-            <section className="pl-summary">
-              <div className="pl-head">
-                <h2>{t('standings')}</h2>
-              </div>
-              {standings.length > 0 ? (
-                <StandingsTable
-                  standings={standings}
-                  fixtures={patched}
-                  locale={locale}
-                  split="overall"
-                  caption={tableCaption}
-                  showProvisionalNote={showProvisionalNote}
-                  plain={isPremierLeague}
-                  rowLimit={isPremierLeague ? 4 : undefined}
-                />
-              ) : (
-                <p className="pl-empty">{t('comingSoon')}</p>
-              )}
-            </section>
-            {matchweek && (
-              <>
+              </section>
+              {matchweek && (
                 <PremierLeagueRecap key={matchweek.roundNumber} week={matchweek} locale={locale} />
+              )}
+            </div>
+            <div className="pl-side">
+              <section className="pl-summary">
+                <div className="pl-head">
+                  <h2>{t('standings')}</h2>
+                </div>
+                {standings.length > 0 ? (
+                  <StandingsTable
+                    standings={standings}
+                    fixtures={patched}
+                    locale={locale}
+                    split="overall"
+                    caption={tableCaption}
+                    showProvisionalNote={showProvisionalNote}
+                    plain={isPremierLeague}
+                    rowLimit={isPremierLeague ? 6 : undefined}
+                  />
+                ) : (
+                  <p className="pl-empty">{t('comingSoon')}</p>
+                )}
+              </section>
+              {matchweek && (
                 <PremierLeagueXI
                   key={`${seasonYear}-xi-${matchweek.roundNumber}`}
                   week={matchweek}
                   fixtures={fixtures}
                   locale={locale}
                 />
-              </>
-            )}
+              )}
+            </div>
             {!isPremierLeague && (
               <section className="pl-leaders">
                 <div className="pl-head">
@@ -495,7 +506,7 @@ export function CompetitionPage({
                 <PlayerRanking title={t('goals')} players={overviewScorers} locale={locale} />
               </section>
             )}
-            <ClubDetails teams={clubs} intro={introText} locale={locale} />
+            {!isPremierLeague && <ClubDetails teams={clubs} intro={introText} locale={locale} />}
           </div>
         </div>
 
@@ -610,13 +621,19 @@ export function CompetitionPage({
         </div>
 
         <div data-pl-panel="teams">
-          <div className="pl-mobile-top">{rail}</div>
-          <div className="pl-layout">
-            <div className="pl-main">
-              <ClubDetails teams={clubs} intro={introText} locale={locale} />
-            </div>
-            <aside className="pl-side pl-aux-desktop">{rail}</aside>
-          </div>
+          {isPremierLeague ? (
+            <ClubDirectory teams={clubs} locale={locale} label={teamsLabel} />
+          ) : (
+            <>
+              <div className="pl-mobile-top">{rail}</div>
+              <div className="pl-layout">
+                <div className="pl-main">
+                  <ClubDetails teams={clubs} intro={introText} locale={locale} />
+                </div>
+                <aside className="pl-side pl-aux-desktop">{rail}</aside>
+              </div>
+            </>
+          )}
         </div>
       </div>
     </div>

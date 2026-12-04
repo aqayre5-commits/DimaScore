@@ -241,46 +241,48 @@ html:not([data-theme='light']) .pl-matchweek-minute {
   flex: none;
 }
 
-@media (min-width: 768px) {
-  .pl-matchweek-panel :is(.pl-matchweek-recap, .pl-matchweek-xi) {
-    grid-column: 1 / -1;
-  }
-  .pl-matchweek-panel .pl-matchweek-recap {
-    grid-row: 3;
-  }
-  .pl-matchweek-panel .pl-matchweek-xi {
-    grid-row: 4;
-  }
-  .pl-matchweek-panel .pl-overview .pl-details {
-    grid-row: 5;
-  }
+.pl-matchweek-panel .pl-overview > :is(.pl-main, .pl-side) {
+  display: flex;
+  flex-direction: column;
 }
 
-/* Keep four 44px defender targets and labels comfortable inside the right rail. */
-@container premier-overview (min-width: 620px) {
-  .pl-matchweek-panel .pl-matchweek-recap {
-    grid-column: 1;
+@media (min-width: 768px) {
+  .pl-matchweek-panel .pl-overview > :is(.pl-main, .pl-side) {
+    grid-column: 1 / -1;
   }
-  .pl-matchweek-panel .pl-matchweek-xi {
-    grid-column: 2;
+
+  .pl-matchweek-panel .pl-overview > .pl-main {
+    grid-row: 2;
+  }
+
+  .pl-matchweek-panel .pl-overview > .pl-side {
     grid-row: 3;
   }
-  .pl-matchweek-panel .pl-overview .pl-details {
-    grid-row: 4;
-  }
-  .mc .pl-matchweek-xi :is(.pl-head, .pl-matchweek-footer, .pl-matchweek-pitch) {
-    margin-inline: 0 auto;
+
+  /* Give the pitch room for four defender targets before placing it in the rail. */
+  @container premier-overview (min-width: 620px) {
+    .pl-matchweek-panel .pl-overview > .pl-main {
+      grid-column: 1;
+    }
+
+    .pl-matchweek-panel .pl-overview > .pl-side {
+      grid-column: 2;
+      grid-row: 2;
+    }
+
+    .mc .pl-matchweek-xi :is(.pl-head, .pl-matchweek-footer, .pl-matchweek-pitch) {
+      inline-size: 100%;
+    }
   }
 }
 
 @media (max-width: 767px) {
-  .pl-matchweek-panel .pl-matchweek-recap {
-    order: 5;
+  .pl-matchweek-panel .pl-overview > :is(.pl-main, .pl-side) {
+    gap: var(--table-stack);
+    order: 3;
   }
-  .pl-matchweek-panel .pl-matchweek-xi {
-    order: 6;
-  }
-  .pl-matchweek-panel .pl-details {
-    order: 7;
+
+  .pl-matchweek-panel :is(.pl-schedule, .pl-summary) {
+    order: 0;
   }
 }

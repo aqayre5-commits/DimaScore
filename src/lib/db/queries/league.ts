@@ -126,12 +126,22 @@ export async function getAvailableSeasons(
   competitionId: number,
   /** false: every edition with data (tournaments that have an edition page per year). */
   applyPolicy = true,
-): Promise<{ year: number; isCurrent: boolean; fixtureCount: number }[]> {
+): Promise<
+  {
+    year: number;
+    isCurrent: boolean;
+    fixtureCount: number;
+    startDate: string | null;
+    endDate: string | null;
+  }[]
+> {
   const [rows, fixtureCountRows] = await Promise.all([
     db
       .select({
         year: schema.seasons.year,
         isCurrent: schema.seasons.isCurrent,
+        startDate: sql<string | null>`${schema.seasons.startDate}::text`,
+        endDate: sql<string | null>`${schema.seasons.endDate}::text`,
       })
       .from(schema.seasons)
       .where(eq(schema.seasons.competitionId, competitionId))
@@ -155,6 +165,8 @@ export async function getAvailableSeasons(
       year: r.year,
       isCurrent: r.isCurrent ?? false,
       fixtureCount: fixtureCountByYear.get(r.year) ?? 0,
+      startDate: r.startDate,
+      endDate: r.endDate,
     }));
   if (!applyPolicy) return all;
   const allowed = new Set(allowedSeasons(competitionId, all));

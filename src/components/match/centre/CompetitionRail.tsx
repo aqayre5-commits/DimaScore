@@ -61,7 +61,7 @@ export interface RailLabels {
 
 export interface CompetitionRailProps {
   homeHref: string;
-  popularCompetitionIds: number[];
+  popular: RailEntry[];
   groups: RailGroup[];
   labels: RailLabels;
 }
@@ -222,7 +222,7 @@ function RailCategory({
 
 export function CompetitionRail({
   homeHref,
-  popularCompetitionIds,
+  popular,
   groups,
   labels,
   isVisible = true,
@@ -266,9 +266,6 @@ export function CompetitionRail({
   const favourites = Array.from(followedComps, (id) => competitions.get(id)).filter(
     (entry) => entry !== undefined,
   );
-  const popular = popularCompetitionIds
-    .map((id) => competitions.get(id))
-    .filter((entry) => entry !== undefined);
   const currentGroup = groups.find(
     (group) =>
       (group.directory && pathname === normalisePath(group.directory.href)) ||

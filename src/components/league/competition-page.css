@@ -236,6 +236,10 @@
   background: var(--hover);
 }
 
+.pl .pl-tab:focus-visible {
+  outline-offset: -3px;
+}
+
 .pl-tabs:has(+ .pl-layout .pl-tab-panel),
 .pl-tabs:has(+ .pl-panels) {
   margin-block-end: 12px;
@@ -259,7 +263,8 @@
 .pl-panels[data-tab='fixtures'] [data-pl-tab='fixtures'],
 .pl-panels[data-tab='standings'] [data-pl-tab='standings'],
 .pl-panels[data-tab='stats'] [data-pl-tab='stats'],
-.pl-panels[data-tab='stages'] [data-pl-tab='stages'] {
+.pl-panels[data-tab='stages'] [data-pl-tab='stages'],
+.pl-panels[data-tab='teams'] [data-pl-tab='teams'] {
   color: var(--green);
   border-color: var(--green);
   font-weight: 710;
@@ -280,6 +285,11 @@
   display: grid;
   gap: var(--section);
   min-width: 0;
+}
+
+/* Overview sections use the shared grid unless a matchweek needs independent columns. */
+.pl-overview > :is(.pl-main, .pl-side) {
+  display: contents;
 }
 
 .pl-layout section,
@@ -1116,7 +1126,6 @@ html:not([data-theme='light']) .pl .standing-live {
 .pl-details li {
   display: flex;
   align-items: center;
-  gap: 6px;
   font-size: 14px;
   min-height: 32px;
 }
@@ -1128,6 +1137,91 @@ html:not([data-theme='light']) .pl .standing-live {
 .pl-details p {
   padding-block: 0 13px;
   color: var(--muted);
+}
+
+.pl-club-link {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pl-club-directory {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--fixture-gap);
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.pl-club-directory .pl-club-link {
+  min-block-size: 64px;
+  block-size: 100%;
+  padding: 10px var(--card-inset);
+  gap: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  background: var(--surface);
+  font-size: var(--row-size);
+  font-weight: 580;
+  line-height: 1.25;
+}
+
+.pl-club-directory .pl-club-link:hover {
+  background: var(--hover);
+}
+
+.pl-club-directory .mark {
+  --m: 32px;
+}
+
+.pl-club-directory bdi {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1100px) {
+  .pl-club-directory {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767px) {
+  .pl-club-directory {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .pl-club-directory .pl-club-link {
+    flex-direction: column;
+    justify-content: center;
+    aspect-ratio: 1;
+    block-size: auto;
+    min-block-size: 0;
+    padding: 4px 2px;
+    gap: 4px;
+    font-size: clamp(11.5px, 3.05vw, 12px);
+    line-height: 1.15;
+    text-align: center;
+  }
+
+  .pl-club-directory .mark {
+    --m: 24px;
+  }
+
+  .pl-club-directory bdi {
+    inline-size: 100%;
+    text-wrap: balance;
+  }
+}
+
+@media (max-width: 374px) {
+  .pl-club-directory {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .pl-club-directory .pl-club-link {
+    font-size: 12px;
+  }
 }
 
 /* ── Player rankings ── */
@@ -1354,11 +1448,6 @@ html:not([data-theme='light']) .pl .standing-live {
     align-items: stretch;
   }
 
-  .pl-overview .pl-main,
-  .pl-overview .pl-side {
-    display: contents;
-  }
-
   .pl-feature {
     order: 1;
   }
@@ -1450,6 +1539,12 @@ html:not([data-theme='light']) .pl .standing-live {
   .pl .matchrow {
     min-height: 56px;
     padding: 4px var(--card-inset);
+  }
+}
+
+@media (max-width: 359px) {
+  .pl-tabs:has([data-pl-tab='teams']) .pl-tab {
+    padding-inline: 2px;
   }
 }
 
