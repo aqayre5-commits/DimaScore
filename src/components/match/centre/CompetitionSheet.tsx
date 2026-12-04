@@ -4,68 +4,114 @@ import { Suspense, use, useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslations } from 'next-intl';
 import { X } from 'lucide-react';
-import { CompetitionRail, type CompetitionRailProps } from './CompetitionRail';
+import { NavigationTeamList } from '@/components/chrome/NavigationTeamList';
+import { browserSections, type BrowserSection } from '@/components/chrome/site-navigation';
+import {
+  CompetitionCategoryList,
+  CompetitionFavourites,
+  CompetitionRail,
+  type CompetitionRailProps,
+} from './CompetitionRail';
 import { mcFont } from './font';
 
-export interface CompetitionSheetProps {
-  open: boolean;
+interface CompetitionSheetProps {
+  section: BrowserSection;
+  onSectionChange: (section: BrowserSection) => void;
   onClose: () => void;
   rail: Promise<CompetitionRailProps>;
 }
 
-function BrowseContent({ rail }: { rail: Promise<CompetitionRailProps> }) {
-  return <CompetitionRail {...use(rail)} inSheet />;
+function CompetitionBrowseContent({
+  rail,
+  section,
+}: {
+  rail: Promise<CompetitionRailProps>;
+  section: Exclude<BrowserSection, 'teams' | 'nationalTeams'>;
+}) {
+  const data = use(rail);
+  if (section === 'competitions') return <CompetitionRail {...data} inSheet />;
+  if (section === 'favourites') return <CompetitionFavourites groups={data.groups} />;
+  return <CompetitionCategoryList key={section} groups={data.groups} category={section} />;
 }
 
-/** The mobile Browse tab opens the shared rail in a modal dialog. */
-export function CompetitionSheet({ open, onClose, rail }: CompetitionSheetProps) {
-  const t = useTranslations('matchCentre.rail');
+export function CompetitionSheet({
+  section,
+  onSectionChange,
+  onClose,
+  rail,
+}: CompetitionSheetProps) {
+  const t = useTranslations('topbar');
+  const tRail = useTranslations('matchCentre.rail');
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
   useEffect(() => {
-    const d = ref.current;
-    if (!d) return;
-    if (open && !d.open) {
-      d.showModal();
-      d.scrollTop = 0;
-    }
-    if (!open && d.open) d.close();
-  }, [open]);
+    const dialog = ref.current;
+    if (dialog && !dialog.open) dialog.showModal();
+  }, []);
+
+  useEffect(() => {
+    if (ref.current) ref.current.scrollTop = 0;
+  }, [section]);
 
   return createPortal(
     <dialog
       ref={ref}
-      className={`mc-sheet ${mcFont.variable}`}
+      className={`mc-sheet ds-navigation-sheet ${mcFont.variable}`}
       aria-labelledby={titleId}
-      onClose={(e) => {
-        // React propagates close events from nested elements; only the sheet's own counts.
-        if (e.target === e.currentTarget && !e.currentTarget.open) onClose();
+      onClose={(event) => {
+        if (event.target === event.currentTarget) onClose();
       }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) e.currentTarget.close();
+      onClick={(event) => {
+        if (event.target === event.currentTarget) event.currentTarget.close();
       }}
     >
       <div className="competition-sheet-header">
-        <h2 id={titleId}>{t('competitions')}</h2>
-        <button type="button" aria-label={t('close')} onClick={() => ref.current?.close()}>
+        <h2 id={titleId} className="sr-only">
+          {t('browse')}
+        </h2>
+        <select
+          className="ds-navigation-section"
+          aria-label={t('browseSection')}
+          value={section}
+          onChange={(event) => {
+            const next = browserSections.find((item) => item === event.currentTarget.value);
+            if (next) onSectionChange(next);
+          }}
+        >
+          {browserSections.map((item) => (
+            <option key={item} value={item}>
+              {t(item === 'competitions' ? 'allCompetitions' : item)}
+            </option>
+          ))}
+        </select>
+        <button type="button" aria-label={tRail('close')} onClick={() => ref.current?.close()}>
           <X size={22} aria-hidden="true" />
         </button>
       </div>
       <div
         className="competition-sheet-body"
-        // The rail's links navigate client-side now, so the sheet is not torn down by a page
-        // load: close it on any link tap (incl. the current competition, which keeps the URL).
-        onClick={(e) => {
-          if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-          if (e.target instanceof Element && e.target.closest('a[href]')) {
+        onClick={(event) => {
+          if (
+            event.button !== 0 ||
+            event.metaKey ||
+            event.ctrlKey ||
+            event.shiftKey ||
+            event.altKey
+          )
+            return;
+          if (event.target instanceof Element && event.target.closest('a[href]')) {
             ref.current?.close();
           }
         }}
       >
-        <Suspense>
-          <BrowseContent rail={rail} />
-        </Suspense>
+        {section === 'teams' || section === 'nationalTeams' ? (
+          <NavigationTeamList key={section} national={section === 'nationalTeams'} />
+        ) : (
+          <Suspense>
+            <CompetitionBrowseContent rail={rail} section={section} />
+          </Suspense>
+        )}
       </div>
     </dialog>,
     document.body,

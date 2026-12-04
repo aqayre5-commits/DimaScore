@@ -86,3 +86,118 @@
     border-radius: 6px;
   }
 }
+
+.ds-topbar-links {
+  display: none;
+}
+
+.ds-topbar-mobile {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 2px;
+}
+
+.ds-topbar-mobile-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding-inline: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: var(--ds-type-caption-size);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ds-topbar-mobile-button[data-slot='sheet-trigger'] > span {
+  display: none;
+}
+
+.ds-topbar-mobile-button svg {
+  flex: none;
+}
+
+:is(.ds-topbar-link, .ds-topbar-mobile-button):focus-visible {
+  outline: 2px solid var(--accent-azure-ink);
+  outline-offset: -2px;
+  border-radius: 4px;
+}
+
+@media (min-width: 48rem) {
+  .ds-topbar-mobile {
+    display: none;
+  }
+
+  .ds-topbar-links {
+    display: flex;
+    flex: 1 1 auto;
+    align-self: stretch;
+    align-items: stretch;
+    min-inline-size: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .ds-topbar-link {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    min-inline-size: 44px;
+    padding-inline: clamp(6px, 0.85vw, 14px);
+    border: 0;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: clamp(13px, 1.2vw, 15px);
+    font-weight: 550;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .ds-topbar-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+}
+
+@media (48rem <= width <= 55rem) {
+  .ds-topbar .ds-public-topbar {
+    gap: 8px;
+  }
+
+  .ds-topbar-link {
+    padding-inline: 4px;
+  }
+}
+
+:is(.ds-topbar-link, .ds-topbar-mobile-button):is([aria-current], [aria-expanded='true']) {
+  color: var(--ds-active-ink);
+  font-weight: 650;
+}
+
+:is(.ds-topbar-link, .ds-topbar-mobile-button):is([aria-current], [aria-expanded='true'])::after {
+  position: absolute;
+  inset-inline: 7px;
+  inset-block-end: 0;
+  block-size: 2px;
+  background: currentColor;
+  content: '';
+}
+
+@media (max-width: 360px) {
+  .ds-topbar .ds-public-topbar {
+    gap: 6px;
+    padding-inline: 10px;
+  }
+
+  .ds-topbar-mobile {
+    gap: 0;
+  }
+}

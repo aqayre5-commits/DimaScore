@@ -44,6 +44,16 @@
     "dismiss": "إخفاء"
   },
   "topbar": {
+    "leagues": "الدوريات",
+    "cups": "الكؤوس",
+    "tournaments": "البطولات",
+    "teams": "الأندية",
+    "nationalTeams": "المنتخبات",
+    "favourites": "المفضلة",
+    "browse": "تصفح",
+    "browseSection": "اختر قسماً",
+    "findClub": "ابحث عن نادٍ",
+    "findNationalTeam": "ابحث عن منتخب",
     "countries": "البلدان",
     "home": "الرئيسية",
     "botolaProShort": "البطولة الاحترافية",

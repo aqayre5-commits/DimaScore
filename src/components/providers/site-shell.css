@@ -73,24 +73,89 @@
   }
 }
 
-[data-neutral-mobile-nav] > :is([aria-current='page'], [aria-expanded='true']) {
-  position: relative;
-  color: var(--ds-active-ink);
-  background-color: transparent;
+.ds-mobile-nav {
+  position: fixed;
+  inset-inline: 0;
+  inset-block-end: 0;
+  z-index: 40;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  min-block-size: 56px;
+  padding-block-end: env(safe-area-inset-bottom);
+  border-block-start: 1px solid var(--border-subtle);
+  background: var(--surface, var(--bg-surface));
 }
 
-[data-neutral-mobile-nav] > :is([aria-current='page'], [aria-expanded='true']) > span {
+.ds-mobile-nav > button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 3px;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  padding: 4px 2px;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: clamp(11px, 3vw, 12px);
+  font-weight: 550;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.ds-mobile-nav > button:focus-visible,
+.ds-navigation-section:focus-visible {
+  outline: 2px solid var(--accent-azure-ink);
+  outline-offset: -2px;
+}
+
+.ds-mobile-nav > button:is([aria-current], [aria-expanded='true']) {
+  color: var(--ds-active-ink);
   font-weight: 650;
 }
 
-[data-neutral-mobile-nav] > :is([aria-current='page'], [aria-expanded='true'])::after {
-  content: '';
+.ds-mobile-nav > button:is([aria-current], [aria-expanded='true'])::after {
   position: absolute;
   inset-inline: 0;
   inset-block-end: 0;
   inline-size: 20px;
   block-size: 2px;
   margin-inline: auto;
-  border-radius: 1px;
-  background-color: currentColor;
+  background: currentColor;
+  content: '';
+}
+
+.mc-sheet.ds-navigation-sheet {
+  margin-block: auto 0;
+  inline-size: 100%;
+  max-block-size: min(85dvh, 660px);
+  padding-block-end: env(safe-area-inset-bottom);
+  border-radius: 12px 12px 0 0;
+}
+
+.ds-navigation-section {
+  inline-size: min(100%, 236px);
+  min-inline-size: 0;
+  min-block-size: 44px;
+  padding-inline: 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text-primary);
+  font: inherit;
+}
+
+@media (min-width: 48rem) {
+  .ds-mobile-nav {
+    display: none;
+  }
+
+  .mc-sheet.ds-navigation-sheet {
+    margin-block: 98px auto;
+    inline-size: min(480px, calc(100vw - 32px));
+    max-block-size: min(76dvh, calc(100dvh - 120px));
+    border-radius: 10px;
+  }
 }

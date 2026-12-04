@@ -1,19 +1,17 @@
 'use client';
 
-import { useId, useLayoutEffect, useRef, type KeyboardEvent } from 'react';
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type RefObject,
+} from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import {
-  ArrowLeft,
-  ArrowRight,
-  ChevronDown,
-  ChevronRight,
-  House,
-  Search,
-  Star,
-  X,
-} from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, Search, X } from 'lucide-react';
 import { DirectoryFlag } from '@/components/directory/DirectoryFlag';
 import { TeamMark } from '@/components/shared/TeamMark';
 import { useFollows } from '@/hooks/useFollows';
@@ -32,6 +30,7 @@ import {
 import './competition-rail.css';
 
 export type { CompetitionRailProps } from './competition-rail-data';
+export type CompetitionCategory = Extract<RailGroup['id'], 'leagues' | 'cups' | 'tournaments'>;
 
 const railScroller = '.ds-site-rail-scroll, .mc-sheet';
 const previewSize = 4;
@@ -50,6 +49,20 @@ function normalisePath(path: string) {
 function matchesDestination(path: string, href: string) {
   const destination = normalisePath(href);
   return path === destination || path.startsWith(destination + '/');
+}
+
+function currentDestination(entries: RailEntry[], path: string) {
+  return entries.reduce<string | undefined>(
+    (active, { href }) =>
+      matchesDestination(path, href) && href.length > (active?.length ?? 0) ? href : active,
+    undefined,
+  );
+}
+
+function searchEntries(entries: RailEntry[], query: string) {
+  return entries.filter(({ label, searchTerms }) =>
+    matchesRailSearch(query, [label, ...searchTerms]),
+  );
 }
 
 function focusInRail(element: HTMLElement | null | undefined) {
@@ -74,16 +87,14 @@ function CompetitionList({
   currentHref,
   path,
   id,
-  className,
 }: {
   entries: RailEntry[];
   currentHref?: string;
   path: string;
   id?: string;
-  className?: string;
 }) {
   return (
-    <ul id={id} className={className}>
+    <ul id={id}>
       {entries.map((entry) => {
         const active = currentHref === entry.href;
         return (
@@ -114,6 +125,107 @@ function CompetitionList({
   );
 }
 
+function RailSearch({
+  mode,
+  query,
+  onChange,
+  inputRef,
+}: {
+  mode: RailMode;
+  query: string;
+  onChange: (value: string) => void;
+  inputRef: RefObject<HTMLInputElement | null>;
+}) {
+  const t = useTranslations('matchCentre.rail');
+  const label = t(mode === 'type' ? 'findCompetition' : 'findCountry');
+
+  return (
+    <div className="competition-rail-search">
+      <Search className="competition-rail-icon" aria-hidden="true" />
+      <input
+        ref={inputRef}
+        type="search"
+        aria-label={label}
+        placeholder={label}
+        value={query}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      {query && (
+        <button
+          type="button"
+          className="competition-rail-clear"
+          aria-label={t('clearSearch')}
+          onClick={() => {
+            onChange('');
+            inputRef.current?.focus({ preventScroll: true });
+          }}
+        >
+          <X className="competition-rail-icon" aria-hidden="true" />
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function CompetitionCategoryList({
+  groups,
+  category,
+}: {
+  groups: RailGroup[];
+  category: CompetitionCategory;
+}) {
+  const t = useTranslations('matchCentre.rail');
+  const path = normalisePath(usePathname());
+  const searchInput = useRef<HTMLInputElement>(null);
+  const [query, setQuery] = useState('');
+  const entries = groups.find(({ id }) => id === category)?.entries ?? [];
+  const visible = query.trim() ? searchEntries(entries, query) : entries;
+
+  return (
+    <nav
+      className="competition-rail"
+      data-competition-rail
+      data-rail-category={category}
+      aria-label={t('group.' + category)}
+    >
+      <RailSearch mode="type" query={query} onChange={setQuery} inputRef={searchInput} />
+      {visible.length > 0 ? (
+        <CompetitionList
+          entries={visible}
+          currentHref={currentDestination(entries, path)}
+          path={path}
+        />
+      ) : (
+        <p className="competition-rail-empty" role="status">
+          {t('noCompetitions')}
+        </p>
+      )}
+    </nav>
+  );
+}
+
+export function CompetitionFavourites({ groups }: { groups: RailGroup[] }) {
+  const t = useTranslations('matchCentre.rail');
+  const path = normalisePath(usePathname());
+  const { followedComps } = useFollows();
+  const entries = groups.flatMap((group) => group.entries);
+  const favourites = Array.from(followedComps, (competitionId) =>
+    entries.find((entry) => entry.id === competitionId),
+  ).filter((entry) => entry !== undefined);
+
+  return (
+    <nav className="competition-rail" data-competition-favourites aria-label={t('favourites')}>
+      {favourites.length > 0 ? (
+        <CompetitionList entries={favourites} path={path} />
+      ) : (
+        <p className="competition-rail-empty" role="status">
+          {t('noFavourites')}
+        </p>
+      )}
+    </nav>
+  );
+}
+
 function CountryFlag({ country }: { country: RailCountry }) {
   return (
     <span className="competition-rail-flag" aria-hidden="true">
@@ -128,7 +240,6 @@ function CountryFlag({ country }: { country: RailCountry }) {
 }
 
 export function CompetitionRail({
-  homeHref,
   groups,
   countries,
   countriesHref,
@@ -150,20 +261,10 @@ export function CompetitionRail({
   const countryScroll = useRef(0);
   const pendingFocus = useRef<'detail' | { code: string } | null>(null);
   const firstNewRow = useRef<string | null>(null);
-  const { followedComps } = useFollows();
-
-  const entries = groups.flatMap((group) => group.entries);
-  const currentEntry = entries.reduce<RailEntry | undefined>(
-    (active, entry) =>
-      matchesDestination(path, entry.href) && entry.href.length > (active?.href.length ?? 0)
-        ? entry
-        : active,
-    undefined,
+  const currentHref = currentDestination(
+    groups.flatMap(({ entries }) => entries),
+    path,
   );
-  const currentHref = currentEntry?.href;
-  const favourites = Array.from(followedComps, (competitionId) =>
-    entries.find((entry) => entry.id === competitionId),
-  ).filter((entry) => entry !== undefined);
 
   useLayoutEffect(() => {
     const target = pendingFocus.current;
@@ -231,44 +332,12 @@ export function CompetitionRail({
     updateCompetitionRail({ expanded: { ...browse.expanded, [group]: next } });
   }
 
-  function searchBox() {
-    const label = t(mode === 'type' ? 'findCompetition' : 'findCountry');
-    return (
-      <div className="competition-rail-search">
-        <Search className="competition-rail-icon" aria-hidden="true" />
-        <input
-          ref={searchInput}
-          type="search"
-          aria-label={label}
-          placeholder={label}
-          value={query}
-          onChange={(event) => updateSearch(event.target.value)}
-        />
-        {query && (
-          <button
-            type="button"
-            className="competition-rail-clear"
-            aria-label={t('clearSearch')}
-            onClick={() => {
-              updateSearch('');
-              searchInput.current?.focus({ preventScroll: true });
-            }}
-          >
-            <X className="competition-rail-icon" aria-hidden="true" />
-          </button>
-        )}
-      </div>
-    );
-  }
-
   const typeGroups =
     mode === 'type' && hasQuery
       ? groups
           .map((group) => ({
             ...group,
-            entries: group.entries.filter(({ label, searchTerms }) =>
-              matchesRailSearch(query, [label, ...searchTerms]),
-            ),
+            entries: searchEntries(group.entries, query),
           }))
           .filter((group) => group.entries.length > 0)
       : groups;
@@ -281,43 +350,6 @@ export function CompetitionRail({
 
   return (
     <nav ref={rail} className="competition-rail" data-competition-rail aria-label={t('navigation')}>
-      <ul className="competition-rail-utilities">
-        <li>
-          <Link
-            className="competition-rail-utility"
-            href={homeHref}
-            prefetch={false}
-            aria-current={path === normalisePath(homeHref) ? 'page' : undefined}
-          >
-            <House className="competition-rail-icon" aria-hidden="true" />
-            <span>{t('overall')}</span>
-          </Link>
-        </li>
-        <li>
-          <button
-            type="button"
-            className="competition-rail-utility"
-            aria-controls={id + '-favourites'}
-            aria-expanded={browse.favouritesOpen}
-            onClick={() => updateCompetitionRail({ favouritesOpen: !browse.favouritesOpen })}
-          >
-            <Star className="competition-rail-icon" aria-hidden="true" />
-            <span>{t('favourites')}</span>
-          </button>
-        </li>
-      </ul>
-      <div id={id + '-favourites'} hidden={!browse.favouritesOpen}>
-        {favourites.length > 0 ? (
-          <CompetitionList
-            entries={favourites}
-            path={path}
-            className="competition-rail-favourites"
-          />
-        ) : (
-          <p className="competition-rail-empty">{t('noFavourites')}</p>
-        )}
-      </div>
-
       {!inSheet && <h2 className="competition-rail-heading">{t('competitions')}</h2>}
       <div className="competition-rail-modes" role="tablist" aria-label={t('browseMode')}>
         {modes.map((candidate) => (
@@ -347,7 +379,7 @@ export function CompetitionRail({
       >
         {mode === 'type' && (
           <>
-            {searchBox()}
+            <RailSearch mode={mode} query={query} onChange={updateSearch} inputRef={searchInput} />
             {typeGroups.length === 0 && (
               <p className="competition-rail-empty" role="status">
                 {t('noCompetitions')}
@@ -490,7 +522,12 @@ export function CompetitionRail({
             </>
           ) : (
             <>
-              {searchBox()}
+              <RailSearch
+                mode={mode}
+                query={query}
+                onChange={updateSearch}
+                inputRef={searchInput}
+              />
               {countryList.length === 0 && (
                 <p className="competition-rail-empty" role="status">
                   {t('noCountries')}

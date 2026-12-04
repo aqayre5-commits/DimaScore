@@ -10,7 +10,6 @@ interface RailBrowseState {
   countryCode: string | null;
   searches: Record<RailMode, string>;
   expanded: Partial<Record<RailGroup['id'], boolean>>;
-  favouritesOpen: boolean;
 }
 
 const storageKey = 'dimascore:competition-browse';
@@ -19,7 +18,6 @@ const defaultState: RailBrowseState = {
   countryCode: null,
   searches: { type: '', country: '' },
   expanded: {},
-  favouritesOpen: false,
 };
 const listeners = new Set<() => void>();
 let current: RailBrowseState | undefined;
@@ -41,7 +39,6 @@ function getSnapshot(): RailBrowseState {
         country: typeof saved?.searches?.country === 'string' ? saved.searches.country : '',
       },
       expanded: saved?.expanded ?? {},
-      favouritesOpen: saved?.favouritesOpen === true,
     };
   } catch {
     current = defaultState;

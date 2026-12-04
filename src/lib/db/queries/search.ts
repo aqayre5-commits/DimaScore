@@ -1,4 +1,4 @@
-import { sql, inArray, eq } from 'drizzle-orm';
+import { and, sql, inArray, eq } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { NeonHttpDatabase } from 'drizzle-orm/neon-http';
 import * as schema from '../schema';
@@ -6,6 +6,7 @@ import { escapeLikePattern } from '@/lib/utils/sql';
 import { resolveCompetitionLogo } from '@/lib/constants/competition-logos';
 import { usableLogoUrl } from '@/lib/logos/status';
 import { resolveTeamLogo } from '@/lib/constants/team-logos';
+import { TEAM_IDS } from '@/lib/constants/canonical-ids';
 
 // ── Types ──
 
@@ -50,47 +51,86 @@ export interface SearchResults {
 
 // ── Query ──
 
+export type TeamSearchScope = 'clubs' | 'national-teams';
+
+const teamSuggestions = {
+  clubs: [TEAM_IDS.RAJA, TEAM_IDS.WYDAD, 969, 962, 541, 529],
+  'national-teams': [TEAM_IDS.MOROCCO_MEN, TEAM_IDS.MOROCCO_WOMEN, 1532, 32, 6, 2],
+} satisfies Record<TeamSearchScope, number[]>;
+
+async function searchTeams(
+  db: NeonHttpDatabase<typeof schema>,
+  pattern: string | null,
+  limit: number,
+  scope?: TeamSearchScope,
+): Promise<SearchResultTeam[]> {
+  const team = schema.teams;
+  const parent = alias(team, 'team_parent');
+  const suggestions = !pattern && scope ? teamSuggestions[scope] : undefined;
+  const matchingTeam = suggestions
+    ? inArray(team.id, suggestions)
+    : sql`(
+        ${team.name}->>'en' ILIKE ${pattern} OR
+        ${team.name}->>'fr' ILIKE ${pattern} OR
+        ${team.name}->>'ar' ILIKE ${pattern} OR
+        ${team.shortName}->>'en' ILIKE ${pattern} OR
+        ${team.shortName}->>'fr' ILIKE ${pattern} OR
+        ${team.shortName}->>'ar' ILIKE ${pattern} OR
+        ${team.code} ILIKE ${pattern}
+      )`;
+  const scopedTeam =
+    scope === 'national-teams'
+      ? eq(team.isNational, true)
+      : scope === 'clubs'
+        ? sql`${team.isNational} IS NOT TRUE`
+        : undefined;
+
+  const rows = await db
+    .select({
+      id: team.id,
+      slug: team.slug,
+      name: team.name,
+      code: team.code,
+      logoUrl: sql<string | null>`COALESCE(${team.logoUrl}, ${parent.logoUrl})`,
+      logoStatus: sql<
+        import('@/lib/logos/status').LogoStatus | null
+      >`COALESCE(${team.logoStatus}, ${parent.logoStatus})`,
+      isNational: team.isNational,
+      countryCode: team.countryCode,
+    })
+    .from(team)
+    .leftJoin(parent, eq(team.parentTeamId, parent.id))
+    .where(and(matchingTeam, scopedTeam))
+    .limit(suggestions?.length ?? limit);
+
+  if (suggestions) rows.sort((a, b) => suggestions.indexOf(a.id) - suggestions.indexOf(b.id));
+
+  return rows.slice(0, limit).map((row) => ({
+    type: 'team',
+    ...row,
+    logoUrl: resolveTeamLogo(row.id, row.logoUrl, row.logoStatus ?? null),
+  }));
+}
+
 export async function searchAll(
   db: NeonHttpDatabase<typeof schema>,
   query: string,
   limit = 5,
+  teamScope?: TeamSearchScope,
 ): Promise<SearchResults> {
   const trimmed = query.trim();
-  if (trimmed.length < 2) return { teams: [], players: [], competitions: [] };
-
-  const pattern = `%${escapeLikePattern(trimmed)}%`;
   const clampedLimit = Math.min(Math.max(limit, 1), 20);
+  const pattern = trimmed.length >= 2 ? `%${escapeLikePattern(trimmed)}%` : null;
+
+  if (teamScope) {
+    const teams = await searchTeams(db, pattern, clampedLimit, teamScope);
+    return { teams, players: [], competitions: [] };
+  }
+  if (!pattern) return { teams: [], players: [], competitions: [] };
 
   const teamParent = alias(schema.teams, 'team_parent');
   const [teams, players, competitions] = await Promise.all([
-    // Teams: search name (en/fr/ar), shortName, code
-    db
-      .select({
-        id: schema.teams.id,
-        slug: schema.teams.slug,
-        name: schema.teams.name,
-        code: schema.teams.code,
-        logoUrl: sql<string | null>`COALESCE(${schema.teams.logoUrl}, ${teamParent.logoUrl})`,
-        logoStatus: sql<
-          import('@/lib/logos/status').LogoStatus | null
-        >`COALESCE(${schema.teams.logoStatus}, ${teamParent.logoStatus})`,
-        isNational: schema.teams.isNational,
-        countryCode: schema.teams.countryCode,
-      })
-      .from(schema.teams)
-      .leftJoin(teamParent, eq(schema.teams.parentTeamId, teamParent.id))
-      .where(
-        sql`(
-          ${schema.teams.name}->>'en' ILIKE ${pattern} OR
-          ${schema.teams.name}->>'fr' ILIKE ${pattern} OR
-          ${schema.teams.name}->>'ar' ILIKE ${pattern} OR
-          ${schema.teams.shortName}->>'en' ILIKE ${pattern} OR
-          ${schema.teams.shortName}->>'fr' ILIKE ${pattern} OR
-          ${schema.teams.shortName}->>'ar' ILIKE ${pattern} OR
-          ${schema.teams.code} ILIKE ${pattern}
-        )`,
-      )
-      .limit(clampedLimit),
+    searchTeams(db, pattern, clampedLimit),
 
     // Players: search name (en/fr/ar), firstname, lastname
     db
@@ -169,11 +209,7 @@ export async function searchAll(
   }
 
   return {
-    teams: teams.map((t) => ({
-      type: 'team' as const,
-      ...t,
-      logoUrl: resolveTeamLogo(t.id, t.logoUrl, t.logoStatus ?? null),
-    })),
+    teams,
     players: players.map((p) => {
       const team = p.currentTeamId ? teamMap.get(p.currentTeamId) : null;
       return {

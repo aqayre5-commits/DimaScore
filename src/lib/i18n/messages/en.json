@@ -44,6 +44,16 @@
     "dismiss": "Dismiss"
   },
   "topbar": {
+    "leagues": "Leagues",
+    "cups": "Cups",
+    "tournaments": "Tournaments",
+    "teams": "Teams",
+    "nationalTeams": "National Teams",
+    "favourites": "Favourites",
+    "browse": "Browse",
+    "browseSection": "Choose a section",
+    "findClub": "Find a club",
+    "findNationalTeam": "Find a national team",
     "countries": "Countries",
     "home": "Home",
     "botolaProShort": "Botola Pro",

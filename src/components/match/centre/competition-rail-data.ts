@@ -41,7 +41,6 @@ export interface RailCountry {
 }
 
 export interface CompetitionRailProps {
-  homeHref: string;
   groups: RailGroup[];
   countries: RailCountry[];
   countriesHref: string;
@@ -207,7 +206,6 @@ export function buildCompetitionRail(
   const collator = new Intl.Collator(locale);
   const countryRank = ({ code }: RailCountry) => countryPriority[code] ?? 2;
   return {
-    homeHref: `/${locale}`,
     groups,
     countries: [...countries.values()].sort(
       (a, b) =>
