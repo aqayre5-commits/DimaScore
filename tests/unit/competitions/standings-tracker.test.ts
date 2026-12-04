@@ -1,0 +1,112 @@
+import { describe, expect, it } from 'vitest';
+import {
+  buildStandingsTrackerEdition,
+  trackerRoundNumber,
+  type TrackerFixture,
+} from '@/lib/competitions/standings-tracker';
+
+const teams = [
+  { id: 1, name: 'Alpha', logo: null },
+  { id: 2, name: 'Beta', logo: null },
+  { id: 3, name: 'Gamma', logo: null },
+  { id: 4, name: 'Delta', logo: null },
+];
+
+function game(
+  id: number,
+  roundNumber: number,
+  day: string,
+  homeTeamId: number,
+  awayTeamId: number,
+  homeScore: number,
+  awayScore: number,
+  status = 'FT',
+): TrackerFixture {
+  return {
+    id,
+    roundNumber,
+    day,
+    kickoffAt: day + 'T15:00:00Z',
+    href: '/match/' + id,
+    status,
+    homeTeamId,
+    awayTeamId,
+    homeScore,
+    awayScore,
+  };
+}
+
+describe('Standings tracker', () => {
+  it('applies a postponed result once when it was played, and a deduction on its dated cutoff', () => {
+    const replay = game(3, 1, '2025-03-11', 3, 4, 1, 1);
+    const edition = buildStandingsTrackerEdition({
+      seasonYear: 2024,
+      teams,
+      today: '2025-03-22',
+      adjustments: [{ teamId: 4, effectiveDate: '2025-03-10', points: -2 }],
+      fixtures: [
+        game(1, 1, '2025-03-01', 1, 2, 1, 0),
+        game(2, 2, '2025-03-08', 2, 4, 1, 0),
+        replay,
+        replay,
+        game(4, 3, '2025-03-15', 4, 1, 2, 0),
+        game(5, 4, '2025-03-22', 1, 3, 3, 0, '2H'),
+      ],
+    });
+    expect(edition.weeks.map((w) => [w.number, w.results.map((g) => g.id)])).toEqual([
+      [1, [1]],
+      [2, [2]],
+      [3, [3, 4]],
+    ]);
+    const points = edition.weeks.map((w) => w.rows.find((r) => r.teamId === 4)?.points);
+    expect(points).toEqual([0, 0, 2]);
+    const unchanged = edition.weeks[0].rows.find((r) => r.teamId === 3);
+    expect(unchanged).toMatchObject({ played: 0, previousRank: null });
+    expect(edition.weeks[1].rows.find((r) => r.teamId === 3)?.previousRank).toBe(unchanged?.rank);
+  });
+
+  it('keeps the entirely postponed Premier League matchweek as a dated observation', () => {
+    const edition = buildStandingsTrackerEdition({
+      seasonYear: 2022,
+      teams,
+      today: '2022-10-06',
+      fixtures: [
+        game(1, 6, '2022-09-03', 1, 2, 0, 0),
+        game(2, 8, '2022-09-17', 2, 3, 1, 0),
+        game(3, 7, '2022-10-01', 3, 4, 2, 1),
+        game(4, 9, '2022-10-02', 1, 4, 3, 0),
+      ],
+    });
+    expect(edition.weeks.map((w) => [w.number, w.results.map((g) => g.id)])).toEqual([
+      [6, [1]],
+      [7, []],
+      [8, [2]],
+      [9, [3, 4]],
+    ]);
+    expect(edition.weeks[1].cutoff).toBe('2022-09-12');
+    expect(edition.weeks[1].rows.every((r) => r.rank === r.previousRank)).toBe(true);
+  });
+
+  it('marks the bottom three Premier League positions for relegation', () => {
+    const clubs = Array.from({ length: 20 }, (_, i) => ({
+      id: i + 1,
+      name: String(i + 1).padStart(2, '0'),
+      logo: null,
+    }));
+    const edition = buildStandingsTrackerEdition({
+      seasonYear: 2024,
+      teams: clubs,
+      today: '2024-08-19',
+      fixtures: [game(1, 1, '2024-08-18', 1, 2, 0, 0)],
+    });
+    expect(
+      edition.weeks[0].rows.filter((row) => row.zone).map(({ rank, zone }) => [rank, zone]),
+    ).toEqual([
+      [18, 'relegation'],
+      [19, 'relegation'],
+      [20, 'relegation'],
+    ]);
+    expect(trackerRoundNumber('Relegation Play-off', 35)).toBeNull();
+    expect(trackerRoundNumber('Regular Season - 34', null)).toBe(34);
+  });
+});

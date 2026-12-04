@@ -206,7 +206,7 @@ export function CompetitionIdentity({
       </div>
       {shown.length > 0 && (
         <details className="edition-menu">
-          <summary>
+          <summary aria-label={`${t('seasonLabel')} ${editionLabel(seasonYear)}`}>
             <bdi>{editionLabel(seasonYear)}</bdi>
             <Chevron />
           </summary>

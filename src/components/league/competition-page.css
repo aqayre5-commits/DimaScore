@@ -264,7 +264,8 @@
 .pl-panels[data-tab='standings'] [data-pl-tab='standings'],
 .pl-panels[data-tab='stats'] [data-pl-tab='stats'],
 .pl-panels[data-tab='stages'] [data-pl-tab='stages'],
-.pl-panels[data-tab='teams'] [data-pl-tab='teams'] {
+.pl-panels[data-tab='teams'] [data-pl-tab='teams'],
+.pl-panels[data-tab='tracker'] [data-pl-tab='tracker'] {
   color: var(--green);
   border-color: var(--green);
   font-weight: 710;
@@ -1545,6 +1546,11 @@ html:not([data-theme='light']) .pl .standing-live {
 @media (max-width: 359px) {
   .pl-tabs:has([data-pl-tab='teams']) .pl-tab {
     padding-inline: 2px;
+  }
+
+  .pl-tabs:has([data-pl-tab='tracker']) .pl-tab {
+    padding-inline: 2px;
+    font-size: 12px;
   }
 }
 

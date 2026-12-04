@@ -34,6 +34,7 @@ import { getPremierLeagueMatchweek } from '@/lib/db/queries/premier-league-match
 import { getPremierLeagueCleanSheets } from '@/lib/db/queries/premier-league-clean-sheets';
 import { PREMIER_LEAGUE_ID } from '@/lib/competitions/premier-league-featured';
 import { resolveCompetitionSeason } from '@/lib/competitions/league-season-query';
+import { LEAGUE_TAB_HASHES, leagueTrackerHref } from '@/lib/competitions/league-navigation';
 import { cacheCompetitionData } from '@/lib/competitions/cache-life';
 import { formatSeasonLabel } from '@/lib/competitions/league-season';
 import { toSiteDateKey, INTL_LOCALE, SITE_TZ } from '@/lib/utils/date';
@@ -126,33 +127,6 @@ async function getHomeCardLabels(locale: string) {
     fullTime: tMatch('fullTime'),
   };
 }
-
-const LEAGUE_TAB_HASHES: Record<
-  Locale,
-  { overview: string; standings: string; fixtures: string; stats: string; teams: string }
-> = {
-  fr: {
-    overview: 'apercu',
-    standings: 'classement',
-    fixtures: 'matchs',
-    stats: 'statistiques',
-    teams: 'equipes',
-  },
-  en: {
-    overview: 'overview',
-    standings: 'standings',
-    fixtures: 'fixtures',
-    stats: 'stats',
-    teams: 'teams',
-  },
-  ar: {
-    overview: 'نظرة-عامة',
-    standings: 'الترتيب',
-    fixtures: 'المباريات',
-    stats: 'الإحصائيات',
-    teams: 'الفرق',
-  },
-};
 
 export async function renderLeaguePage(
   competition: NonNullable<Awaited<ReturnType<typeof getCompetitionById>>>,
@@ -359,6 +333,11 @@ export async function renderLeaguePage(
             currentSeasonYear={currentSeasonYear}
             basePath={basePath}
             hashes={hashes}
+            trackerHref={
+              competition.id === PREMIER_LEAGUE_ID
+                ? leagueTrackerHref(basePath, seasonYear)
+                : undefined
+            }
             fixtures={fixtures}
             standings={standings}
             topMatches={topMatches}

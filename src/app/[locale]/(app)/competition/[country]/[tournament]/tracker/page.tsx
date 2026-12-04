@@ -1,0 +1,145 @@
+import { Suspense } from 'react';
+import { notFound } from 'next/navigation';
+import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { hasLocale } from 'next-intl';
+import { locales } from '@/lib/i18n/config';
+import { getCachedCompetition } from '@/lib/competitions/cached-competition';
+import { resolveCompetitionSeason } from '@/lib/competitions/league-season-query';
+import { resolveCompetitionEntry } from '@/lib/competitions/resolve-competition';
+import { competitionDisplayName } from '@/lib/competitions/display-name';
+import { DARK_LOGOS, countryFlag } from '@/lib/competitions/artwork';
+import { PREMIER_LEAGUE_ID } from '@/lib/competitions/premier-league-featured';
+import { resolveCompetitionHeaderLogo } from '@/lib/constants/competition-logos';
+import { getLeagueCountryName } from '@/lib/constants/league-content';
+import { LEAGUE_TAB_HASHES, leagueTrackerHref } from '@/lib/competitions/league-navigation';
+import {
+  getStandingsTrackerEdition,
+  getStandingsTrackerSeasons,
+} from '@/lib/competitions/standings-tracker-data';
+import { canonicalCompetitionPath } from '@/lib/seo/competition-canonical';
+import { CompetitionIdentity } from '@/components/league/template/CompetitionBits';
+import { LeagueNavigation } from '@/components/league/template/LeagueNavigation';
+import { StandingsTracker } from '@/components/league/tracker/StandingsTracker';
+import { mcFont } from '@/components/match/centre/font';
+import '@/components/match/centre/match-centre.css';
+import '@/components/league/competition-page.css';
+
+type Params = Promise<{ locale: string; country: string; tournament: string }>;
+type Search = Promise<{ season?: string | string[] }>;
+
+export async function generateMetadata({ params }: { params: Params }) {
+  const { locale } = await params;
+  if (!hasLocale(locales, locale)) return {};
+  const t = await getTranslations({ locale, namespace: 'standingsTracker' });
+  return { title: t('title') };
+}
+
+async function TrackerContent({ params, searchParams }: { params: Params; searchParams: Search }) {
+  const { locale, tournament } = await params;
+  if (!hasLocale(locales, locale)) notFound();
+  setRequestLocale(locale);
+  const entry = resolveCompetitionEntry(tournament);
+  if (entry?.competitionId !== PREMIER_LEAGUE_ID) notFound();
+  const id = entry.competitionId;
+  const [search, competition, trackerYears, season, menu] = await Promise.all([
+    searchParams,
+    getCachedCompetition(id),
+    getStandingsTrackerSeasons(),
+    resolveCompetitionSeason(id),
+    getTranslations({ locale, namespace: 'megaMenu' }),
+  ]);
+
+  const name = competition
+    ? competitionDisplayName(
+        competition.name,
+        locale,
+        menu.has(entry.labelKey) ? menu(entry.labelKey) : null,
+        competition.slug,
+      )
+    : menu(entry.labelKey);
+  const basePath = canonicalCompetitionPath(entry, locale);
+  const logo = competition
+    ? resolveCompetitionHeaderLogo(id, competition.logoUrl, competition.logoStatus)
+    : resolveCompetitionHeaderLogo(id, null, null);
+  const requestedYear =
+    typeof search.season === 'string' && /^\d{4}$/.test(search.season)
+      ? Number(search.season)
+      : null;
+  const hasLeaguePage = (year: number) => season.seasons.some((item) => item.year === year);
+  const year =
+    requestedYear != null && (trackerYears.includes(requestedYear) || hasLeaguePage(requestedYear))
+      ? requestedYear
+      : (trackerYears[0] ?? season.seasonYear);
+  const edition =
+    year != null && trackerYears.includes(year)
+      ? await getStandingsTrackerEdition(year, locale)
+      : null;
+  const availableSeasons = [...new Set(year == null ? trackerYears : [...trackerYears, year])].map(
+    (editionYear) => ({
+      year: editionYear,
+      isCurrent: editionYear === season.currentSeasonYear,
+    }),
+  );
+  const seasonLinks = Object.fromEntries(
+    availableSeasons.map(({ year }) => [year, leagueTrackerHref(basePath, year)]),
+  );
+  const leagueHref =
+    year != null && year !== season.currentSeasonYear && hasLeaguePage(year)
+      ? `${basePath}/${year}`
+      : basePath;
+  const hashes = LEAGUE_TAB_HASHES[locale];
+
+  return (
+    <div className={`mc ${mcFont.variable}`}>
+      <div className="mc-mainarea">
+        <div className="pl pl-page">
+          <CompetitionIdentity
+            competitionId={id}
+            name={name}
+            logoSrc={logo}
+            invertLogo={DARK_LOGOS.has(id)}
+            countryName={competition ? getLeagueCountryName(competition.countryCode, locale) : null}
+            countryFlag={competition ? countryFlag(competition.countryCode) : null}
+            seasonYear={year ?? 0}
+            availableSeasons={availableSeasons}
+            currentSeasonYear={season.currentSeasonYear}
+            locale={locale}
+            basePath={basePath}
+            seasonLinks={seasonLinks}
+          />
+          <div className="pl-panels" data-tab="tracker">
+            <LeagueNavigation
+              locale={locale}
+              name={name}
+              active="tracker"
+              includeTeams
+              hashes={hashes}
+              leagueHref={leagueHref}
+              trackerHref={leagueTrackerHref(basePath, year)}
+            />
+            <StandingsTracker
+              key={`${id}:${year}`}
+              locale={locale}
+              edition={edition}
+              tableHref={`${leagueHref}#${hashes.standings}`}
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function TrackerPage({
+  params,
+  searchParams,
+}: {
+  params: Params;
+  searchParams: Search;
+}) {
+  return (
+    <Suspense fallback={<div className="mc" aria-busy="true" />}>
+      <TrackerContent params={params} searchParams={searchParams} />
+    </Suspense>
+  );
+}

@@ -49,6 +49,23 @@ describe('competition routing before streaming', () => {
     expect(await resolve(`${BOTOLA}/2026`)).toBeNull();
   });
 
+  it('serves the tracker only for the Premier League and keeps the season on aliases', async () => {
+    expect(
+      await resolve('/en/competition/england/premier-league/tracker', 'season=2024'),
+    ).toBeNull();
+    expect(
+      await resolve('/en/competition/angleterre/premier-league/tracker', 'season=2024'),
+    ).toEqual({
+      kind: 'redirect',
+      pathname: '/en/competition/england/premier-league/tracker',
+      dropSeasonQuery: false,
+      status: 301,
+    });
+    expect(await resolve('/en/competition/france/ligue-1/tracker')).toEqual({ kind: 'missing' });
+    expect(await resolve(`${BOTOLA}/tracker`)).toEqual({ kind: 'missing' });
+    expect(await resolve(`${UCL}/tracker`)).toEqual({ kind: 'missing' });
+  });
+
   it('resolves all parts of a compound alias directly to the locale and edition destination', async () => {
     expect(
       await resolve('/ar/competition/المغرب/البطولة-الاحترافية/2024/round/matchday-09'),

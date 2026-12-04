@@ -1,4 +1,5 @@
 import { type Locale } from '@/lib/i18n/config';
+import { PREMIER_LEAGUE_ID } from '@/lib/competitions/premier-league-featured';
 import { findEditionYearBySlug, getCupContentForSeason } from '@/lib/constants/cup-content';
 import {
   allowedSeasons,
@@ -78,6 +79,9 @@ export async function resolveCompetitionRequest(
 
   const isOldTab = COMPETITION_TAB_WORDS.some((tab) => suffix === `/${tab}`);
   if (OPEN_GRAPH_IMAGE.test(suffix)) return redirect(`${base}${suffix}`);
+  if (suffix === '/tracker') {
+    return competitionId === PREMIER_LEAGUE_ID ? redirect(`${base}/tracker`, false, 301) : MISSING;
+  }
   const leaf = LEAF.exec(isOldTab ? '' : suffix);
   if (!leaf) return MISSING;
 

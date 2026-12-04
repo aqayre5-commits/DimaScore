@@ -34,6 +34,7 @@ export const CLIENT_MESSAGE_NAMESPACES = [
   'premierLeagueMatchweek',
   'search',
   'shared',
+  'standingsTracker',
   'teamPage',
   'theme',
   'topNav',

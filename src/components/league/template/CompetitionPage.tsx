@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { mcFont } from '@/components/match/centre/font';
 import type { FixtureWithTeams, StandingRow } from '@/lib/db/queries';
@@ -8,6 +8,8 @@ import type { TopPlayerRow, TopCardRow, RoundInfo } from '@/lib/db/queries/leagu
 import type { PremierLeagueMatchweek } from '@/lib/db/queries/premier-league-matchweek';
 import type { PremierLeagueCleanSheets } from '@/lib/db/queries/premier-league-clean-sheets';
 import type { Locale } from '@/lib/i18n/config';
+import type { CompetitionTabHashes } from '@/lib/competitions/league-navigation';
+import { LeagueNavigation } from './LeagueNavigation';
 import { localizeRound } from '@/lib/i18n/feed-labels';
 import {
   PREMIER_LEAGUE_ID,
@@ -52,14 +54,6 @@ import '../competition-page.css';
 import '../premier-league-matchweek.css';
 import '@/components/home/home-page.css';
 
-export interface CompetitionTabHashes {
-  overview: string;
-  standings: string;
-  fixtures: string;
-  stats: string;
-  teams: string;
-}
-
 /**
  * The "Upcoming" box chosen on the server (see src/lib/top-matches): fixture ids in display order,
  * the cards that belong to other competitions, and the competition line for those cards.
@@ -92,6 +86,7 @@ export interface CompetitionPageProps {
   currentSeasonYear?: number | null;
   basePath: string;
   hashes: CompetitionTabHashes;
+  trackerHref?: string;
   fixtures: FixtureWithTeams[];
   standings: StandingRow[];
   topMatches?: CompetitionTopMatches;
@@ -166,6 +161,7 @@ export function CompetitionPage({
   currentSeasonYear,
   basePath,
   hashes,
+  trackerHref,
   fixtures,
   standings,
   topMatches,
@@ -319,29 +315,6 @@ export function CompetitionPage({
   );
 
   const isPremierLeague = competitionId === PREMIER_LEAGUE_ID;
-  const visibleTabs: { key: TabKey; hash: string; label: string }[] = [
-    { key: 'overview', hash: hashes.overview, label: t('overviewTab') },
-    { key: 'fixtures', hash: hashes.fixtures, label: t('viewFixtures') },
-    { key: 'standings', hash: hashes.standings, label: t('tableTab') },
-    { key: 'stats', hash: hashes.stats, label: t('stats') },
-  ];
-
-  if (isPremierLeague) {
-    visibleTabs.push({ key: 'teams', hash: hashes.teams, label: teamsLabel });
-  }
-
-  function onTabKey(e: KeyboardEvent<HTMLAnchorElement>, index: number) {
-    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-    const direction = locale === 'ar' ? -1 : 1;
-    const step = e.key === 'ArrowRight' ? direction : -direction;
-    const next = visibleTabs[(index + step + visibleTabs.length) % visibleTabs.length];
-    e.preventDefault();
-    select(next.key);
-    e.currentTarget.parentElement
-      ?.querySelector<HTMLAnchorElement>(`[data-pl-tab="${next.key}"]`)
-      ?.focus();
-  }
-
   const todayLabel = t('today');
   const showProvisionalNote = !isPremierLeague;
   const rail = (
@@ -378,24 +351,15 @@ export function CompetitionPage({
 
       <div ref={rootRef} className="pl-panels" data-tab={tab} data-pl-tabs suppressHydrationWarning>
         <script dangerouslySetInnerHTML={{ __html: initScript(hashes) }} />
-        <nav className="pl-tabs" aria-label={competitionName}>
-          {visibleTabs.map((item, i) => (
-            <a
-              key={item.key}
-              href={`#${item.hash}`}
-              className="pl-tab"
-              data-pl-tab={item.key}
-              aria-current={tab === item.key ? 'page' : undefined}
-              onClick={(e) => {
-                e.preventDefault();
-                select(item.key);
-              }}
-              onKeyDown={(e) => onTabKey(e, i)}
-            >
-              {item.label}
-            </a>
-          ))}
-        </nav>
+        <LeagueNavigation
+          locale={locale}
+          name={competitionName}
+          hashes={hashes}
+          active={tab}
+          includeTeams={isPremierLeague}
+          trackerHref={trackerHref}
+          onSelect={select}
+        />
 
         <div data-pl-panel="overview" className={matchweek ? 'pl-matchweek-panel' : undefined}>
           <div className="pl-layout pl-overview">
