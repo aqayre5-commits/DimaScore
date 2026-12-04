@@ -1164,6 +1164,11 @@
   },
   "matchCentre": {
     "rail": {
+      "findCompetition": "ابحث عن مسابقة",
+      "clearSearch": "مسح البحث",
+      "noCompetitions": "لم يتم العثور على مسابقات",
+      "countryDirectory": "دليل البلدان",
+      "competitionResults": "{count, plural, one {مسابقة واحدة} two {مسابقتان} few {# مسابقات} many {# مسابقة} other {# مسابقة}}",
       "navigation": "التنقل في كرة القدم",
       "subgroup": {
         "domesticCups": "الكؤوس المحلية",
@@ -1224,6 +1229,7 @@
         "superLig": "الدوري التركي"
       },
       "group": {
+        "womensClubs": "مسابقات الأندية النسائية",
         "leagues": "الدوريات",
         "cups": "الكؤوس",
         "tournaments": "البطولات",

@@ -15,6 +15,11 @@ export const COMPETITION_LOGO_OVERRIDES: Record<number, string> = {
   922: '/competitions/wafcon-trophy.png', // WAFCON
 };
 
+/** Verified competition artwork sized for the shared navigation rail. */
+const RAIL_VECTOR_LOGOS = new Set([
+  200, 39, 140, 307, 12, 2, 186, 233, 202, 61, 78, 135, 201, 203, 45, 143, 3, 848, 15, 4, 9, 5, 525,
+]);
+
 /** The custom logo for a competition if one exists, otherwise the provided DB logo url. */
 export function resolveCompetitionLogo(
   competitionId: number | null | undefined,
@@ -25,6 +30,16 @@ export function resolveCompetitionLogo(
     return COMPETITION_LOGO_OVERRIDES[competitionId];
   }
   return usableLogoUrl(dbLogoUrl, logoStatus);
+}
+
+/** The compact rails may favor the crest over a horizontal wordmark. */
+export function resolveCompetitionRailLogo(
+  competitionId: number,
+  dbLogoUrl: string | null,
+  logoStatus?: LogoStatus | null,
+): string | null {
+  if (RAIL_VECTOR_LOGOS.has(competitionId)) return `/competitions/rail/${competitionId}.svg`;
+  return resolveCompetitionLogo(competitionId, dbLogoUrl, logoStatus);
 }
 
 /**

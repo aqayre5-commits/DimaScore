@@ -1164,6 +1164,11 @@
   },
   "matchCentre": {
     "rail": {
+      "findCompetition": "Find a competition",
+      "clearSearch": "Clear search",
+      "noCompetitions": "No competitions found",
+      "countryDirectory": "Country directory",
+      "competitionResults": "{count, plural, one {# competition} other {# competitions}}",
       "navigation": "Football navigation",
       "subgroup": {
         "domesticCups": "Domestic cups",
@@ -1224,6 +1229,7 @@
         "superLig": "Süper Lig"
       },
       "group": {
+        "womensClubs": "Women’s club competitions",
         "leagues": "Leagues",
         "cups": "Cups",
         "tournaments": "Tournaments",
