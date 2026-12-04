@@ -4,6 +4,7 @@ import { PREMIER_LEAGUE_ID } from '@/lib/competitions/premier-league-featured';
 import { teamLabel } from '@/lib/i18n/localized-names';
 import type { ResolvedKitPalette } from '@/lib/match/kit-colours';
 import { coercePlayerId } from '@/lib/match/player-identity';
+import { getPremierLeagueHomeKits } from '@/lib/match/premier-league-home-kits';
 import { matchHref } from '@/lib/seo/match-slug';
 import { isUnderage } from '@/lib/utils/age';
 import type { FixtureWithTeams } from '../queries';
@@ -575,6 +576,26 @@ async function getSeasonXI(
   };
 }
 
+async function applyHomeKitFallback(db: DB, seasonYear: number, view: PremierLeagueXIView) {
+  const { eleven, ratingLeaders } = view;
+  const pitchPlayers = eleven
+    ? [eleven.goalkeeper, ...eleven.defenders, ...eleven.midfielders, ...eleven.forwards]
+    : [];
+  const players = new Set([...pitchPlayers, ...Object.values(ratingLeaders).flat()]);
+  const missing = [...players].filter((player) => !player.kit);
+  if (!missing.length) return view;
+
+  const homeKits = await getPremierLeagueHomeKits(
+    db,
+    seasonYear,
+    missing.map(({ teamId }) => teamId),
+  );
+  for (const player of missing) {
+    player.kit = homeKits.get(player.teamId) ?? null;
+  }
+  return view;
+}
+
 export async function getPremierLeagueXI(
   db: DB,
   seasonYear: number,
@@ -584,7 +605,12 @@ export async function getPremierLeagueXI(
 ): Promise<PremierLeagueXIView | null> {
   if (period === 'season') {
     const completed = completeSeasonFixtures(fixtures);
-    return completed ? getSeasonXI(db, seasonYear, completed, locale) : null;
+    if (!completed) return null;
+    return applyHomeKitFallback(
+      db,
+      seasonYear,
+      await getSeasonXI(db, seasonYear, completed, locale),
+    );
   }
   if (!isLeagueRound(period)) return null;
   const roundFixtures = fixtures.filter((fixture) => fixture.roundNumber === period);
@@ -595,10 +621,10 @@ export async function getPremierLeagueXI(
     fixtureRatings(db, seasonYear, fixtureIds),
     fixtureLineups(db, fixtureIds),
   ]);
-  return {
+  return applyHomeKitFallback(db, seasonYear, {
     totalMatches: roundFixtures.length,
     ...matchweekRatings(ratings, lineups, completed, locale),
-  };
+  });
 }
 
 /** Use official fixture rounds and saved match details for this Premier League edition. */

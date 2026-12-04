@@ -13,6 +13,7 @@ function mockDB(
   ratings: unknown[] = [],
   lineups: unknown[] = [],
   onRead?: (table: unknown) => void,
+  homeSamples: unknown[] = [],
 ) {
   const data = new Map<unknown, unknown[]>([
     [fixturePlayerStats, ratings],
@@ -25,7 +26,9 @@ function mockDB(
           innerJoin: () => query,
           where: () => {
             onRead?.(table);
-            return Promise.resolve(data.get(table));
+            return Object.assign(Promise.resolve(data.get(table)), {
+              groupBy: () => Promise.resolve(homeSamples),
+            });
           },
         };
         return query;
@@ -87,6 +90,7 @@ describe('Premier League matchweek XI', () => {
     expect(onRead.mock.calls.map(([table]) => table)).toEqual([
       fixturePlayerStats,
       fixtureLineups,
+      fixtureLineups,
       fixturePlayerStats,
       fixtureLineups,
     ]);
@@ -138,7 +142,7 @@ describe('Premier League matchweek XI', () => {
     expect(weekly?.ratingLeaders.F.map((entry) => entry.playerId)).toEqual([9, 10, 11]);
   });
 
-  it('keeps only confirmed fixture palettes for the player’s actual role', async () => {
+  it('keeps confirmed fixture palettes and uses club home colours for other roles', async () => {
     const api = { primary: '#EDAE3C', number: '#000000', border: '#EDAE3C', source: 'api' };
     const correction = {
       primary: '#AA0000',
@@ -199,22 +203,44 @@ describe('Premier League matchweek XI', () => {
       'en',
     );
 
+    const southamptonHome = { primary: '#d71920', source: 'season' };
+    const arsenalHome = { primary: '#f00000', number: '#000000', source: 'season' };
     expect(view?.ratingLeaders).toMatchObject({
       G: [
         { playerId: 1, kit: api },
-        { playerId: 3, kit: null },
-        { playerId: 5, kit: null },
+        { playerId: 3, kit: arsenalHome },
+        { playerId: 5, kit: southamptonHome },
         { playerId: 7, kit: correction },
       ],
-      D: [{ playerId: 2, kit: null }],
+      D: [{ playerId: 2, kit: southamptonHome }],
       M: [
         { playerId: 6, kit: api },
-        { playerId: 9, kit: null },
+        { playerId: 9, kit: southamptonHome },
       ],
       F: [
         { playerId: 4, kit: correction },
-        { playerId: 8, kit: null },
+        { playerId: 8, kit: arsenalHome },
       ],
+    });
+  });
+
+  it('prefers the most observed confirmed home colour in the requested season before older colours', async () => {
+    const ratings = [rating(1, 41, 1, 'G'), rating(1, 1999999, 2, 'F')];
+    const samples = [
+      { teamId: 41, season: 2026, primary: '#ffffff', appearances: 1 },
+      { teamId: 41, season: 2026, primary: '#bf1828', appearances: 3 },
+      { teamId: 41, season: 2025, primary: '#ea2130', appearances: 10 },
+    ];
+    const view = await getPremierLeagueXI(
+      mockDB(ratings, [], undefined, samples),
+      2026,
+      [fixture(1, 15, { awayTeamId: 1999999 })],
+      15,
+      'en',
+    );
+    expect(view?.ratingLeaders).toMatchObject({
+      G: [{ playerId: 1, kit: { primary: '#bf1828', source: 'season' } }],
+      F: [{ playerId: 2, kit: null }],
     });
   });
 
@@ -412,7 +438,11 @@ describe('Premier League XI periods', () => {
       totalMatches: 2,
       ratingLeaders: { G: [{ playerId: 1 }], F: [{ playerId: 2 }] },
     });
-    expect(onRead.mock.calls.map(([table]) => table)).toEqual([fixturePlayerStats, fixtureLineups]);
+    expect(onRead.mock.calls.map(([table]) => table)).toEqual([
+      fixturePlayerStats,
+      fixtureLineups,
+      fixtureLineups,
+    ]);
   });
 
   it('requires 90% two-sided ratings and a complete eligible team', async () => {
@@ -511,7 +541,7 @@ describe('Premier League XI periods', () => {
     expect(view?.eleven?.goalkeeper).toMatchObject({
       playerId: 1,
       fixtureId: appearances[18].id,
-      kit: null,
+      kit: { primary: '#d71920', source: 'season' },
     });
     expect(view?.eleven?.defenders.map((player) => player.playerId)).toEqual([2, 3, 4, 5]);
     expect(view?.eleven?.defenders[0]).toMatchObject({
