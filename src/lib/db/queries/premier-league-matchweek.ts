@@ -267,6 +267,8 @@ function toRatedPlayer(
 ): MatchweekRatedPlayer {
   const team = fixtureTeam(fixture, row.teamId);
   const lineup = lineups.get(`${fixture.id}:${row.teamId}`);
+  const palette = lineup?.row.colors?.[position === 'G' ? 'goalkeeper' : 'player'];
+  const kit = palette?.source === 'api' || palette?.source === 'correction' ? palette : null;
   return {
     playerId: row.playerId,
     playerSlug: row.slug,
@@ -277,7 +279,7 @@ function toRatedPlayer(
     fixtureId: fixture.id,
     fixtureHref: fixtureHref(locale, fixture),
     shirtNumber: isUnderage(row.birthDate) ? null : (lineup?.numbers.get(row.playerId) ?? null),
-    kit: lineup?.row.colors?.[position === 'G' ? 'goalkeeper' : 'player'] ?? null,
+    kit,
     rating,
     minutesPlayed: row.minutes ?? 0,
     position,

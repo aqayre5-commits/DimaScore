@@ -138,6 +138,86 @@ describe('Premier League matchweek XI', () => {
     expect(weekly?.ratingLeaders.F.map((entry) => entry.playerId)).toEqual([9, 10, 11]);
   });
 
+  it('keeps only confirmed fixture palettes for the player’s actual role', async () => {
+    const api = { primary: '#EDAE3C', number: '#000000', border: '#EDAE3C', source: 'api' };
+    const correction = {
+      primary: '#AA0000',
+      number: '#FFFFFF',
+      border: '#AA0000',
+      source: 'correction',
+    };
+    const lineups = [
+      {
+        fixtureId: 1,
+        teamId: 41,
+        starters: [],
+        substitutes: [],
+        colors: { goalkeeper: api, player: { ...api, source: 'season' } },
+      },
+      {
+        fixtureId: 1,
+        teamId: 42,
+        starters: [],
+        substitutes: [],
+        colors: { goalkeeper: { ...api, source: 'neutral' }, player: correction },
+      },
+      {
+        fixtureId: 2,
+        teamId: 41,
+        starters: [],
+        substitutes: [],
+        colors: { player: api },
+      },
+      {
+        fixtureId: 2,
+        teamId: 42,
+        starters: [],
+        substitutes: [],
+        colors: {
+          goalkeeper: correction,
+          player: { primary: '#AA0000', number: '#FFFFFF', border: '#AA0000' },
+        },
+      },
+    ];
+    const ratings = [
+      rating(1, 41, 1, 'G'),
+      rating(1, 41, 2, 'D'),
+      rating(1, 42, 3, 'G'),
+      rating(1, 42, 4, 'F'),
+      rating(2, 41, 5, 'G'),
+      rating(2, 41, 6, 'M'),
+      rating(2, 42, 7, 'G'),
+      rating(2, 42, 8, 'F'),
+      rating(3, 41, 9, 'M'),
+    ];
+
+    const view = await getPremierLeagueXI(
+      mockDB(ratings, lineups),
+      2026,
+      [fixture(1, 15), fixture(2, 15), fixture(3, 15)],
+      15,
+      'en',
+    );
+
+    expect(view?.ratingLeaders).toMatchObject({
+      G: [
+        { playerId: 1, kit: api },
+        { playerId: 3, kit: null },
+        { playerId: 5, kit: null },
+        { playerId: 7, kit: correction },
+      ],
+      D: [{ playerId: 2, kit: null }],
+      M: [
+        { playerId: 6, kit: api },
+        { playerId: 9, kit: null },
+      ],
+      F: [
+        { playerId: 4, kit: correction },
+        { playerId: 8, kit: null },
+      ],
+    });
+  });
+
   it.each([
     { formation: '4-4-2', lastDefender: '9.0', lastMidfielder: '6.0', roles: [4, 4, 2] },
     { formation: '3-5-2', lastDefender: '6.0', lastMidfielder: '9.0', roles: [3, 5, 2] },
@@ -402,7 +482,15 @@ describe('Premier League XI periods', () => {
       rating(schedule[379].id, schedule[379].homeTeamId, 10, 'F', '10.0', 90),
     ];
     const kit = { primary: '#AA0000', number: '#FFFFFF', border: '#AA0000', source: 'api' };
+    const correctedOutfieldKit = { ...kit, source: 'correction' };
     const lineups = [
+      {
+        fixtureId: appearances[18].id,
+        teamId: 41,
+        starters: [],
+        substitutes: [],
+        colors: { goalkeeper: { ...kit, source: 'season' }, player: correctedOutfieldKit },
+      },
       {
         fixtureId: transferred.id,
         teamId: latestClub,
@@ -420,7 +508,11 @@ describe('Premier League XI periods', () => {
       'en',
     );
     expect(view?.ratedMatches).toBe(342);
-    expect(view?.eleven?.goalkeeper.playerId).toBe(1);
+    expect(view?.eleven?.goalkeeper).toMatchObject({
+      playerId: 1,
+      fixtureId: appearances[18].id,
+      kit: null,
+    });
     expect(view?.eleven?.defenders.map((player) => player.playerId)).toEqual([2, 3, 4, 5]);
     expect(view?.eleven?.defenders[0]).toMatchObject({
       teamId: latestClub,
@@ -431,6 +523,10 @@ describe('Premier League XI periods', () => {
       minutesPlayed: 1785,
     });
     expect(view?.eleven?.midfielders.map((player) => player.playerId)).toEqual([6, 7, 8]);
+    expect(view?.eleven?.midfielders[0]).toMatchObject({
+      fixtureId: appearances[18].id,
+      kit: correctedOutfieldKit,
+    });
     expect(view?.eleven?.forwards.map((player) => player.playerId)).toEqual([9, 12, 10]);
     expect(view?.eleven?.forwards[0]?.rating).toBeCloseTo(8.01);
     expect(view?.eleven?.forwards[1]?.rating).toBeCloseTo(
