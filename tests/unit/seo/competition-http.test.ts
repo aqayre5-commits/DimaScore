@@ -145,6 +145,14 @@ describe('competition routing before streaming', () => {
     expect(indexable.has('quarter-finals')).toBe(true);
     expect(available.has('invented-round')).toBe(false);
   });
+
+  it('serves round and group links for a tournament that used the legacy cup renderer', async () => {
+    const snapshot = await loadRounds(15);
+    const { available, indexable } = competitionRoundSlugs(15, 2025, snapshot);
+    expect(available.has('group-a')).toBe(true);
+    expect(indexable.has('quarter-finals')).toBe(true);
+    expect(available.has('invented-round')).toBe(false);
+  });
 });
 
 describe('edition-aware language paths', () => {

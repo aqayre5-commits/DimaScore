@@ -42,7 +42,10 @@ export function competitionRoundSlugs(
 
   const format = getCompetitionFormat(competitionId, seasonYear);
   const groupMode =
-    GROUP_STAGE_TEMPLATE_IDS.has(competitionId) || (competitionId === 2 && !!format?.groups);
+    GROUP_STAGE_TEMPLATE_IDS.has(competitionId) ||
+    format?.kind === 'finals-tournament' ||
+    format?.kind === 'qualifiers' ||
+    (competitionId === 2 && !!format?.groups);
   const leaguePhase = !groupMode && !!format?.leaguePhase;
   if (
     !groupMode &&

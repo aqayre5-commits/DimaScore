@@ -899,6 +899,12 @@
   },
   "matchDetail": {
     "awaitingUpdate": "Awaiting update",
+    "upcomingCompetition": {
+      "afcon": "AFCON",
+      "afconQualifications": "AFCON - Qualifications",
+      "championsLeague": "UEFA CL",
+      "egyptPremierLeague": "Egypt PL"
+    },
     "awaitingUpdateCompact": "Awaiting update",
     "vs": "vs",
     "kickoff": "Kick-off",

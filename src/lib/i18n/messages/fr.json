@@ -899,6 +899,12 @@
   },
   "matchDetail": {
     "awaitingUpdate": "En attente de confirmation",
+    "upcomingCompetition": {
+      "afcon": "CAN",
+      "afconQualifications": "Qualif. CAN",
+      "championsLeague": "LDC UEFA",
+      "egyptPremierLeague": "Égypte L1"
+    },
     "awaitingUpdateCompact": "En attente",
     "vs": "vs",
     "kickoff": "Coup d'envoi",

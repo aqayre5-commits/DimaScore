@@ -6,7 +6,8 @@ import {
   type CompetitionTopMatches,
   type CompetitionHomeCards,
 } from '@/components/league/template/CompetitionPage';
-import { DARK_LOGOS, countryFlag } from '@/lib/competitions/artwork';
+import { DARK_LOGOS } from '@/lib/competitions/artwork';
+import { countryFlagSrc } from '@/lib/logos/flag-src';
 import { resolveCompetitionHeaderLogo } from '@/lib/constants/competition-logos';
 import { JsonLd } from '@/components/seo/JsonLd';
 import {
@@ -44,12 +45,14 @@ import { toSiteDateKey, INTL_LOCALE, SITE_TZ } from '@/lib/utils/date';
 import { getCompetitionTopMatches } from '@/lib/top-matches/cached';
 import { toCardFixture } from '@/lib/top-matches/load';
 import { pickFeaturedMatch } from '@/lib/competitions/template-model';
+import { getCompetitionMatchCardLabels } from '@/lib/competitions/match-card-labels';
 import { directoryEntries } from '@/lib/constants/competition-directory';
 import { competitionDisplayName, competitionHeading } from '@/lib/competitions/display-name';
 import { getLeagueIntro, getLeagueCountryName } from '@/lib/constants/league-content';
 import { teamLabel } from '@/lib/i18n/localized-names';
 import { mcFont } from '@/components/match/centre/font';
 import type { BreadcrumbSegment } from '@/components/chrome/SeoBreadcrumb';
+import { CompetitionUnavailable } from './CompetitionUnavailable';
 import '@/components/match/centre/match-centre.css';
 
 async function getCachedLeagueData(
@@ -114,23 +117,6 @@ async function getSiteTime() {
   return Date.now();
 }
 
-async function getHomeCardLabels(locale: string) {
-  const [tHome, tHomepage, tMatch] = await Promise.all([
-    getTranslations({ locale, namespace: 'home' }),
-    getTranslations({ locale, namespace: 'homepage' }),
-    getTranslations({ locale, namespace: 'matchDetail' }),
-  ]);
-  return {
-    comingUp: tHome('comingUp'),
-    matchCentre: tHome('matchCentre'),
-    today: tHomepage('today'),
-    tomorrow: tHomepage('tomorrow'),
-    liveTag: tMatch('live'),
-    halfTime: tMatch('halfTime'),
-    fullTime: tMatch('fullTime'),
-  };
-}
-
 export async function renderLeaguePage(
   competition: NonNullable<Awaited<ReturnType<typeof getCompetitionById>>>,
   entry: MegaMenuEntry,
@@ -155,13 +141,21 @@ export async function renderLeaguePage(
       requestedYear != null && Number.isFinite(requestedYear) ? requestedYear : null,
     ),
     getSiteTime(),
-    competition.id === PREMIER_LEAGUE_ID ? getHomeCardLabels(rawLocale) : null,
+    getCompetitionMatchCardLabels(rawLocale),
   ]);
   const todayKey = toSiteDateKey(new Date(snapshotTime));
-  const homeCards: CompetitionHomeCards | undefined = homeCardLabels
-    ? { ...homeCardLabels, snapshotTime }
-    : undefined;
+  const homeCards: CompetitionHomeCards = { ...homeCardLabels, snapshotTime };
   const { seasonYear, seasons: availableSeasons, currentSeasonYear } = season;
+  const isPremierLeague = competition.id === PREMIER_LEAGUE_ID;
+  const logoSrc = resolveCompetitionHeaderLogo(
+    competition.id,
+    competition.logoUrl,
+    competition.logoStatus,
+  );
+  const invertLogo = DARK_LOGOS.has(competition.id);
+  const flag = countryFlagSrc(competition.countryCode);
+  const countryName = getLeagueCountryName(competition.countryCode, locale);
+  const basePath = `/${rawLocale}/competition/${rawCountry}/${rawTournament}`;
 
   if (!seasonYear) {
     const name = competitionDisplayName(
@@ -171,12 +165,17 @@ export async function renderLeaguePage(
       competition.slug,
     );
     return (
-      <div className="mx-auto w-full max-w-[1280px] px-4 py-8">
-        <div className="mt-8 flex flex-col items-center gap-4 text-center">
-          <h1 className="text-xl font-semibold text-text-primary">{name}</h1>
-          <p className="text-sm text-text-tertiary">{tL('comingSoon')}</p>
-        </div>
-      </div>
+      <CompetitionUnavailable
+        locale={locale}
+        competitionId={competition.id}
+        name={name}
+        basePath={basePath}
+        message={tL('comingSoon')}
+        logoSrc={logoSrc}
+        invertLogo={invertLogo}
+        countryName={countryName}
+        countryFlag={flag}
+      />
     );
   }
 
@@ -214,7 +213,6 @@ export async function renderLeaguePage(
     competition.slug,
   );
   const seasonLabel = formatSeasonLabel(seasonYear);
-  const countryName = getLeagueCountryName(competition.countryCode, locale);
   const introText = getLeagueIntro(competition.id, locale);
 
   // Kept in JSON-LD only (the visible old-page breadcrumb is gone). Morocco still
@@ -234,7 +232,7 @@ export async function renderLeaguePage(
   // Legacy upcoming rail for current editions. Premier League ranks its own live-patched
   // fixtures on the page so the hero and rail move together as statuses change.
   let topMatches: CompetitionTopMatches | undefined;
-  if (!homeCards && seasonYear === currentSeasonYear) {
+  if (!isPremierLeague && seasonYear === currentSeasonYear) {
     const hero = pickFeaturedMatch(fixtures, new Date(todayKey + 'T12:00:00Z'));
     const top = await getCompetitionTopMatches({
       competition: { id: competition.id, type: competition.type },
@@ -266,25 +264,17 @@ export async function renderLeaguePage(
   }
 
   const hashes = LEAGUE_TAB_HASHES[locale];
-  const logoSrc = resolveCompetitionHeaderLogo(
-    competition.id,
-    competition.logoUrl,
-    competition.logoStatus,
-  );
-  const invertLogo = DARK_LOGOS.has(competition.id);
-  const flag = countryFlag(competition.countryCode);
-  const basePath = `/${rawLocale}/competition/${rawCountry}/${rawTournament}`;
   const clubs = competitionTeams.map((team) => ({
     id: team.id,
     slug: team.slug,
     name: teamLabel(team, locale),
     logoUrl: team.logoUrl,
+    countryCode: team.countryCode,
+    isNational: team.isNational,
   }));
-  if (competition.id === PREMIER_LEAGUE_ID) {
-    clubs.sort(
-      (first, second) => first.name.localeCompare(second.name, locale) || first.id - second.id,
-    );
-  }
+  clubs.sort(
+    (first, second) => first.name.localeCompare(second.name, locale) || first.id - second.id,
+  );
   const pageUrl = `${BASE_URL}/${locale}/competition/${rawCountry}/${rawTournament}`;
 
   return (

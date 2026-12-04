@@ -7,6 +7,7 @@ import { ALL_ENTRIES, TOP_NAV_COMPETITION_IDS } from '@/lib/constants/competitio
 import { getCachedCompetition } from '@/lib/competitions/cached-competition';
 import { resolveCompetitionSeason } from '@/lib/competitions/league-season-query';
 import { formatSeasonLabel } from '@/lib/competitions/league-season';
+import { editionYearLabel, SINGLE_YEAR_EDITION_IDS } from '@/lib/competitions/group-stage';
 import { competitionDisplayName } from '@/lib/competitions/display-name';
 import { BASE_URL } from '@/lib/constants/site';
 import { buildLeagueMeta } from '@/lib/seo/hub-metadata';
@@ -53,7 +54,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { locale, tournament: rawTournament } = await params;
   const tournament = decodeURIComponent(rawTournament);
   const typedLocale = locale as Locale;
-  const entry = resolveEntry(tournament, typedLocale);
+  const entry = resolveEntry(tournament);
   if (!entry) notFound();
   const alternates = competitionAlternates(entry, typedLocale);
 
@@ -96,27 +97,30 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   let indexable = false;
 
   if (entry) {
-    // Same cached, request-deduped lookups the page body uses (this phase used to run its own
-    // uncached Neon query, then the translations, then the season, one after the other, before the
-    // response could commit). They are independent, so run them together.
-    const [competition, tMenu, resolvedSeason] = await Promise.all([
+    const [competition, tMenu] = await Promise.all([
       getCachedCompetition(entry.competitionId),
       getTranslations({ locale, namespace: 'megaMenu' }),
-      resolveCompetitionSeason(entry.competitionId, null),
     ]);
+    const localName = competitionDisplayName(
+      competition?.name,
+      typedLocale,
+      tMenu.has(entry.labelKey) ? tMenu(entry.labelKey) : null,
+      displayName,
+    );
+    displayName = localName;
+    description = `${displayName} — DimaScore`;
     if (competition) {
+      // The page already primes the shared season read for recognised competitions with data.
+      const resolvedSeason = await resolveCompetitionSeason(entry.competitionId, null);
       indexable = resolvedSeason.seasons.some(
         (season) => season.year === resolvedSeason.seasonYear && season.fixtureCount > 0,
       );
-      const localName = competitionDisplayName(
-        competition.name,
-        typedLocale,
-        tMenu.has(entry.labelKey) ? tMenu(entry.labelKey) : null,
-        displayName,
-      );
-      displayName = localName;
       const { seasonYear } = resolvedSeason;
-      const season = seasonYear ? formatSeasonLabel(seasonYear) : '';
+      const season = seasonYear
+        ? SINGLE_YEAR_EDITION_IDS.has(competition.id)
+          ? editionYearLabel(competition.id, seasonYear)
+          : formatSeasonLabel(seasonYear)
+        : '';
       displayName = season ? `${displayName} ${season}` : displayName;
       if (competition.id === BOTOLA_2_COMPETITION_ID) {
         title = botola2CompetitionPageTitle(typedLocale, season);

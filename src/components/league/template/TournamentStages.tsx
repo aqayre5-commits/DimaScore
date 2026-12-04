@@ -251,6 +251,7 @@ export function TournamentStages({
   fixtures,
   locale,
   initialSlug,
+  view,
   hrefFor,
   whenRail,
   labels,
@@ -260,6 +261,7 @@ export function TournamentStages({
   fixtures: FixtureWithTeams[];
   locale: Locale;
   initialSlug: string | null;
+  view?: 'standings' | 'knockout';
   hrefFor: (slug: string) => string;
   whenRail: ReactNode;
   labels: DrawLabels;
@@ -298,7 +300,10 @@ export function TournamentStages({
       ),
     })),
     ...(hasThirdPlace ? [{ slug: THIRD_PLACE_SLUG, label: tT('thirdPlace') }] : []),
-  ];
+  ].filter(({ slug }) => {
+    const standingsStage = slug === GROUPS_SLUG || slug === BEST_THIRDS_SLUG;
+    return view == null || standingsStage === (view === 'standings');
+  });
 
   // Initial stage: an asked-for stage or group, else the live/next knockout round, else the groups.
   const [stage, setStage] = useState<string>(() => {
@@ -308,6 +313,7 @@ export function TournamentStages({
       return (
         path.find((slug) => rounds.some((r) => r.slug === slug && r.fixtures.length > 0)) ??
         path[0] ??
+        options[0]?.slug ??
         GROUPS_SLUG
       );
     }

@@ -30,9 +30,12 @@ type Db = NeonHttpDatabase<typeof schema>;
 export type PoolFixture = HomeFixture & { isFeatured: boolean };
 
 /** The card fields only (no pin, season or minute), as the match cards expect. */
-export function toCardFixture(f: PoolFixture): FixtureWithTeams {
+export function toCardFixture(
+  f: PoolFixture,
+): FixtureWithTeams & Pick<HomeFixture, 'competitionId'> {
   return {
     id: f.id,
+    competitionId: f.competitionId,
     round: f.round,
     roundNumber: f.roundNumber,
     kickoffAt: f.kickoffAt,

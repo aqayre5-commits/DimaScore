@@ -40,7 +40,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (!isSeasonSegment(season)) notFound();
   const seasonYear = Number(season);
 
-  const entry = resolveEntry(tournament, typedLocale);
+  const entry = resolveEntry(tournament);
   if (!entry) notFound();
 
   // Verify the archive before deriving edition-specific metadata.

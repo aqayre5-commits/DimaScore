@@ -1,8 +1,10 @@
 import { cacheLife } from 'next/cache';
+import type { ReactNode } from 'react';
 import { getTranslations } from 'next-intl/server';
 import type { Locale } from '@/lib/i18n/config';
 import { DomesticCupPage } from '@/components/league/template/DomesticCupPage';
-import { DARK_LOGOS, countryFlag } from '@/lib/competitions/artwork';
+import { DARK_LOGOS } from '@/lib/competitions/artwork';
+import { countryFlagSrc } from '@/lib/logos/flag-src';
 import { resolveCompetitionHeaderLogo } from '@/lib/constants/competition-logos';
 import { JsonLd } from '@/components/seo/JsonLd';
 import {
@@ -28,6 +30,7 @@ import {
 } from '@/lib/db/queries/league';
 import { getStandings } from '@/lib/db/queries';
 import { getCompetitionFormat } from '@/lib/competitions/formats';
+import { getCompetitionMatchCardLabels } from '@/lib/competitions/match-card-labels';
 import {
   GROUP_STAGE_TEMPLATE_IDS,
   SINGLE_YEAR_EDITION_IDS,
@@ -43,6 +46,7 @@ import { teamLabel } from '@/lib/i18n/localized-names';
 import { localizeRound } from '@/lib/i18n/feed-labels';
 import { mcFont } from '@/components/match/centre/font';
 import type { BreadcrumbSegment } from '@/components/chrome/SeoBreadcrumb';
+import { CompetitionUnavailable } from './CompetitionUnavailable';
 import '@/components/match/centre/match-centre.css';
 
 async function getCachedCupData(
@@ -85,20 +89,43 @@ async function getCachedCupData(
   };
 }
 
-async function getSiteTodayKey() {
+async function getSiteTime() {
   'use cache';
   cacheLife('minutes');
-  return toSiteDateKey(new Date());
+  return Date.now();
 }
 
 const CUP_TAB_HASHES: Record<
   Locale,
-  { overview: string; fixtures: string; stages: string; stats: string }
+  { overview: string; fixtures: string; stages: string; stats: string; teams: string }
 > = {
-  fr: { overview: 'apercu', fixtures: 'matchs', stages: 'phases', stats: 'statistiques' },
-  en: { overview: 'overview', fixtures: 'fixtures', stages: 'stages', stats: 'stats' },
-  ar: { overview: 'نظرة-عامة', fixtures: 'المباريات', stages: 'الأدوار', stats: 'الإحصائيات' },
+  fr: {
+    overview: 'apercu',
+    fixtures: 'matchs',
+    stages: 'phases',
+    stats: 'statistiques',
+    teams: 'equipes',
+  },
+  en: {
+    overview: 'overview',
+    fixtures: 'fixtures',
+    stages: 'stages',
+    stats: 'stats',
+    teams: 'teams',
+  },
+  ar: {
+    overview: 'نظرة-عامة',
+    fixtures: 'المباريات',
+    stages: 'الأدوار',
+    stats: 'الإحصائيات',
+    teams: 'الفرق',
+  },
 };
+
+interface DomesticCupOptions {
+  legacyGroupStage?: boolean;
+  belowContent?: (seasonYear: number) => ReactNode | Promise<ReactNode>;
+}
 
 export async function renderDomesticCupPage(
   competition: NonNullable<Awaited<ReturnType<typeof getCompetitionById>>>,
@@ -110,11 +137,12 @@ export async function renderDomesticCupPage(
   seasonParam?: string,
   initialRoundSlug?: string | null,
   bracket = false,
+  options: DomesticCupOptions = {},
 ) {
   const requestedYear = seasonParam ? Number(seasonParam) : null;
   // Independent reads run together (was ten awaits in series across this renderer); only the cup
   // data below needs the resolved season year.
-  const [tBc, tL, tMenu, tCup, season, todayKey] = await Promise.all([
+  const [tBc, tL, tMenu, tCup, season, snapshotTime, homeCardLabels] = await Promise.all([
     getTranslations({ locale: rawLocale, namespace: 'breadcrumb' }),
     getTranslations({ locale: rawLocale, namespace: 'leaguePage' }),
     getTranslations({ locale: rawLocale, namespace: 'megaMenu' }),
@@ -124,8 +152,10 @@ export async function renderDomesticCupPage(
       requestedYear != null && Number.isFinite(requestedYear) ? requestedYear : null,
       GROUP_STAGE_TEMPLATE_IDS.has(competition.id),
     ),
-    getSiteTodayKey(),
+    getSiteTime(),
+    getCompetitionMatchCardLabels(rawLocale),
   ]);
+  const todayKey = toSiteDateKey(new Date(snapshotTime));
   const { seasonYear, seasons: availableSeasons, currentSeasonYear } = season;
 
   const competitionName = competitionDisplayName(
@@ -134,15 +164,29 @@ export async function renderDomesticCupPage(
     tMenu.has(entry.labelKey) ? tMenu(entry.labelKey) : null,
     competition.slug,
   );
+  const logoSrc = resolveCompetitionHeaderLogo(
+    competition.id,
+    competition.logoUrl,
+    competition.logoStatus,
+  );
+  const invertLogo = DARK_LOGOS.has(competition.id);
+  const countryName = getLeagueCountryName(competition.countryCode, locale);
+  const flag = countryFlagSrc(competition.countryCode);
+  const basePath = `/${rawLocale}/competition/${rawCountry}/${rawTournament}`;
 
   if (!seasonYear) {
     return (
-      <div className="mx-auto w-full max-w-[1280px] px-4 py-8">
-        <div className="mt-8 flex flex-col items-center gap-4 text-center">
-          <h1 className="text-xl font-semibold text-text-primary">{competitionName}</h1>
-          <p className="text-sm text-text-tertiary">{tL('comingSoon')}</p>
-        </div>
-      </div>
+      <CompetitionUnavailable
+        locale={locale}
+        competitionId={competition.id}
+        name={competitionName}
+        basePath={basePath}
+        message={tL('comingSoon')}
+        logoSrc={logoSrc}
+        invertLogo={invertLogo}
+        countryName={countryName}
+        countryFlag={flag}
+      />
     );
   }
 
@@ -151,8 +195,19 @@ export async function renderDomesticCupPage(
   // Group-stage tournaments (World Cup, AFCON, …) show group tables, best thirds and the draw.
   const groupMode =
     GROUP_STAGE_TEMPLATE_IDS.has(competition.id) ||
-    (competition.id === 2 && editionFormat?.groups != null);
+    (competition.id === 2 && editionFormat?.groups != null) ||
+    (!!options.legacyGroupStage && editionFormat?.leaguePhase == null);
   const phaseFormat = groupMode ? null : (editionFormat?.leaguePhase ?? null);
+  const [cupData, belowContent] = await Promise.all([
+    getCachedCupData(
+      competition.id,
+      seasonYear,
+      locale,
+      phaseFormat != null || groupMode,
+      currentSeasonYear != null && seasonYear < currentSeasonYear,
+    ),
+    options.belowContent?.(seasonYear),
+  ]);
   const {
     rounds,
     fixtures,
@@ -162,13 +217,7 @@ export async function renderDomesticCupPage(
     competitionTeams,
     statsMeta,
     standings,
-  } = await getCachedCupData(
-    competition.id,
-    seasonYear,
-    locale,
-    phaseFormat != null || groupMode,
-    currentSeasonYear != null && seasonYear < currentSeasonYear,
-  );
+  } = cupData;
 
   const statsThroughLabel = statsMeta.throughAt
     ? new Intl.DateTimeFormat(INTL_LOCALE[locale], {
@@ -190,7 +239,6 @@ export async function renderDomesticCupPage(
   const seasonLabel = SINGLE_YEAR_EDITION_IDS.has(competition.id)
     ? editionYearLabel(competition.id, seasonYear)
     : formatSeasonLabel(seasonYear);
-  const countryName = getLeagueCountryName(competition.countryCode, locale);
 
   const breadcrumbs: BreadcrumbSegment[] = [
     { label: tBc('football'), href: `/${rawLocale}` },
@@ -205,24 +253,20 @@ export async function renderDomesticCupPage(
   ];
 
   const hashes = CUP_TAB_HASHES[locale];
-  const logoSrc = resolveCompetitionHeaderLogo(
-    competition.id,
-    competition.logoUrl,
-    competition.logoStatus,
-  );
-  const invertLogo = DARK_LOGOS.has(competition.id);
-  const flag = countryFlag(competition.countryCode);
-  const basePath = `/${rawLocale}/competition/${rawCountry}/${rawTournament}`;
-  const clubs = competitionTeams.map((team) => ({
-    id: team.id,
-    slug: team.slug,
-    name: teamLabel(team, locale),
-    logoUrl: team.logoUrl,
-    logoStatus: team.logoStatus,
-    code: team.code,
-    primaryColor: team.primaryColor,
-    secondaryColor: team.secondaryColor,
-  }));
+  const clubs = competitionTeams
+    .map((team) => ({
+      id: team.id,
+      slug: team.slug,
+      name: teamLabel(team, locale),
+      logoUrl: team.logoUrl,
+      logoStatus: team.logoStatus,
+      code: team.code,
+      primaryColor: team.primaryColor,
+      secondaryColor: team.secondaryColor,
+      countryCode: team.countryCode,
+      isNational: team.isNational,
+    }))
+    .sort((first, second) => first.name.localeCompare(second.name, locale) || first.id - second.id);
   const editionPath = competitionEditionPath(entry, locale, seasonYear, currentSeasonYear);
   const bracketHref = supportsCompetitionBracket(competition.id) ? `${editionPath}/bracket` : null;
   const suffix = bracket ? '/bracket' : initialRoundSlug ? `/round/${initialRoundSlug}` : '';
@@ -293,6 +337,7 @@ export async function renderDomesticCupPage(
             topCards={topCards}
             clubs={clubs}
             todayKey={todayKey}
+            homeCards={{ ...homeCardLabels, snapshotTime }}
             statsPlayerCount={statsMeta.playerCount}
             statsThroughLabel={statsThroughLabel}
             statsFromLabel={hideStats ? null : statsFromLabel}
@@ -300,6 +345,8 @@ export async function renderDomesticCupPage(
             initialRoundSlug={initialRoundSlug ?? null}
             leaguePhase={phaseFormat ? { standings, zones: phaseFormat.zones } : null}
             groupStage={groupMode ? { standings, format: editionFormat } : null}
+            legacyStageTabs={options.legacyGroupStage}
+            belowContent={belowContent}
           />
         </div>
       </div>

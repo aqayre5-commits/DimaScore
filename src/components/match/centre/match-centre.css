@@ -1420,9 +1420,6 @@
   .mc .pl-controls {
     gap: 1px;
   }
-  .mc .pl-match .pl-tab {
-    font-size: 13px;
-  }
   .mc {
     --card-inset: 12px;
     --fixture-clock: 46px;

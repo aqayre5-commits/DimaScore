@@ -11,6 +11,7 @@ import {
   extraKnockoutRounds,
   twoLeggedSlots,
   editionYearLabel,
+  SINGLE_YEAR_EDITION_IDS,
 } from '@/lib/competitions/group-stage';
 import { getCompetitionFormat } from '@/lib/competitions/formats';
 import type { StandingRow } from '@/lib/db/queries';
@@ -143,6 +144,14 @@ describe('group-stage model', () => {
 });
 
 describe('per-edition format rules', () => {
+  it('labels standalone finals by year while leaving qualifiers on the season format', () => {
+    for (const id of [8, 9, 15, 480, 524, 538, 973, 1015]) {
+      expect(SINGLE_YEAR_EDITION_IDS.has(id)).toBe(true);
+      expect(editionYearLabel(id, 2024)).toBe('2024');
+    }
+    expect(SINGLE_YEAR_EDITION_IDS.has(953)).toBe(false);
+  });
+
   it('WAFCON 2024 sends two best thirds to the quarter-finals; 2026 (provider season 2025) has none', () => {
     const f24 = getCompetitionFormat(922, 2024)!;
     expect(f24.groups?.count).toBe(3);

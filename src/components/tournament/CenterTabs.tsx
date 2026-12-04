@@ -37,6 +37,8 @@ interface TabDefinition {
 
 interface CenterTabsProps {
   tabs: TabDefinition[];
+  competitionStyle?: boolean;
+  initialTab?: string;
 }
 
 /**
@@ -49,13 +51,15 @@ function TabIcon({ name }: { name?: string }) {
   return <Icon className="mr-1.5 inline-block size-3.5 align-[-2px]" />;
 }
 
-export function CenterTabs({ tabs }: CenterTabsProps) {
+export function CenterTabs({ tabs, competitionStyle = false, initialTab }: CenterTabsProps) {
   const t = useTranslations('tournament');
   // Always default to the first tab on the server AND the client's first render. Reading
   // window.location.hash in the initializer would make a #hash deep-link select a different
   // tab on the client than the server's default → hydration mismatch (React #418). The hash
   // is applied after mount instead (below), which still supports deep-links.
-  const [activeKey, setActiveKey] = useState<string>(() => tabs[0]?.key ?? '');
+  const [activeKey, setActiveKey] = useState<string>(
+    () => tabs.find((tab) => tab.key === initialTab)?.key ?? tabs[0]?.key ?? '',
+  );
 
   useEffect(() => {
     function applyHash() {
@@ -92,13 +96,17 @@ export function CenterTabs({ tabs }: CenterTabsProps) {
   const activeTab = tabs.find((tab) => tab.key === activeKey) ?? tabs[0];
 
   return (
-    <div>
+    <div className={competitionStyle ? 'min-w-0' : undefined}>
       {/* Tab bar */}
       <div
-        className="rounded-xl border border-border-subtle bg-bg-surface overflow-hidden"
+        className={
+          competitionStyle
+            ? 'pl-tabs'
+            : 'rounded-xl border border-border-subtle bg-bg-surface overflow-hidden'
+        }
         role="tablist"
       >
-        <div className="flex">
+        <div className={competitionStyle ? 'contents' : 'flex'}>
           {tabs.map((tab, index) => {
             const isActive = tab.key === activeKey;
             return (
@@ -110,19 +118,24 @@ export function CenterTabs({ tabs }: CenterTabsProps) {
                 role="tab"
                 tabIndex={isActive ? 0 : -1}
                 aria-selected={isActive}
+                aria-current={competitionStyle && isActive ? 'page' : undefined}
                 aria-controls={`tabpanel-${tab.key}`}
                 onClick={() => handleTabClick(tab)}
                 onKeyDown={(e) => handleKeyDown(e, index)}
-                className={cn(
-                  'relative shrink-0 flex-1 px-4 py-3 text-center text-[13px] font-semibold tracking-wide transition-colors',
-                  isActive
-                    ? 'text-accent-azure-ink'
-                    : 'text-text-tertiary hover:text-accent-azure-ink hover:bg-accent-azure/5',
-                )}
+                className={
+                  competitionStyle
+                    ? 'pl-tab'
+                    : cn(
+                        'relative shrink-0 flex-1 px-4 py-3 text-center text-[13px] font-semibold tracking-wide transition-colors',
+                        isActive
+                          ? 'text-accent-azure-ink'
+                          : 'text-text-tertiary hover:text-accent-azure-ink hover:bg-accent-azure/5',
+                      )
+                }
               >
-                <TabIcon name={tab.icon} />
+                {!competitionStyle && <TabIcon name={tab.icon} />}
                 {t(tab.labelKey)}
-                {isActive && (
+                {isActive && !competitionStyle && (
                   <span className="absolute inset-x-0 bottom-0 h-[2.5px] bg-accent-azure" />
                 )}
               </button>
@@ -132,7 +145,11 @@ export function CenterTabs({ tabs }: CenterTabsProps) {
       </div>
 
       {/* Active tab content */}
-      <div role="tabpanel" id={`tabpanel-${activeTab?.key}`} className="mt-4">
+      <div
+        role="tabpanel"
+        id={`tabpanel-${activeTab?.key}`}
+        className={cn('mt-4', competitionStyle && 'min-w-0 overflow-x-auto')}
+      >
         <h2 className="sr-only">{t(activeTab?.labelKey ?? '')}</h2>
         {activeTab?.content}
       </div>

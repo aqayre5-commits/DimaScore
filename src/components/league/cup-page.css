@@ -579,7 +579,7 @@
 }
 .stage-options a[aria-current='page'] {
   font-weight: 700;
-  color: var(--green, var(--ink));
+  color: var(--pl-active-ink, var(--ink));
 }
 .stage-options .stage-check {
   width: 16px;

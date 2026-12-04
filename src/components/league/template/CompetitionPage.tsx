@@ -36,15 +36,13 @@ import {
 } from '@/lib/competitions/template-model';
 import {
   CompetitionIdentity,
-  FeaturedMatch,
   HomeFeaturedMatch,
-  type HomeFeaturedLabels,
+  type CompetitionHomeCards,
   UpcomingRail,
   CompetitionMatchRow,
   StandingsTable,
   PlayerRanking,
   StatsBoard,
-  ClubDetails,
   ClubDirectory,
   type CompetitionClub,
   PeriodSelect,
@@ -67,10 +65,7 @@ export interface CompetitionTopMatches {
   kinds: Record<number, string>;
 }
 
-export interface CompetitionHomeCards extends HomeFeaturedLabels {
-  comingUp: string;
-  snapshotTime: number;
-}
+export type { CompetitionHomeCards } from './CompetitionBits';
 
 const NO_FIXTURES: FixtureWithTeams[] = [];
 
@@ -103,7 +98,7 @@ export interface CompetitionPageProps {
   clubs: CompetitionClub[];
   tableCaption?: string;
   todayKey: string;
-  homeCards?: CompetitionHomeCards;
+  homeCards: CompetitionHomeCards;
   statsPlayerCount?: number;
   statsThroughLabel?: string | null;
   matchweek?: PremierLeagueMatchweek | null;
@@ -191,12 +186,10 @@ export function CompetitionPage({
   const patched = usePatchedFixtures(fixtures);
   const timeZone = useViewerTimeZone();
   const [tab, setTab] = useState<TabKey>(initialTab);
+  const isPremierLeague = competitionId === PREMIER_LEAGUE_ID;
 
-  const usesHomeCards = homeCards != null;
-  const snapshotTime = homeCards?.snapshotTime;
   const [browserTime, setBrowserTime] = useState<number>();
   useEffect(() => {
-    if (!usesHomeCards) return;
     const update = () => setBrowserTime(Date.now());
     const start = window.setTimeout(update, 0);
     const interval = window.setInterval(update, 60_000);
@@ -204,12 +197,11 @@ export function CompetitionPage({
       window.clearTimeout(start);
       window.clearInterval(interval);
     };
-  }, [usesHomeCards]);
-  const now = useMemo(
-    () => new Date(browserTime ?? snapshotTime ?? todayKey + 'T12:00:00Z'),
-    [browserTime, snapshotTime, todayKey],
-  );
-  const usesPremierRanking = usesHomeCards && seasonYear === currentSeasonYear;
+  }, []);
+  const cardTime = browserTime ?? homeCards.snapshotTime;
+  const scheduleTime = isPremierLeague ? cardTime : Date.parse(todayKey + 'T12:00:00Z');
+  const now = useMemo(() => new Date(scheduleTime), [scheduleTime]);
+  const usesPremierRanking = isPremierLeague && seasonYear === currentSeasonYear;
   const premierSelection = useMemo(
     () =>
       usesPremierRanking ? selectPremierLeagueFeatured(patched, seasonYear, now.getTime()) : null,
@@ -222,7 +214,7 @@ export function CompetitionPage({
   const patchedElsewhere = usePatchedFixtures(topMatches?.elsewhere ?? NO_FIXTURES);
   const keyMatches = useMemo(() => {
     if (premierSelection) return premierSelection.upcoming;
-    if (usesHomeCards) return NO_FIXTURES;
+    if (isPremierLeague) return NO_FIXTURES;
     const keys = pickKeyMatches(patched, 3, now);
     const legacy = (() => {
       if (!featured) return keys.slice(0, 3);
@@ -245,7 +237,7 @@ export function CompetitionPage({
     if (ranked.length >= 2) return ranked.slice(0, 3);
     const seen = new Set(ranked.map((f) => f.id));
     return [...ranked, ...legacy.filter((f) => !seen.has(f.id))].slice(0, 3);
-  }, [patched, patchedElsewhere, topMatches, featured, now, usesHomeCards, premierSelection]);
+  }, [patched, patchedElsewhere, topMatches, featured, now, isPremierLeague, premierSelection]);
 
   const days = useMemo(() => uniqueDayKeys(patched, timeZone), [patched, timeZone]);
   const [day, setDay] = useState(() => defaultDayKey(patched, now));
@@ -319,24 +311,24 @@ export function CompetitionPage({
     [hashes],
   );
 
-  const isPremierLeague = competitionId === PREMIER_LEAGUE_ID;
   const todayLabel = t('today');
   const showProvisionalNote = !isPremierLeague;
   const rail = (
     <UpcomingRail
       fixtures={keyMatches}
       locale={locale}
-      heading={homeCards?.comingUp ?? t('upcoming')}
+      heading={homeCards.comingUp}
       kinds={topMatches?.kinds}
-      competitionName={usesHomeCards ? competitionName : undefined}
-      homeLayout={usesHomeCards}
-      now={usesHomeCards ? now.getTime() : undefined}
+      competitionName={competitionName}
+      competitionId={competitionId}
+      homeLayout
+      now={cardTime}
     />
   );
 
   return (
     <div
-      className={`pl pl-page ${mcFont.variable}${homeCards ? ' pl-home-cards' : ''}`}
+      className={`pl pl-page ${mcFont.variable} pl-home-cards`}
       data-pl-root
       data-premier-league={isPremierLeague || undefined}
       data-season={seasonLabel}
@@ -362,7 +354,7 @@ export function CompetitionPage({
           name={competitionName}
           hashes={hashes}
           active={tab}
-          includeTeams={isPremierLeague}
+          includeTeams={isPremierLeague || clubs.length > 0 || !!introText}
           trackerHref={trackerHref}
           onSelect={select}
         />
@@ -371,23 +363,15 @@ export function CompetitionPage({
           <div className="pl-layout pl-overview">
             <section className="pl-feature">
               {featured ? (
-                homeCards ? (
-                  <HomeFeaturedMatch
-                    fixture={featured}
-                    locale={locale}
-                    competitionName={competitionName}
-                    labels={homeCards}
-                    now={now.getTime()}
-                    homeLayout
-                  />
-                ) : (
-                  <FeaturedMatch
-                    fixture={featured}
-                    locale={locale}
-                    competitionName={competitionName}
-                    roundLabel={featured.round ? localizeRound(featured.round, locale) : null}
-                  />
-                )
+                <HomeFeaturedMatch
+                  fixture={featured}
+                  locale={locale}
+                  competitionName={competitionName}
+                  labels={homeCards}
+                  now={cardTime}
+                  homeLayout
+                  bottomContent={isPremierLeague ? undefined : null}
+                />
               ) : (
                 <p className="pl-empty">{t('noFixturesAvailable')}</p>
               )}
@@ -416,12 +400,7 @@ export function CompetitionPage({
                   <p className="pl-empty">{t('noFixturesOnDay')}</p>
                 ) : (
                   dayFixtures.map((f) => (
-                    <CompetitionMatchRow
-                      key={f.id}
-                      fixture={f}
-                      locale={locale}
-                      minute={homeCards ? f.minute : undefined}
-                    />
+                    <CompetitionMatchRow key={f.id} fixture={f} locale={locale} minute={f.minute} />
                   ))
                 )}
               </section>
@@ -439,8 +418,8 @@ export function CompetitionPage({
                     split="overall"
                     caption={tableCaption}
                     showProvisionalNote={showProvisionalNote}
-                    plain={isPremierLeague}
-                    rowLimit={isPremierLeague ? 6 : undefined}
+                    plain
+                    rowLimit={6}
                   />
                 ) : (
                   <p className="pl-empty">{t('comingSoon')}</p>
@@ -457,7 +436,7 @@ export function CompetitionPage({
                 />
               )}
             </div>
-            {!isPremierLeague && (
+            {!isPremierLeague && overviewScorers.length > 0 && (
               <section className="pl-leaders">
                 <div className="pl-head">
                   <h2>{t('topScorers')}</h2>
@@ -475,7 +454,6 @@ export function CompetitionPage({
                 <PlayerRanking title={t('goals')} players={overviewScorers} locale={locale} />
               </section>
             )}
-            {!isPremierLeague && <ClubDetails teams={clubs} intro={introText} locale={locale} />}
           </div>
         </div>
 
@@ -523,7 +501,7 @@ export function CompetitionPage({
                         key={f.id}
                         fixture={f}
                         locale={locale}
-                        minute={homeCards ? f.minute : undefined}
+                        minute={f.minute}
                       />
                     ))}
                   </div>
@@ -590,19 +568,8 @@ export function CompetitionPage({
         </div>
 
         <div data-pl-panel="teams">
-          {isPremierLeague ? (
-            <ClubDirectory teams={clubs} locale={locale} label={teamsLabel} />
-          ) : (
-            <>
-              <div className="pl-mobile-top">{rail}</div>
-              <div className="pl-layout">
-                <div className="pl-main">
-                  <ClubDetails teams={clubs} intro={introText} locale={locale} />
-                </div>
-                <aside className="pl-side pl-aux-desktop">{rail}</aside>
-              </div>
-            </>
-          )}
+          {!isPremierLeague && introText && <p className="pl-team-intro">{introText}</p>}
+          <ClubDirectory teams={clubs} locale={locale} label={teamsLabel} />
         </div>
       </div>
     </div>

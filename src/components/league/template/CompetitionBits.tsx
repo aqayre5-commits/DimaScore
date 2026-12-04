@@ -177,6 +177,7 @@ export function CompetitionIdentity({
   const router = useRouter();
   const { followedComps, toggleComp } = useFollows();
   const isFavourite = followedComps.has(competitionId);
+  const flagSrc = competitionId === PREMIER_LEAGUE_ID ? '/flags/gb-eng.svg' : countryFlag;
   const sorted = [...availableSeasons].sort((a, b) => b.year - a.year);
   const shown = (() => {
     const top = sorted.slice(0, 8);
@@ -200,17 +201,9 @@ export function CompetitionIdentity({
         <h1>{name}</h1>
         {countryName && (
           <p className="byline">
-            {competitionId === PREMIER_LEAGUE_ID ? (
-              // eslint-disable-next-line @next/next/no-img-element -- small same-origin SVG
-              <img
-                className="pl-country-flag"
-                src="/flags/gb-eng.svg"
-                alt=""
-                width={28}
-                height={28}
-              />
-            ) : (
-              countryFlag && <span className="flag">{countryFlag}</span>
+            {flagSrc && (
+              // eslint-disable-next-line @next/next/no-img-element -- small country SVG
+              <img className="pl-country-flag" src={flagSrc} alt="" width={28} height={28} />
             )}
             {countryName}
           </p>
@@ -261,14 +254,25 @@ export function CompetitionIdentity({
   );
 }
 
+type UpcomingFixture = FixtureWithTeams & { competitionId?: number | null };
+
+const upcomingCompetitionKeys: Record<number, string | undefined> = {
+  2: 'championsLeague',
+  6: 'afcon',
+  36: 'afconQualifications',
+  233: 'egyptPremierLeague',
+};
+
 export function UpcomingCard({
   fixture,
+  competitionId = fixture.competitionId,
   locale,
   kind,
   homeLayout = false,
   now,
 }: {
-  fixture: FixtureWithTeams;
+  fixture: UpcomingFixture;
+  competitionId?: number | null;
   locale: Locale;
   /** Ignored: the day line is always the viewer's local date (SSR: Africa/Casablanca). */
   dayLabel?: string;
@@ -277,6 +281,9 @@ export function UpcomingCard({
   now?: number;
 }) {
   const t = useTranslations('matchDetail');
+  const shortKey = competitionId == null ? undefined : upcomingCompetitionKeys[competitionId];
+  const competitionLabel =
+    kind && homeLayout && shortKey ? t(`upcomingCompetition.${shortKey}`) : kind;
   const kickoff = asDate(fixture.kickoffAt);
   const presented = presentMatchStatus(fixture.statusCode, {
     home: fixture.homeScore,
@@ -316,7 +323,7 @@ export function UpcomingCard({
     >
       {homeLayout ? (
         <div className="upcoming-context">
-          {kind && <bdi className="cardkind">{kind}</bdi>}
+          {competitionLabel && <bdi className="cardkind">{competitionLabel}</bdi>}
           <div className="cardtop">{day}</div>
         </div>
       ) : (
@@ -412,6 +419,11 @@ export interface HomeFeaturedLabels {
   fullTime: string;
 }
 
+export interface CompetitionHomeCards extends HomeFeaturedLabels {
+  comingUp: string;
+  snapshotTime: number;
+}
+
 function ArrowIcon() {
   return (
     <svg className="ic forward" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
@@ -452,6 +464,7 @@ export function HomeFeaturedMatch({
   homeLayout = false,
   roundLabel,
   showEventTeam = false,
+  bottomContent,
 }: {
   fixture: FixtureWithTeams;
   competitionName?: string;
@@ -461,6 +474,7 @@ export function HomeFeaturedMatch({
   homeLayout?: boolean;
   roundLabel?: ReactNode;
   showEventTeam?: boolean;
+  bottomContent?: ReactNode;
 }) {
   const tStatus = useTranslations('matchDetail');
   const tBoard = useTranslations('matchCentre.board');
@@ -586,16 +600,19 @@ export function HomeFeaturedMatch({
       )}
     </MatchLink>
   );
-  const notice = (
-    <FeaturedMatchNotice
-      key={fixture.id}
-      fixture={fixture}
-      locale={locale}
-      enabled={!homeLayout || !awaiting}
-      homeLayout={homeLayout}
-      showTeam={showEventTeam || homeLayout}
-    />
-  );
+  const notice =
+    bottomContent !== undefined ? (
+      bottomContent
+    ) : (
+      <FeaturedMatchNotice
+        key={fixture.id}
+        fixture={fixture}
+        locale={locale}
+        enabled={!homeLayout || !awaiting}
+        homeLayout={homeLayout}
+        showTeam={showEventTeam || homeLayout}
+      />
+    );
   const team = (side: 'home' | 'away') => {
     const t = side === 'home' ? fixture.homeTeam : fixture.awayTeam;
     return (
@@ -671,108 +688,6 @@ export function HomeFeaturedMatch({
       </div>
       {homeLayout && matchLink}
     </article>
-  );
-}
-
-export function FeaturedMatch({
-  fixture,
-  locale,
-  competitionName,
-  roundLabel,
-}: {
-  fixture: FixtureWithTeams;
-  locale: Locale;
-  competitionName: string;
-  roundLabel?: string | null;
-}) {
-  const t = useTranslations('matchDetail');
-  const href = matchHref(locale, {
-    id: fixture.id,
-    homeSlug: fixture.homeTeam?.slug,
-    awaySlug: fixture.awayTeam?.slug,
-  });
-  const preview = previewFromFixtureRow({
-    homeTeam: fixture.homeTeam,
-    awayTeam: fixture.awayTeam,
-    homeScore: fixture.homeScore,
-    awayScore: fixture.awayScore,
-    statusCode: fixture.statusCode,
-    kickoffAt: asDate(fixture.kickoffAt),
-  });
-  const hasScore = fixture.homeScore != null && fixture.awayScore != null;
-  const presented = presentMatchStatus(fixture.statusCode, {
-    home: fixture.homeScore,
-    away: fixture.awayScore,
-  });
-  const live = presented.kind === 'live';
-  const phase =
-    presented.kind === 'live'
-      ? fixture.statusCode === 'HT'
-        ? t('halfTime')
-        : t('live') || 'LIVE'
-      : presented.kind === 'status'
-        ? t(presented.labelKey)
-        : null;
-
-  return (
-    <MatchLink
-      matchId={String(fixture.id)}
-      href={href}
-      preview={preview}
-      className="pl-board"
-      ariaLabel={`${teamName(fixture.homeTeam, locale)} vs ${teamName(fixture.awayTeam, locale)}`}
-    >
-      <div className="herocore">
-        <div className="heroteam">
-          <Crest
-            src={fixture.homeTeam?.logoUrl}
-            status={fixture.homeTeam?.logoStatus}
-            isNational={fixture.homeTeam?.isNational}
-            countryCode={fixture.homeTeam?.countryCode}
-            name={fixture.homeTeam?.name}
-            shortName={fixture.homeTeam?.shortName}
-            code={fixture.homeTeam?.code}
-            primary={fixture.homeTeam?.primaryColor}
-            secondary={fixture.homeTeam?.secondaryColor}
-            sizeVar="clamp(56px, 6vw, 88px)"
-          />
-          <strong>
-            <bdi>{teamName(fixture.homeTeam, locale)}</bdi>
-          </strong>
-        </div>
-        <div className="pl-score">
-          {phase ? <span className={`pl-phase${live ? ' playing' : ''}`}>{phase}</span> : null}
-          <span className="bigscore">
-            {hasScore ? (
-              `${fixture.homeScore}–${fixture.awayScore}`
-            ) : (
-              <LocalTime date={asDate(fixture.kickoffAt)} locale={locale} format="time" />
-            )}
-          </span>
-        </div>
-        <div className="heroteam">
-          <Crest
-            src={fixture.awayTeam?.logoUrl}
-            status={fixture.awayTeam?.logoStatus}
-            isNational={fixture.awayTeam?.isNational}
-            countryCode={fixture.awayTeam?.countryCode}
-            name={fixture.awayTeam?.name}
-            shortName={fixture.awayTeam?.shortName}
-            code={fixture.awayTeam?.code}
-            primary={fixture.awayTeam?.primaryColor}
-            secondary={fixture.awayTeam?.secondaryColor}
-            sizeVar="clamp(56px, 6vw, 88px)"
-          />
-          <strong>
-            <bdi>{teamName(fixture.awayTeam, locale)}</bdi>
-          </strong>
-        </div>
-      </div>
-      <div className="herobottom">
-        {competitionName}
-        {roundLabel ? ` · ${roundLabel}` : ''}
-      </div>
-    </MatchLink>
   );
 }
 
@@ -920,15 +835,17 @@ export function UpcomingRail({
   heading,
   kinds,
   competitionName,
+  competitionId,
   homeLayout = false,
   now,
 }: {
-  fixtures: FixtureWithTeams[];
+  fixtures: UpcomingFixture[];
   locale: Locale;
   heading: string;
   /** Competition line per fixture id: only the cards from another competition have one. */
   kinds?: Record<number, string>;
   competitionName?: string;
+  competitionId?: number;
   homeLayout?: boolean;
   now?: number;
 }) {
@@ -943,6 +860,7 @@ export function UpcomingRail({
             fixture={f}
             locale={locale}
             kind={kinds?.[f.id] ?? competitionName}
+            competitionId={f.competitionId ?? competitionId}
             homeLayout={homeLayout}
             now={now}
           />
@@ -1387,6 +1305,8 @@ export interface CompetitionClub {
   code?: string | null;
   primaryColor?: string | null;
   secondaryColor?: string | null;
+  countryCode?: string | null;
+  isNational?: boolean | null;
 }
 
 function ClubLinks({ teams, locale }: { teams: CompetitionClub[]; locale: Locale }) {
@@ -1400,6 +1320,8 @@ function ClubLinks({ teams, locale }: { teams: CompetitionClub[]; locale: Locale
           code={team.code}
           primary={team.primaryColor}
           secondary={team.secondaryColor}
+          countryCode={team.countryCode}
+          isNational={team.isNational}
         />
         <bdi>{team.name}</bdi>
       </IntentLink>
@@ -1423,33 +1345,6 @@ export function ClubDirectory({
     <ul className="pl-club-directory" role="list" aria-label={label}>
       <ClubLinks teams={teams} locale={locale} />
     </ul>
-  );
-}
-
-export function ClubDetails({
-  teams,
-  intro,
-  locale,
-}: {
-  teams: CompetitionClub[];
-  intro: string | null;
-  locale: Locale;
-}) {
-  const t = useTranslations('leaguePage');
-  if (teams.length === 0 && !intro) return null;
-  return (
-    <section className="pl-details">
-      <details>
-        <summary>
-          {t('teamsCount')}
-          <Chevron />
-        </summary>
-        {intro ? <p>{intro}</p> : null}
-        <ul>
-          <ClubLinks teams={teams} locale={locale} />
-        </ul>
-      </details>
-    </section>
   );
 }
 

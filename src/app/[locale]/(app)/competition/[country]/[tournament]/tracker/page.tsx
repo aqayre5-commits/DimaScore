@@ -7,7 +7,8 @@ import { getCachedCompetition } from '@/lib/competitions/cached-competition';
 import { resolveCompetitionSeason } from '@/lib/competitions/league-season-query';
 import { resolveCompetitionEntry } from '@/lib/competitions/resolve-competition';
 import { competitionDisplayName } from '@/lib/competitions/display-name';
-import { DARK_LOGOS, countryFlag } from '@/lib/competitions/artwork';
+import { DARK_LOGOS } from '@/lib/competitions/artwork';
+import { countryFlagSrc } from '@/lib/logos/flag-src';
 import { PREMIER_LEAGUE_ID } from '@/lib/competitions/premier-league-featured';
 import { resolveCompetitionHeaderLogo } from '@/lib/constants/competition-logos';
 import { getLeagueCountryName } from '@/lib/constants/league-content';
@@ -92,14 +93,14 @@ async function TrackerContent({ params, searchParams }: { params: Params; search
   return (
     <div className={`mc ${mcFont.variable}`}>
       <div className="mc-mainarea">
-        <div className="pl pl-page" data-premier-league>
+        <div className="pl pl-page" data-pl-root data-premier-league>
           <CompetitionIdentity
             competitionId={id}
             name={name}
             logoSrc={logo}
             invertLogo={DARK_LOGOS.has(id)}
             countryName={competition ? getLeagueCountryName(competition.countryCode, locale) : null}
-            countryFlag={competition ? countryFlag(competition.countryCode) : null}
+            countryFlag={countryFlagSrc(competition?.countryCode)}
             seasonYear={year ?? 0}
             availableSeasons={availableSeasons}
             currentSeasonYear={season.currentSeasonYear}

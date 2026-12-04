@@ -6,6 +6,12 @@ export const INTL_LOCALE: Record<Locale, string> = {
   en: 'en-GB',
 };
 
+export const SHORT_MATCH_DATE_OPTIONS: Intl.DateTimeFormatOptions = {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+};
+
 /**
  * Editorial / day-bucketing timezone (group fixtures by Casablanca calendar day).
  * NEVER pass this to kickoff/match clock UI — those use viewer-local via <LocalTime>.

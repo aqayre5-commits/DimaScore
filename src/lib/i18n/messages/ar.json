@@ -899,6 +899,12 @@
   },
   "matchDetail": {
     "awaitingUpdate": "بانتظار التحديث",
+    "upcomingCompetition": {
+      "afcon": "أمم إفريقيا",
+      "afconQualifications": "تصفيات الكان",
+      "championsLeague": "أبطال أوروبا",
+      "egyptPremierLeague": "الدوري المصري"
+    },
     "awaitingUpdateCompact": "بانتظار التحديث",
     "vs": "ضد",
     "kickoff": "الانطلاق",

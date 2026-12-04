@@ -1,10 +1,15 @@
 'use client';
 
-/**
- * Redesigned team page: club (Arsenal reference) and national team (France reference).
- * Tabs: Overview · Matches · Squad · Stats (+ Transfers for clubs); "Full table" opens #table.
- */
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 import { useTranslations } from 'next-intl';
 import { mcFont } from '@/components/match/centre/font';
 import type { Locale } from '@/lib/i18n/config';
@@ -13,16 +18,17 @@ import { TeamMark } from '@/components/shared/TeamMark';
 import { IntentLink } from '@/components/shared/IntentLink';
 import { LocalTime, useViewerTimeZone } from '@/components/shared/LocalTime';
 import { kickoffDayKey } from '@/lib/utils/local-time';
-import { matchHref } from '@/lib/seo/match-slug';
 import { getTeamDisplayName } from '@/lib/utils/team-name';
 import { useLiveFixtures } from '@/hooks/useLiveFixtures';
 import { overlayLiveStandings } from '@/lib/standings/overlay-live';
-import { formatLiveMinute, getMatchState } from '@/lib/match-status';
+import { getMatchState } from '@/lib/match-status';
 import { useFollows } from '@/hooks/useFollows';
-import { formatDateLabel, toSiteDateKey } from '@/lib/utils/date';
+import { SHORT_MATCH_DATE_OPTIONS, formatDateLabel, toSiteDateKey } from '@/lib/utils/date';
 import {
   CompetitionMatchRow,
+  HomeFeaturedMatch,
   PeriodSelect,
+  UpcomingRail,
   usePatchedFixtures,
 } from '@/components/league/template/CompetitionBits';
 import type { HubFixture, TeamHubData } from '@/lib/team/load-team-hub';
@@ -34,7 +40,7 @@ import {
   type TallyMetric,
 } from '@/lib/team/page-model';
 import '@/components/league/competition-page.css';
-import '@/components/league/cup-page.css';
+import '@/components/home/home-page.css';
 import './team-hub.css';
 
 type TabKey = HubTab | 'table';
@@ -113,37 +119,12 @@ function Section({
 }) {
   return (
     <section className={`nt-section ${className}`}>
-      <div className="nt-sectionhead">
+      <div className="pl-head">
         <h2>{title}</h2>
         {action}
       </div>
       {children}
     </section>
-  );
-}
-
-function Crest({
-  team,
-  size,
-  className = 'cup-mark',
-}: {
-  team: HubFixture['homeTeam'];
-  size: number;
-  className?: string;
-}) {
-  return (
-    <TeamMark
-      className={className}
-      src={team?.logoUrl}
-      status={team?.logoStatus}
-      isNational={team?.isNational}
-      countryCode={team?.countryCode}
-      name={team?.name}
-      code={team?.code}
-      primary={team?.primaryColor}
-      secondary={team?.secondaryColor}
-      size={size}
-    />
   );
 }
 
@@ -163,6 +144,8 @@ export function TeamHub({
   const t = useTranslations('teamHub');
   const tLeague = useTranslations('leaguePage');
   const tMatch = useTranslations('matchDetail');
+  const tHomepage = useTranslations('homepage');
+  const controlsId = useId();
   const liveFixtures = usePatchedFixtures(data.fixtures);
   const livePatches = useLiveFixtures();
   const { team } = data;
@@ -241,16 +224,14 @@ export function TeamHub({
     };
   }, [tabPaths, data.populated, data.standings, data.team.isNational]);
 
-  const tabLink = (key: TabKey, label: string, className = 'link', onBefore?: () => void) => (
-    <a
-      href={tabHref(key)}
-      className={className}
-      onClick={(e) => {
-        e.preventDefault();
-        onBefore?.();
-        select(key);
-      }}
-    >
+  const navigateTab = (event: MouseEvent<HTMLAnchorElement>, key: TabKey) => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    select(key);
+  };
+
+  const tabLink = (key: TabKey, label: string) => (
+    <a href={tabHref(key)} className="link" onClick={(event) => navigateTab(event, key)}>
       {label}
       <ArrowIcon />
     </a>
@@ -278,92 +259,14 @@ export function TeamHub({
   const compName = (id: number | null) => data.competitions.find((c) => c.id === id)?.name ?? '';
   const playerHref = (slug: string | null | undefined) =>
     slug ? `/${locale}/joueur/${slug}` : null;
-  const teamName = (x: HubFixture['homeTeam']) =>
-    x ? (x.id === team.id ? team.name : getTeamDisplayName(x, locale)) : '';
   const timeZone = useViewerTimeZone();
-  const hrefOf = (f: HubFixture) =>
-    matchHref(locale, { id: f.id, homeSlug: f.homeTeam?.slug, awaySlug: f.awayTeam?.slug });
-  const stageOf = (f: HubFixture) => {
-    const c = compName(f.competitionId) || f.competitionName;
-    return f.roundLabel && !/regular season/i.test(f.round ?? '') ? `${c} · ${f.roundLabel}` : c;
-  };
-
-  // ── Pieces ──
-  const hero = (f: HubFixture) => {
-    const st = state(f);
-    const done = st === 'finished';
-    const pens = f.homeScorePen != null && f.awayScorePen != null;
-    const scorers =
-      data.latestScorers &&
-      f.id === data.fixtures.filter((row) => state(row) === 'finished').at(-1)?.id &&
-      !f.awaitingUpdate
-        ? data.latestScorers
-        : null;
-    const block = (side: 'home' | 'away') => {
-      const x = side === 'home' ? f.homeTeam : f.awayTeam;
-      return (
-        <div className="teamblock">
-          <Crest team={x} size={108} />
-          <strong>
-            <bdi>{teamName(x)}</bdi>
-          </strong>
-          {scorers?.[side].map((line) => (
-            <small key={line}>{line}</small>
-          ))}
-        </div>
-      );
-    };
-    return (
-      <article className="hero nt-hero">
-        <div className="nt-feature-top">
-          <b>{stageOf(f)}</b>
-          <span>
-            <LocalTime
-              date={f.kickoffAt}
-              locale={locale}
-              format="date"
-              dateOptions={{ day: 'numeric', month: 'short' }}
-            />
-          </span>
-        </div>
-        <div className="herocore">
-          {block('home')}
-          <div className="nt-score">
-            <span>
-              {f.awaitingUpdate
-                ? tMatch('awaitingUpdate')
-                : st === 'live'
-                  ? f.statusCode === 'HT'
-                    ? tMatch('halfTime')
-                    : (formatLiveMinute(f.minute, f.extraMinute, locale) ?? tMatch('live'))
-                  : done
-                    ? pens
-                      ? t('penalties')
-                      : t('ft')
-                    : t('kickoff')}
-            </span>
-            <bdi>
-              {done || st === 'live' ? (
-                `${f.homeScore ?? '—'}–${f.awayScore ?? '—'}`
-              ) : (
-                <LocalTime date={new Date(f.kickoffAt)} locale={locale} format="time" />
-              )}
-            </bdi>
-          </div>
-          {block('away')}
-        </div>
-        <div className="nt-feature-foot">
-          <span>
-            {pens ? `${t('penalties')} ${f.homeScorePen}–${f.awayScorePen}` : (f.venue?.name ?? '')}
-          </span>
-          <IntentLink href={hrefOf(f)} className="link">
-            {t('matchCentre')}
-            <ArrowIcon />
-          </IntentLink>
-        </div>
-      </article>
-    );
-  };
+  const featured = active ?? latest ?? upcoming[0];
+  const latestSource = data.fixtures.findLast((fixture) => state(fixture) === 'finished');
+  const featuredScorers =
+    featured && featured.id === latestSource?.id && !featured.awaitingUpdate
+      ? data.latestScorers
+      : null;
+  const venue = featured?.venue?.name;
 
   // The team's own next game, then the 2 best-ranked matches (its league first, then anywhere),
   // then the team's later games when fewer than 2 top matches qualify.
@@ -384,36 +287,21 @@ export function TeamHub({
     return picked;
   }, [upcoming, data.topMatches]);
 
-  const nextCards = () =>
-    nextList.length ? (
-      <section className="pl-coming nt-upcoming" aria-label={t('next')}>
-        <div className="upgrid">
-          {nextList.map((f) => (
-            <IntentLink key={f.id} href={hrefOf(f)} className="sooncard">
-              <div className="nt-fixture-date">
-                <b>
-                  <LocalTime date={f.kickoffAt} locale={locale} format="date" />
-                </b>
-                <span>{compName(f.competitionId) || f.competitionName}</span>
-              </div>
-              <div className="nt-fixture-body">
-                <div>
-                  {[f.homeTeam, f.awayTeam].map((x, i) => (
-                    <span key={i} className="teamline">
-                      <Crest team={x} size={22} />
-                      <bdi>{teamName(x)}</bdi>
-                    </span>
-                  ))}
-                </div>
-                <bdi className="nt-time">
-                  <LocalTime date={new Date(f.kickoffAt)} locale={locale} format="time" />
-                </bdi>
-              </div>
-            </IntentLink>
-          ))}
-        </div>
-      </section>
-    ) : null;
+  const nextCards = () => (
+    <UpcomingRail
+      fixtures={nextList}
+      locale={locale}
+      heading={t('next')}
+      kinds={Object.fromEntries(
+        nextList.map((fixture) => [
+          fixture.id,
+          compName(fixture.competitionId) || fixture.competitionName,
+        ]),
+      )}
+      homeLayout
+      now={now}
+    />
+  );
 
   const listGames = (list: HubFixture[]) => {
     let last = '';
@@ -426,7 +314,7 @@ export function TeamHub({
               date={f.kickoffAt}
               locale={locale}
               format="date"
-              dateOptions={{ weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }}
+              dateOptions={SHORT_MATCH_DATE_OPTIONS}
             />
             {' · '}
             {compName(f.competitionId) || f.competitionName}
@@ -436,18 +324,16 @@ export function TeamHub({
       return (
         <div key={f.id} className="nt-gamegroup">
           {head}
-          <div className="cup-row nt-row">
-            <CompetitionMatchRow fixture={f} locale={locale} />
-          </div>
+          <CompetitionMatchRow fixture={f} locale={locale} minute={f.minute} />
         </div>
       );
     });
   };
 
   const table = (labels: string[], rows: ReactNode, caption: string, cls = '') => (
-    <div className="nt-frame">
-      <table className={`nt-table ${cls}`}>
-        <caption className="sr">{caption}</caption>
+    <div className="nt-table-frame">
+      <table className={`pl-ranking nt-table ${cls}`}>
+        <caption className="sr-only">{caption}</caption>
         <thead>
           <tr>
             {labels.map((l, i) => (
@@ -499,13 +385,13 @@ export function TeamHub({
     const rows = provisional.map((r) => (
       <tr
         key={`${r.groupLabel}-${r.teamId}`}
-        className={r.teamId === team.id ? 'nt-france-row' : undefined}
+        className={r.teamId === team.id ? 'nt-current-team' : undefined}
       >
         <td>{fmtNumber(r.rank, locale)}</td>
         <th scope="row">
           <span className="nt-teamcell">
             <TeamMark
-              className="cup-mark"
+              className="nt-row-mark"
               src={r.team?.logoUrl}
               status={r.team?.logoStatus}
               teamId={r.teamId}
@@ -541,12 +427,7 @@ export function TeamHub({
     return (
       <div className={full ? 'ars-full-table' : 'ars-table'}>
         {provisional.some((row) => row.provisional) && <p>{tLeague('provisionalStandings')}</p>}
-        {table(
-          headers,
-          rows,
-          t('table', { competition: s.competitionName }),
-          national ? 'nt-stand' : '',
-        )}
+        {table(headers, rows, t('table', { competition: s.competitionName }), 'nt-standings')}
       </div>
     );
   };
@@ -628,7 +509,7 @@ export function TeamHub({
       const body = (
         <>
           <TeamMark
-            className="cup-mark"
+            className="nt-row-mark"
             src={team.logoUrl}
             status={team.logoStatus}
             isNational={national}
@@ -684,45 +565,56 @@ export function TeamHub({
 
   // ── Tabs ──
   const scorers = rankTable('all', 'goals', 10);
-  const overview = national ? (
+  const recent = finished.length > 1 ? finished.slice(1, 5) : [];
+  const overview = (
     <div className="nt-overview">
-      <div className="nt-feature">
-        {active ? hero(active) : latest ? hero(latest) : upcoming[0] ? hero(upcoming[0]) : null}
-      </div>
-      <div className="nt-up-slot">{nextCards()}</div>
+      {featured && (
+        <div className="pl-feature nt-feature">
+          <HomeFeaturedMatch
+            fixture={featured}
+            competitionName={compName(featured.competitionId) || featured.competitionName}
+            locale={locale}
+            labels={{
+              matchCentre: t('matchCentre'),
+              today: tHomepage('today'),
+              tomorrow: tHomepage('tomorrow'),
+              liveTag: tMatch('live'),
+              halfTime: tMatch('halfTime'),
+              fullTime: tMatch('fullTime'),
+            }}
+            now={now}
+            homeLayout
+            bottomContent={
+              featuredScorers?.home.length || featuredScorers?.away.length || venue ? (
+                <div className="nt-feature-details">
+                  {featuredScorers?.home.length || featuredScorers?.away.length ? (
+                    <div className="nt-feature-scorers">
+                      <bdi>{featuredScorers.home.join(' · ')}</bdi>
+                      <bdi>{featuredScorers.away.join(' · ')}</bdi>
+                    </div>
+                  ) : null}
+                  {venue && <bdi className="nt-feature-venue">{venue}</bdi>}
+                </div>
+              ) : null
+            }
+          />
+        </div>
+      )}
+      {nextCards()}
       <div className="nt-main">
-        {finished.length > 1 && (
+        {recent.length > 0 && (
           <Section title={t('recent')} action={tabLink('matches', t('allMatches'))}>
-            {listGames(finished.slice(1, 5))}
+            {listGames(recent)}
           </Section>
         )}
-        <Section title={t('scorers')} action={tabLink('stats', t('allStats'))}>
-          {scorers.node}
-        </Section>
+        {scorers.total > 0 && (
+          <Section title={t('scorers')} action={tabLink('stats', t('allStats'))}>
+            {scorers.node}
+          </Section>
+        )}
+        {!national && progress()}
       </div>
       <aside className="nt-side">
-        {standingsCard()}
-        {details()}
-      </aside>
-    </div>
-  ) : (
-    <div className="ars-over">
-      <div className="ars-primary">
-        <div className="nt-feature">
-          {active ? hero(active) : latest ? hero(latest) : upcoming[0] ? hero(upcoming[0]) : null}
-        </div>
-        {finished.length > 1 && (
-          <Section title={t('recent')} action={tabLink('matches', t('allMatches'))}>
-            {listGames(finished.slice(1, 5))}
-          </Section>
-        )}
-        <Section title={t('scorers')} action={tabLink('stats', t('allStats'))}>
-          {scorers.node}
-        </Section>
-        {progress()}
-      </div>
-      <aside className="ars-secondary">
-        {nextCards()}
         {standingsCard()}
         {details()}
       </aside>
@@ -745,23 +637,28 @@ export function TeamHub({
   const matchesPanel = withSide(
     <>
       <div className="nt-tools">
-        <div className="nt-filtertabs">
-          {(['allStatus', 'upcoming', 'results'] as const).map((c) => (
-            <a
-              key={c}
-              href={tabHref('matches')}
+        <div className="nt-filtertabs" role="group" aria-label={t('matches')}>
+          {(['allStatus', 'upcoming', 'results'] as const).map((filter) => (
+            <button
+              key={filter}
+              type="button"
               className="nt-chip"
-              aria-current={c === status ? 'true' : undefined}
-              onClick={(e) => {
-                e.preventDefault();
-                setStatus(c);
-              }}
+              aria-pressed={filter === status}
+              onClick={() => setStatus(filter)}
             >
-              {t(c)}
-            </a>
+              {t(filter)}
+            </button>
           ))}
         </div>
-        <PeriodSelect value={comp} onChange={setComp} display={compLabel(comp)}>
+        <span className="sr-only" id={`${controlsId}-matches`}>
+          {t('filter')}
+        </span>
+        <PeriodSelect
+          labelledBy={`${controlsId}-matches`}
+          value={comp}
+          onChange={setComp}
+          display={compLabel(comp)}
+        >
           {compKeys.map((k) => (
             <option key={k} value={k}>
               {compLabel(k)}
@@ -776,7 +673,7 @@ export function TeamHub({
               {listGames([...list])}
             </Section>
           ) : (
-            <div key={key} className="nt-main">
+            <div key={key} className="nt-fixture-list">
               {listGames([...list])}
             </div>
           )
@@ -816,7 +713,15 @@ export function TeamHub({
             {t('squadList')} · {fmtNumber(data.squad.length, locale)}
           </span>
         )}
-        <PeriodSelect value={position} onChange={setPosition} display={posLabel(position)}>
+        <span className="sr-only" id={`${controlsId}-position`}>
+          {t('position')}
+        </span>
+        <PeriodSelect
+          labelledBy={`${controlsId}-position`}
+          value={position}
+          onChange={setPosition}
+          display={posLabel(position)}
+        >
           {['allPositions', ...SQUAD_POSITIONS].map((k) => (
             <option key={k} value={k}>
               {posLabel(k)}
@@ -915,7 +820,11 @@ export function TeamHub({
   const statsPanel = withSide(
     <>
       <div className="nt-tools">
+        <span className="sr-only" id={`${controlsId}-stats-competition`}>
+          {t('filter')}
+        </span>
         <PeriodSelect
+          labelledBy={`${controlsId}-stats-competition`}
           value={statComp}
           onChange={(v) => {
             setStatComp(v);
@@ -930,20 +839,26 @@ export function TeamHub({
           ))}
         </PeriodSelect>
         {metrics.length > 0 && (
-          <PeriodSelect
-            value={metric}
-            onChange={(v) => {
-              setMetric(v as TallyMetric);
-              setFull(false);
-            }}
-            display={t(metric)}
-          >
-            {metrics.map((m) => (
-              <option key={m} value={m}>
-                {t(m)}
-              </option>
-            ))}
-          </PeriodSelect>
+          <>
+            <span className="sr-only" id={`${controlsId}-stats-metric`}>
+              {t('category')}
+            </span>
+            <PeriodSelect
+              labelledBy={`${controlsId}-stats-metric`}
+              value={metric}
+              onChange={(v) => {
+                setMetric(v as TallyMetric);
+                setFull(false);
+              }}
+              display={t(metric)}
+            >
+              {metrics.map((m) => (
+                <option key={m} value={m}>
+                  {t(m)}
+                </option>
+              ))}
+            </PeriodSelect>
+          </>
         )}
       </div>
       <p className="nt-scope">
@@ -984,7 +899,11 @@ export function TeamHub({
               <b>{t('window', { season: data.seasonLabel })}</b>
               <small className="nt-block nt-meta">{t('firstTeam')}</small>
             </div>
+            <span className="sr-only" id={`${controlsId}-transfers`}>
+              {t('type')}
+            </span>
             <PeriodSelect
+              labelledBy={`${controlsId}-transfers`}
               value={moveFilter}
               onChange={setMoveFilter}
               display={moveFilter === 'both' ? t('allStatus') : t(moveFilter as 'in' | 'out')}
@@ -1051,10 +970,14 @@ export function TeamHub({
   const asOfLabel = formatDateLabel(toSiteDateKey(new Date(data.asOf)), locale, '');
 
   return (
-    <div className={`pl pl-page cup-page nt-page ${mcFont.variable}`} data-team-hub>
-      <div className="nt-identity">
+    <div
+      className={`pl pl-page pl-home-cards nt-page ${mcFont.variable}`}
+      data-team-hub={national ? 'national' : 'club'}
+    >
+      <div className="pl-identity nt-identity">
         <TeamMark
-          className="nt-crest"
+          className="mark nt-crest"
+          teamId={team.id}
           src={team.logoUrl}
           status={team.logoStatus}
           isNational={national}
@@ -1069,7 +992,7 @@ export function TeamHub({
           <h1>
             <bdi>{team.name}</bdi>
           </h1>
-          <p>{data.subtitle}</p>
+          {data.subtitle && <p className="byline">{data.subtitle}</p>}
         </div>
         <div className="nt-dateline">
           {national ? (
@@ -1088,9 +1011,10 @@ export function TeamHub({
         </div>
         <button
           type="button"
-          className={`nt-follow${following ? ' active' : ''}`}
+          className="pl-pin nt-follow"
           aria-pressed={following}
-          aria-label={`${t(following ? 'followed' : 'follow')} · ${team.name}`}
+          aria-label={`${t('follow')} · ${team.name}`}
+          title={t(following ? 'followed' : 'follow')}
           onClick={() =>
             toggleTeam(team.id, {
               n: team.name,
@@ -1100,23 +1024,30 @@ export function TeamHub({
           }
         >
           <StarIcon />
-          <span>{t(following ? 'followed' : 'follow')}</span>
         </button>
       </div>
 
       <div ref={rootRef} className="pl-panels nt-panels" data-tab={tab} suppressHydrationWarning>
         {tabPaths ? null : <script dangerouslySetInnerHTML={{ __html: HASH_INIT }} />}
         <nav className="pl-tabs nt-tabs" aria-label={team.name}>
-          {tabs.map((k) => (
+          {tabs.map((k, index) => (
             <a
               key={k}
               href={tabHref(k)}
               className="pl-tab"
               data-pl-tab={k}
               aria-current={tab === k ? 'page' : undefined}
-              onClick={(e) => {
-                e.preventDefault();
-                select(k);
+              onClick={(event) => navigateTab(event, k)}
+              onKeyDown={(event) => {
+                if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+                event.preventDefault();
+                const direction = locale === 'ar' ? -1 : 1;
+                const step = event.key === 'ArrowRight' ? direction : -direction;
+                const next = tabs[(index + step + tabs.length) % tabs.length];
+                select(next);
+                event.currentTarget.parentElement
+                  ?.querySelector<HTMLAnchorElement>(`[data-pl-tab="${next}"]`)
+                  ?.focus();
               }}
             >
               {tabLabel(k)}

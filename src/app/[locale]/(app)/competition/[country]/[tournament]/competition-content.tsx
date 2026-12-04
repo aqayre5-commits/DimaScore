@@ -1,7 +1,6 @@
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import type { Locale } from '@/lib/i18n/config';
-import { SeoBreadcrumb, type BreadcrumbSegment } from '@/components/chrome/SeoBreadcrumb';
 import { type MegaMenuEntry } from '@/lib/constants/competitions-mega-menu';
 import { resolveCompetitionEntry } from '@/lib/competitions/resolve-competition';
 import {
@@ -17,9 +16,12 @@ import { renderGenericCupPage } from './render-generic-cup-page';
 import { renderDomesticCupPage } from './render-domestic-cup-page';
 import { getCompetitionFormat } from '@/lib/competitions/formats';
 import { GROUP_STAGE_TEMPLATE_IDS } from '@/lib/competitions/group-stage';
+import { resolveCompetitionHeaderLogo } from '@/lib/constants/competition-logos';
+import { DARK_LOGOS } from '@/lib/competitions/artwork';
+import { CompetitionUnavailable } from './CompetitionUnavailable';
 
-/** Normalize slug → competition entry. Locale is unused; aliases share one ID. */
-export function resolveEntry(tournament: string, locale?: Locale): MegaMenuEntry | undefined {
+/** Normalize the slug to a competition entry across all supported locales. */
+export function resolveEntry(tournament: string): MegaMenuEntry | undefined {
   return resolveCompetitionEntry(tournament);
 }
 
@@ -55,8 +57,9 @@ export async function CompetitionContent({
   const typedLocale = rawLocale as Locale;
   const tournament = decodeURIComponent(rawTournament);
   const seasonParam = season != null ? String(season) : undefined;
+  const basePath = `/${rawLocale}/competition/${rawCountry}/${rawTournament}`;
 
-  const entry = resolveEntry(tournament, typedLocale);
+  const entry = resolveEntry(tournament);
   const slugCupContent = findCupContentBySlug(tournament);
   let metadata = entry ? getMetadataForCompetition(entry.competitionId) : undefined;
   if (slugCupContent && entry && metadata?.type === 'cup') {
@@ -90,7 +93,15 @@ export async function CompetitionContent({
 
   // Cup-metadata path (constants-driven, e.g. WC 2026 / AFCON / WAFCON)
   if (metadata?.type === 'cup') {
-    return renderCupPage(metadata, typedLocale, rawLocale, rawCountry, rawTournament, seasonParam);
+    return renderCupPage(
+      metadata,
+      typedLocale,
+      rawLocale,
+      rawCountry,
+      rawTournament,
+      seasonParam,
+      bracket ? 'knockout' : roundSlug ? 'fixtures' : 'overview',
+    );
   }
 
   if (!entry) {
@@ -98,7 +109,13 @@ export async function CompetitionContent({
     // 200 soft-404 shell. This covers raw DB slugs (e.g. `world-cup` vs `world-cup-2026`) and
     // garbage. Covered-but-dataless competitions (entry resolves, no DB row) still show ComingSoon.
     if (!slugCupContent) notFound();
-    return <ComingSoon locale={rawLocale} tournament={tournament} />;
+    return (
+      <ComingSoon
+        locale={typedLocale}
+        basePath={basePath}
+        name={slugCupContent.titles[typedLocale]}
+      />
+    );
   }
 
   // Everything below the competition row needs only the competition id, which the slug already
@@ -111,7 +128,7 @@ export async function CompetitionContent({
   void resolveCompetitionSeason(entry.competitionId, requestedYear).catch(() => {});
   const competition = await competitionPromise;
   if (!competition) {
-    return <ComingSoon locale={rawLocale} tournament={tournament} />;
+    return <ComingSoon locale={typedLocale} basePath={basePath} entry={entry} name={tournament} />;
   }
 
   if (competition.type === 'League') {
@@ -153,32 +170,43 @@ export async function CompetitionContent({
       typedLocale,
       rawLocale,
       rawCountry,
+      rawTournament,
       seasonParam,
+      roundSlug,
+      bracket,
     );
   }
 
-  return <ComingSoon locale={rawLocale} tournament={tournament} />;
+  return <ComingSoon locale={typedLocale} basePath={basePath} entry={entry} name={tournament} />;
 }
 
-async function ComingSoon({ locale, tournament }: { locale: string; tournament: string }) {
-  const t = await getTranslations({ locale, namespace: 'breadcrumb' });
-  const tP = await getTranslations({ locale, namespace: 'placeholder' });
-  const displayName = tournament.replace(/-/g, ' ');
-  const breadcrumbs: BreadcrumbSegment[] = [
-    { label: t('football'), href: `/${locale}` },
-    { label: displayName },
-  ];
-
+async function ComingSoon({
+  locale,
+  basePath,
+  entry,
+  name,
+}: {
+  locale: Locale;
+  basePath: string;
+  entry?: MegaMenuEntry;
+  name: string;
+}) {
+  const [tPlaceholder, tMenu] = await Promise.all([
+    getTranslations({ locale, namespace: 'placeholder' }),
+    getTranslations({ locale, namespace: 'megaMenu' }),
+  ]);
+  const competitionId = entry?.competitionId;
   return (
-    <div className="mx-auto w-full max-w-[1280px] px-4 py-8">
-      <SeoBreadcrumb segments={breadcrumbs} compact />
-      <div className="mt-8 flex flex-col items-center gap-4 text-center">
-        <div className="flex size-16 items-center justify-center rounded-full bg-bg-surface-2">
-          <span className="text-2xl">🏆</span>
-        </div>
-        <h1 className="text-xl font-semibold capitalize text-text-primary">{displayName}</h1>
-        <p className="text-sm text-text-tertiary">{tP('competitionComingSoon')}</p>
-      </div>
-    </div>
+    <CompetitionUnavailable
+      locale={locale}
+      basePath={basePath}
+      competitionId={competitionId}
+      logoSrc={
+        competitionId == null ? null : resolveCompetitionHeaderLogo(competitionId, null, null)
+      }
+      invertLogo={competitionId != null && DARK_LOGOS.has(competitionId)}
+      name={entry && tMenu.has(entry.labelKey) ? tMenu(entry.labelKey) : name.replace(/-/g, ' ')}
+      message={tPlaceholder('competitionComingSoon')}
+    />
   );
 }

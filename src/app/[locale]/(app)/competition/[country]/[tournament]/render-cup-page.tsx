@@ -2,7 +2,6 @@ import Link from 'next/link';
 import { cacheLife } from 'next/cache';
 import { getTranslations } from 'next-intl/server';
 import type { Locale } from '@/lib/i18n/config';
-import { InnerPageShell } from '@/components/layout/InnerPageShell';
 import { SeoBreadcrumb, type BreadcrumbSegment } from '@/components/chrome/SeoBreadcrumb';
 import {
   getMetadataForCompetitionSeason,
@@ -13,7 +12,15 @@ import { TEAM_IDS } from '@/lib/constants/canonical-ids';
 import { getRelatedCompetitionIds } from '@/lib/constants/competitions-mega-menu';
 import { RelatedCompetitions } from '@/components/tournament/RelatedCompetitions';
 import { getCupContent, getCupContentForSeason } from '@/lib/constants/cup-content';
-import { TournamentPageHeader } from '@/components/tournament/TournamentPageHeader';
+import { CompetitionIdentity } from '@/components/league/template/CompetitionBits';
+import { mcFont } from '@/components/match/centre/font';
+import { DARK_LOGOS } from '@/lib/competitions/artwork';
+import { resolveCompetitionHeaderLogo } from '@/lib/constants/competition-logos';
+import { getLocalizedCountryName } from '@/lib/constants/country-names-i18n';
+import { formatDateRange } from '@/lib/utils/date-range';
+import { countryFlagSrc } from '@/lib/logos/flag-src';
+import '@/components/match/centre/match-centre.css';
+import '@/components/league/competition-page.css';
 import { CenterTabs } from '@/components/tournament/CenterTabs';
 import { OverviewTab } from '@/components/tournament/OverviewTab';
 import { StandingsTab } from '@/components/tournament/StandingsTab';
@@ -98,12 +105,7 @@ function deriveGroupsFromStandings(standings: StandingRow[]): GroupDefinition[] 
   }));
 }
 
-async function getCachedCupData(
-  competitionId: number,
-  seasonYear: number,
-  metadata: CupMetadata,
-  locale: Locale,
-) {
+async function getCachedCupData(competitionId: number, seasonYear: number, locale: Locale) {
   'use cache';
   cacheLife('minutes');
   const [
@@ -125,9 +127,6 @@ async function getCachedCupData(
     getEditionTopScorers(db, competitionId, seasonYear, locale, 5),
     getEditionTopAssists(db, competitionId, seasonYear, locale, 5),
   ]);
-  // Computed inside the cache boundary: computeTournamentPhase reads new Date(),
-  // which is forbidden in a static prerender unless TTL-bounded by 'use cache'.
-  const tournamentPhase = computeTournamentPhase(metadata, allCupFixtures, locale);
   return {
     standings,
     knockoutFixtures,
@@ -137,7 +136,6 @@ async function getCachedCupData(
     coverage,
     topScorers,
     topAssists,
-    tournamentPhase,
   };
 }
 
@@ -303,6 +301,7 @@ export async function renderCupPage(
   rawCountry: string,
   rawTournament: string,
   seasonParam?: string,
+  initialTab: 'overview' | 'fixtures' | 'knockout' = 'overview',
 ) {
   const t = await getTranslations({ locale: rawLocale, namespace: 'breadcrumb' });
   const tTournament = await getTranslations({ locale: rawLocale, namespace: 'tournament' });
@@ -310,7 +309,7 @@ export async function renderCupPage(
   let metadata = initialMetadata;
   const competitionId = metadata.competitionId;
 
-  // Support ?season= param for edition switching
+  // Explicit edition routes can use their own editorial metadata.
   const requestedYear = seasonParam ? Number(seasonParam) : null;
   if (requestedYear && requestedYear !== metadata.editionYear) {
     const seasonMeta = getMetadataForCompetitionSeason(competitionId, requestedYear);
@@ -331,8 +330,7 @@ export async function renderCupPage(
     coverage,
     topScorers,
     topAssists,
-    tournamentPhase,
-  } = await getCachedCupData(competitionId, seasonYear, metadata, locale);
+  } = await getCachedCupData(competitionId, seasonYear, locale);
 
   // AFCON (6) has fragmentary early editions (2021/2019/2015) — hide them from the edition selector,
   // keeping only the current edition and seasons with a full tournament's worth of fixtures (a
@@ -346,27 +344,13 @@ export async function renderCupPage(
   const fallbackName =
     { 1: 'FIFA World Cup', 6: 'AFCON', 922: 'WAFCON' }[competitionId] ?? `Cup ${competitionId}`;
   const pageTitle = cupContent?.titles[locale] ?? `${fallbackName} ${seasonYear}`;
-  const pageTitleShort = cupContent?.shortTitles?.[locale];
-  const introText = cupContent?.intro[locale] ?? '';
-
-  // Morocco context: find Morocco's group and rivals
-  const moroccoGroup = metadata.groups.find((g) => g.isMoroccoGroup);
-  let moroccoContext: {
-    label: string;
-    rivals: Array<{ code: string; name: Record<string, string> }>;
-  } | null = null;
-
-  if (moroccoGroup) {
-    const groupStandings = standings.filter((s) => s.groupLabel === moroccoGroup.label);
-    const rivals = groupStandings
-      .filter((s) => s.team?.code !== 'MA')
-      .map((s) => ({
-        code: s.team?.code ?? '',
-        name: s.team?.shortName ?? s.team?.name ?? { en: s.team?.code ?? '—' },
-      }));
-
-    moroccoContext = { label: moroccoGroup.label, rivals };
-  }
+  const basePath = `/${rawLocale}/competition/${rawCountry}/${rawTournament}`;
+  const currentSeasonYear = visibleSeasons.find((season) => season.isCurrent)?.year;
+  const hostNames = metadata.hostCountryCodes.map(
+    (code) => getLocalizedCountryName(code, locale) ?? code,
+  );
+  const hosts = new Intl.ListFormat(locale, { style: 'short' }).format(hostNames);
+  const dateRange = formatDateRange(metadata.kickoffDate, metadata.finalDate, locale);
 
   // Breadcrumbs
   const breadcrumbSegments: BreadcrumbSegment[] = [
@@ -515,55 +499,51 @@ export async function renderCupPage(
 
   return (
     <>
-      <div className="mx-auto w-full max-w-[1280px] px-4 pt-px">{breadcrumb}</div>
-      <InnerPageShell
-        pageHeader={
-          <TournamentPageHeader
-            metadata={metadata}
-            locale={locale}
-            pageTitle={pageTitle}
-            pageTitleShort={pageTitleShort}
-            introText={introText}
-            tournamentPhase={tournamentPhase}
-            moroccoGroup={moroccoContext}
-            orgName={cupContent?.breadcrumbOrg}
-            matchesCount={allCupFixtures.length}
-            availableSeasons={visibleSeasons}
-            seasonYear={seasonYear}
-          />
-        }
-        center={<CenterTabs tabs={tabs} />}
-        rightRailTop={
-          cupFeaturedMatches.length > 0 ? (
-            <LeagueRightRailCard
-              featuredMatches={cupFeaturedMatches.slice(0, 1)}
+      <div className={`mc ${mcFont.variable}`}>
+        <div className="mc-mainarea">
+          <div className="pl pl-page">
+            {breadcrumb}
+            <CompetitionIdentity
+              competitionId={competitionId}
+              name={pageTitle}
+              logoSrc={resolveCompetitionHeaderLogo(competitionId, null, null)}
+              invertLogo={DARK_LOGOS.has(competitionId)}
+              countryName={hosts || null}
+              countryFlag={
+                metadata.hostCountryCodes.length === 1
+                  ? countryFlagSrc(metadata.hostCountryCodes[0])
+                  : null
+              }
+              seasonYear={seasonYear}
+              availableSeasons={visibleSeasons}
+              currentSeasonYear={currentSeasonYear}
               locale={locale}
-              competitionName={pageTitle}
-              stretch
+              basePath={basePath}
             />
-          ) : undefined
-        }
-        rightRail={
-          <div className="space-y-4">
-            <LeagueRightRailCard
-              featuredMatches={cupFeaturedMatches.slice(1)}
-              topScorer={null}
-              locale={locale}
-              competitionName={pageTitle}
-            />
-            <RightRail
-              metadata={metadata}
-              standings={standings}
-              locale={locale}
-              tournamentName={pageTitle}
-              coverage={coverage}
-              topScorers={topScorers}
-              topAssists={topAssists}
-            />
-          </div>
-        }
-        belowCenter={
-          <>
+            {dateRange && <p className="pl-empty">{dateRange}</p>}
+            <div className="pl-layout">
+              <div className="pl-main">
+                <CenterTabs tabs={tabs} competitionStyle initialTab={initialTab} />
+              </div>
+              <aside className="pl-side space-y-4">
+                {cupFeaturedMatches.length > 0 && (
+                  <LeagueRightRailCard
+                    featuredMatches={cupFeaturedMatches}
+                    locale={locale}
+                    competitionName={pageTitle}
+                  />
+                )}
+                <RightRail
+                  metadata={metadata}
+                  standings={standings}
+                  locale={locale}
+                  tournamentName={pageTitle}
+                  coverage={coverage}
+                  topScorers={topScorers}
+                  topAssists={topAssists}
+                />
+              </aside>
+            </div>
             <TournamentInfoStrip />
             <HashScrollHighlight />
             <RelatedCompetitions
@@ -598,9 +578,9 @@ export async function renderCupPage(
                   : null,
               )}
             />
-          </>
-        }
-      />
+          </div>
+        </div>
+      </div>
       {MOROCCO_HUB_COMPETITION_IDS.has(competitionId) && (
         <MoroccoHubLinks locale={locale} current={hubKeyForCompetition(competitionId)} />
       )}

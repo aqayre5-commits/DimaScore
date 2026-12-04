@@ -1,5 +1,6 @@
 import type { Locale } from '@/lib/i18n/config';
 import {
+  SHORT_MATCH_DATE_OPTIONS,
   SITE_TZ,
   formatFeaturedDate,
   formatKickoff,
@@ -83,10 +84,5 @@ export function formatViewerDayLine(
     if (opts.todayLabel && key === today) return opts.todayLabel;
     if (opts.tomorrowLabel && key === nextDayKey(today)) return opts.tomorrowLabel;
   }
-  return formatMatchDate(
-    date,
-    locale,
-    { weekday: 'short', day: 'numeric', month: 'short' },
-    opts.timeZone,
-  );
+  return formatMatchDate(date, locale, SHORT_MATCH_DATE_OPTIONS, opts.timeZone);
 }

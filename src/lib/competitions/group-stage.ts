@@ -330,9 +330,9 @@ export const GROUP_STAGE_TEMPLATE_IDS: ReadonlySet<number> = new Set([
   1, 6, 922, 4, 12, 20, 525, 1191, 1164, 29, 30, 31, 32, 33, 34, 37, 36, 960, 5, 490, 587, 920, 950,
 ]);
 
-/** Finals tournaments played inside one calendar year: the edition reads "2026", not "2026/27". */
+/** Finals tournaments named by an edition year on the selector and page title. */
 export const SINGLE_YEAR_EDITION_IDS: ReadonlySet<number> = new Set([
-  1, 6, 922, 4, 490, 587, 920, 950,
+  1, 4, 6, 8, 9, 15, 480, 490, 524, 538, 587, 920, 922, 950, 973, 1015,
 ]);
 
 /** Knockout-path slots that the edition's format plays over two legs. */
