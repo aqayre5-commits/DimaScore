@@ -10,6 +10,7 @@ import {
   type MegaMenuEntry,
 } from '@/lib/constants/competitions-mega-menu';
 import { SOCIAL_LINKS, socialLabel } from '@/lib/constants/social-links';
+import { BrandLink } from './BrandLink';
 
 // Inline SVG social icons (16x16, stroke style matching Lucide conventions)
 
@@ -81,7 +82,6 @@ function CopyrightLine() {
 
 export function Footer() {
   const t = useTranslations('footer');
-  const tApp = useTranslations('app');
   const tMega = useTranslations('megaMenu');
   const locale = useLocale() as Locale;
   return (
@@ -90,7 +90,7 @@ export function Footer() {
         <div className="flex flex-col gap-8 md:flex-row md:gap-10">
           {/* Brand — name, description, social (wide left column) */}
           <div className="flex flex-col gap-3 md:w-72 md:shrink-0">
-            <span className="text-xl font-bold text-text-primary">{tApp('name')}</span>
+            <BrandLink locale={locale} placement="footer" />
             <p className="text-sm leading-relaxed text-text-secondary">{t('description')}</p>
             <div className="flex items-center gap-3">
               {socialLinks.map(({ Icon, href, label, network }) => (

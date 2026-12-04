@@ -6,6 +6,7 @@ import { locales, isRtl } from '@/lib/i18n/config';
 import type { Locale } from '@/lib/i18n/config';
 import { BASE_URL } from '@/lib/constants/site';
 import { JsonLd } from '@/components/seo/JsonLd';
+import { DEFAULT_SHARE_IMAGE } from '@/lib/seo/default-share-image';
 import { buildGraph, buildOrganization, buildWebSite } from '@/lib/seo/jsonld';
 
 // iDeen's regular Arabic face. The browser synthesizes emphasis from this one file.
@@ -70,25 +71,21 @@ export async function generateMetadata({
           : 'Scores de football en direct — le Maroc et le monde',
     icons: {
       icon: [
-        { url: '/favicon.ico', sizes: 'any' },
         { url: '/icon-192.png', type: 'image/png', sizes: '192x192' },
         { url: '/icon-512.png', type: 'image/png', sizes: '512x512' },
       ],
-      apple: [{ url: '/icon-192.png', type: 'image/png', sizes: '192x192' }],
+      apple: [{ url: '/apple-touch-icon.png', type: 'image/png', sizes: '180x180' }],
     },
     manifest: '/manifest.webmanifest',
     openGraph: {
       type: 'website',
       siteName: 'DimaScore',
       url: `${baseUrl}/${locale}`,
-      images: [
-        { url: '/opengraph-image-1200x630.png', width: 1200, height: 630, alt: 'DimaScore' },
-      ],
+      images: [DEFAULT_SHARE_IMAGE],
     },
     twitter: {
       card: 'summary_large_image',
       title: 'DimaScore',
-      images: ['/opengraph-image-1200x630.png'],
     },
   };
 }
@@ -133,18 +130,19 @@ export default async function LocaleLayout({
       : 'font-[family-name:var(--font-ibm-plex-sans)]';
 
   return (
-    <html
-      lang={locale}
-      dir={dir}
-      className="h-full antialiased"
-      suppressHydrationWarning
-    >
+    <html lang={locale} dir={dir} className="h-full antialiased" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <style dangerouslySetInnerHTML={{ __html: themeBootStyle }} />
         {typedLocale === 'ar' && (
           <>
-            <link rel="preload" href={arabicCoreFont} as="font" type="font/woff2" crossOrigin="anonymous" />
+            <link
+              rel="preload"
+              href={arabicCoreFont}
+              as="font"
+              type="font/woff2"
+              crossOrigin="anonymous"
+            />
             <style dangerouslySetInnerHTML={{ __html: arabicFontStyle }} />
           </>
         )}

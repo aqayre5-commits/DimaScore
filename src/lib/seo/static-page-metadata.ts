@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { BASE_URL } from '@/lib/constants/site';
 import { locales, defaultLocale, type Locale } from '@/lib/i18n/config';
+import { DEFAULT_SHARE_IMAGE } from './default-share-image';
 
 const OG_LOCALE: Record<Locale, string> = { fr: 'fr_FR', en: 'en_US', ar: 'ar_MA' };
 
@@ -30,6 +31,7 @@ export function buildStaticPageMetadata(
       siteName: 'DimaScore',
       locale: OG_LOCALE[locale],
       type: 'website',
+      images: [DEFAULT_SHARE_IMAGE],
     },
     twitter: {
       card: 'summary_large_image' as const,

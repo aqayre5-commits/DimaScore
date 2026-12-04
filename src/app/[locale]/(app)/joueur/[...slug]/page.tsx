@@ -29,6 +29,7 @@ import { getTeamFixturesWithCompetition } from '@/lib/db/queries/team';
 import { getLocalizedCountryName } from '@/lib/constants/country-names-i18n';
 import { BASE_URL } from '@/lib/constants/site';
 import { buildPlayerMeta } from '@/lib/seo/hub-metadata';
+import { DEFAULT_SHARE_IMAGE } from '@/lib/seo/default-share-image';
 import { isPlayerIndexable } from '@/lib/seo/indexable';
 import { teamLabel } from '@/lib/i18n/localized-names';
 import { PLAYER_TAB_HASHES } from '@/lib/i18n/locale-switch-path';
@@ -84,6 +85,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       siteName: 'DimaScore',
       locale: typedLocale === 'fr' ? 'fr_FR' : typedLocale === 'ar' ? 'ar_MA' : 'en_US',
       type: 'website',
+      images: [DEFAULT_SHARE_IMAGE],
     },
     twitter: { card: 'summary_large_image', title, description },
   };

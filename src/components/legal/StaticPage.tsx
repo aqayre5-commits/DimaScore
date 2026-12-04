@@ -3,6 +3,7 @@ import { SeoBreadcrumb } from '@/components/chrome/SeoBreadcrumb';
 import type { StaticPageContent } from '@/lib/constants/site-pages-content';
 import type { Locale } from '@/lib/i18n/config';
 import { INTL_LOCALE } from '@/lib/utils/date';
+import { cn } from '@/lib/utils';
 
 const LAST_UPDATED_LABEL: Record<Locale, string> = {
   fr: 'Dernière mise à jour',
@@ -21,11 +22,13 @@ export function StaticPage({
   content,
   locale,
   lastUpdated,
+  titleIcon,
   children,
 }: {
   content: StaticPageContent;
   locale: Locale;
   lastUpdated?: Date;
+  titleIcon?: ReactNode;
   children?: ReactNode;
 }) {
   return (
@@ -35,7 +38,15 @@ export function StaticPage({
         compact
       />
       <article className="mt-2">
-        <h1 className="text-2xl font-bold text-text-primary">{content.title}</h1>
+        <h1
+          className={cn(
+            'text-2xl font-bold text-text-primary',
+            titleIcon && 'flex items-center gap-3',
+          )}
+        >
+          {titleIcon}
+          {content.title}
+        </h1>
         <p className="mt-2 text-sm text-text-secondary">{content.description}</p>
         {lastUpdated && (
           <p className="mt-1 text-xs text-text-tertiary">

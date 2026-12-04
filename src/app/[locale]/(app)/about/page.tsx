@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Image from 'next/image';
 import { setRequestLocale } from 'next-intl/server';
 import { type Locale } from '@/lib/i18n/config';
 import { SITE_PAGES_CONTENT } from '@/lib/constants/site-pages-content';
@@ -25,7 +26,20 @@ export default async function AboutPage({ params }: PageProps) {
   return (
     <>
       <JsonLd graph={buildAboutPageGraph(BASE_URL, locale, content)} />
-      <StaticPage content={content} locale={locale as Locale} />
+      <StaticPage
+        content={content}
+        locale={locale as Locale}
+        titleIcon={
+          <Image
+            src="/dimascore-logo.svg"
+            alt=""
+            width={56}
+            height={56}
+            className="shrink-0 object-contain"
+            unoptimized
+          />
+        }
+      />
     </>
   );
 }

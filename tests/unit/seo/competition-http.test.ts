@@ -111,6 +111,23 @@ describe('competition routing before streaming', () => {
     expect(await resolve(`${UCL}/opengraph-image/example`)).toBeNull();
   });
 
+  it('lets Next serve a generated Open Graph image, preserving the suffix on canonical redirects', async () => {
+    const suffix = '/opengraph-image-i9zysm';
+    const league = '/en/competition/england/premier-league';
+    const lookup = vi.fn(loadSeasons);
+    expect(
+      await resolveCompetitionRequest(league + suffix, new URLSearchParams('asset-v'), lookup),
+    ).toBeNull();
+    expect(lookup).not.toHaveBeenCalled();
+    expect(await resolve('/en/competition/angleterre/premier-league' + suffix)).toEqual({
+      kind: 'redirect',
+      pathname: league + suffix,
+      dropSeasonQuery: false,
+      status: 308,
+    });
+    expect(await resolve(league + '/opengraph-image-invalid-suffix')).toEqual({ kind: 'missing' });
+  });
+
   it('distinguishes a failed database probe from a missing archive', async () => {
     const down = vi.fn(async () => {
       throw new Error('offline');
