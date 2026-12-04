@@ -593,8 +593,7 @@
 .mc .link:hover,
 .mc .tree summary:hover,
 .mc .leaf:hover,
-.mc .railrow:hover,
-.mc .sooncard:hover {
+.mc .railrow:hover {
   background: var(--hover);
 }
 .mc .shell {

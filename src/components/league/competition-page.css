@@ -737,10 +737,6 @@ html:not([data-theme='light']) .pl-phase.playing {
   align-items: center;
 }
 
-.pl .matchrow .matchtap:hover {
-  background: var(--hover);
-}
-
 .pl .matchrow .clock {
   text-align: center;
   overflow-wrap: anywhere;

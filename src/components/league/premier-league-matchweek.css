@@ -52,8 +52,7 @@
 }
 
 .pl .pl-matchweek-metrics button[aria-pressed='false']:hover,
-.pl a.pl-matchweek-event:hover,
-.pl .pl-matchweek-highlight:hover {
+.pl a.pl-matchweek-event:hover {
   background: var(--hover);
 }
 

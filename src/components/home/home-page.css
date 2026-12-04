@@ -376,10 +376,6 @@
   border-radius: var(--card-radius);
   padding: 8px var(--card-inset) 10px;
 }
-.mc .ds-home .soon .sooncard:hover,
-.mc .pl-page.pl-home-cards .pl-coming .sooncard:hover {
-  background: var(--hover);
-}
 .mc .ds-home .soon .sooncard .cardtop,
 .mc .pl-page.pl-home-cards .pl-coming .sooncard .cardtop {
   margin-bottom: 0;
