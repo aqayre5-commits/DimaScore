@@ -154,6 +154,22 @@ html:not([data-theme='light']) .pl-matchweek-minute {
   gap: 8px 12px;
 }
 
+.pl-matchweek-xi-title {
+  min-inline-size: 0;
+}
+
+.pl-matchweek-formation {
+  color: var(--muted);
+  font-size: var(--ds-type-caption-size);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.pl-matchweek-formation bdi {
+  display: inline-block;
+  margin-block-start: 2px;
+}
+
 .pl-matchweek-xi-head .ds-period {
   color: var(--pl-active-ink, var(--ink));
 }
@@ -309,8 +325,8 @@ html:not([data-theme='light']) .pl-matchweek-minute {
     grid-row: 3;
   }
 
-  /* Give the pitch room for four defender targets before placing it in the rail. */
-  @container premier-overview (min-width: 620px) {
+  /* Keep a row of five player targets wide enough when the pitch moves into the rail. */
+  @container premier-overview (min-width: 640px) {
     .pl-matchweek-panel .pl-overview > .pl-main {
       grid-column: 1;
     }

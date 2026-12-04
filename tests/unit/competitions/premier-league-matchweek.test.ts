@@ -219,6 +219,7 @@ describe('Premier League matchweek recap', () => {
       'en',
     );
     expect(recap?.ratedMatches).toBe(1);
+    expect(recap?.eleven?.formation).toBe('4-3-3');
     expect(recap?.eleven?.goalkeeper).toMatchObject({
       playerId: 1,
       position: 'G',
@@ -229,6 +230,98 @@ describe('Premier League matchweek recap', () => {
     expect(recap?.eleven?.midfielders).toHaveLength(3);
     expect(recap?.eleven?.forwards.map((entry) => entry.playerId)).toEqual([9, 10, 11]);
     expect(recap?.ratingLeaders.F.map((entry) => entry.playerId)).toEqual([9, 10, 11]);
+  });
+
+  it.each([
+    { formation: '4-4-2', lastDefender: '9.0', lastMidfielder: '6.0', roles: [4, 4, 2] },
+    { formation: '3-5-2', lastDefender: '6.0', lastMidfielder: '9.0', roles: [3, 5, 2] },
+  ])('selects $formation when its eligible XI has the highest rating total', async (sample) => {
+    const rows = [
+      rating(1, 41, 1, 'G', '8.0'),
+      ...[2, 3, 4, 5].map((id) => rating(1, 41, id, 'D', id === 5 ? sample.lastDefender : '8.0')),
+      ...[6, 7, 8, 9, 10].map((id) =>
+        rating(1, 42, id, 'M', id === 10 ? sample.lastMidfielder : '8.0'),
+      ),
+      ...[11, 12, 13].map((id) => rating(1, 42, id, 'F', id === 13 ? '6.0' : '8.0')),
+    ];
+    const result = await getPremierLeagueXI(mockDB([], rows), 2026, [fixture(1, 15)], 15, 'en');
+    expect(result?.eleven?.formation).toBe(sample.formation);
+    expect([
+      result?.eleven?.defenders.length,
+      result?.eleven?.midfielders.length,
+      result?.eleven?.forwards.length,
+    ]).toEqual(sample.roles);
+  });
+
+  it.each([
+    { lastForwardMinutes: 60, formation: '4-4-2' },
+    { lastForwardMinutes: 90, formation: '4-3-3' },
+  ])('breaks tied aggregate ratings by minutes and then preset order', async (sample) => {
+    const roles = ['G', 'D', 'D', 'D', 'D', 'M', 'M', 'M', 'M', 'M', 'F', 'F', 'F'];
+    const rows = roles.map((role, index) =>
+      rating(
+        1,
+        index % 2 === 0 ? 41 : 42,
+        index + 1,
+        role,
+        '8.0',
+        index === 12 ? sample.lastForwardMinutes : 90,
+      ),
+    );
+    const result = await getPremierLeagueXI(
+      mockDB([], rows.reverse()),
+      2026,
+      [fixture(1, 15)],
+      15,
+      'en',
+    );
+    expect(result?.eleven?.formation).toBe(sample.formation);
+    expect(result?.eleven?.midfielders.map((player) => player.playerId)).toEqual(
+      sample.formation === '4-4-2' ? [6, 7, 8, 9] : [6, 7, 8],
+    );
+  });
+
+  it('optimizes different recorded roles for players with two fixtures in the same week', async () => {
+    const roles = ['G', 'D', 'D', 'D', 'M', 'M', 'M', 'F', 'F'];
+    const fixed = roles.map((role, index) =>
+      rating(1, index % 2 === 0 ? 41 : 42, index + 1, role, '8.0'),
+    );
+    const flexible = [
+      rating(1, 41, 10, 'D', '9.9'),
+      rating(2, 41, 10, 'F', '9.7'),
+      rating(1, 42, 11, 'M', '7.0'),
+      rating(2, 42, 11, 'D', '9.6'),
+    ];
+    const schedule = [fixture(1, 15), fixture(2, 15)];
+    const result = await getPremierLeagueXI(
+      mockDB([], [...flexible.reverse(), ...fixed]),
+      2026,
+      schedule,
+      15,
+      'en',
+    );
+    expect(result?.eleven?.formation).toBe('4-3-3');
+    expect(result?.eleven?.defenders[0]).toMatchObject({
+      playerId: 11,
+      fixtureId: 2,
+      position: 'D',
+      rating: 9.6,
+    });
+    expect(result?.eleven?.forwards[0]).toMatchObject({
+      playerId: 10,
+      fixtureId: 2,
+      position: 'F',
+      rating: 9.7,
+    });
+    expect(result?.eleven?.midfielders.map((player) => player.playerId)).toEqual([5, 6, 7]);
+    const withoutEnoughPlayers = await getPremierLeagueXI(
+      mockDB([], [...flexible.filter((player) => player.playerId !== 11), ...fixed]),
+      2026,
+      schedule,
+      15,
+      'en',
+    );
+    expect(withoutEnoughPlayers?.eleven).toBeNull();
   });
 });
 

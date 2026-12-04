@@ -16,6 +16,11 @@ type DB = NeonHttpDatabase<typeof schema>;
 type Position = 'G' | 'D' | 'M' | 'F';
 
 const POSITIONS: Position[] = ['G', 'D', 'M', 'F'];
+const MATCHWEEK_FORMATIONS = [
+  { label: '4-3-3', slots: { G: 1, D: 4, M: 3, F: 3 } },
+  { label: '4-4-2', slots: { G: 1, D: 4, M: 4, F: 2 } },
+  { label: '3-5-2', slots: { G: 1, D: 3, M: 5, F: 2 } },
+] as const;
 const TEAM_COUNT = 20;
 const ROUND_COUNT = 38;
 const MATCHES_PER_ROUND = 10;
@@ -58,6 +63,7 @@ export interface MatchweekRatedPlayer extends Person {
 }
 
 export interface MatchweekEleven {
+  formation?: (typeof MATCHWEEK_FORMATIONS)[number]['label'];
   goalkeeper: MatchweekRatedPlayer;
   defenders: MatchweekRatedPlayer[];
   midfielders: MatchweekRatedPlayer[];
@@ -535,6 +541,119 @@ function selectXI<Player extends { playerId: number }>(positions: Record<Positio
     : null;
 }
 
+type PositionCounts = Readonly<Record<Position, number>>;
+
+interface RatedSelection {
+  players: MatchweekRatedPlayer[];
+  ratingTenths: number;
+  minutes: number;
+}
+
+function scoreSelection(players: MatchweekRatedPlayer[]): RatedSelection {
+  return {
+    players: players.sort(compareRated),
+    ratingTenths: players.reduce((sum, player) => sum + Math.round(player.rating * 10), 0),
+    minutes: players.reduce((sum, player) => sum + player.minutesPlayed, 0),
+  };
+}
+
+function compareTotals(a: RatedSelection, b: RatedSelection) {
+  return b.ratingTenths - a.ratingTenths || b.minutes - a.minutes;
+}
+
+function compareSelections(a: RatedSelection, b: RatedSelection) {
+  const totals = compareTotals(a, b);
+  if (totals) return totals;
+  for (const [index, player] of a.players.entries()) {
+    const order = compareRated(player, b.players[index]);
+    if (order) return order;
+  }
+  return 0;
+}
+
+function bestForFormation(
+  slots: PositionCounts,
+  fixed: Record<Position, MatchweekRatedPlayer[]>,
+  flexible: MatchweekRatedPlayer[][],
+) {
+  type PartialSelection = RatedSelection & { used: PositionCounts };
+  let partials = new Map<string, PartialSelection>([
+    ['0:0:0:0', { ...scoreSelection([]), used: { G: 0, D: 0, M: 0, F: 0 } }],
+  ]);
+
+  // Visit each flexible player once. For each occupied-slot pattern, keep the best
+  // partial selection, since its unfilled slots offer the same remaining choices.
+  for (const appearances of flexible) {
+    const next = new Map(partials);
+    for (const partial of partials.values()) {
+      for (const appearance of appearances) {
+        const role = appearance.position;
+        if (partial.used[role] === slots[role]) continue;
+        const used = { ...partial.used, [role]: partial.used[role] + 1 };
+        const key = POSITIONS.map((position) => used[position]).join(':');
+        const candidate = { ...scoreSelection([...partial.players, appearance]), used };
+        const previous = next.get(key);
+        if (!previous || compareSelections(candidate, previous) < 0) next.set(key, candidate);
+      }
+    }
+    partials = next;
+  }
+
+  let best: RatedSelection | null = null;
+  for (const partial of partials.values()) {
+    if (
+      POSITIONS.some(
+        (position) => fixed[position].length < slots[position] - partial.used[position],
+      )
+    ) {
+      continue;
+    }
+    const fill = POSITIONS.flatMap((position) =>
+      fixed[position].slice(0, slots[position] - partial.used[position]),
+    );
+    const candidate = scoreSelection([...partial.players, ...fill]);
+    if (!best || compareSelections(candidate, best) < 0) best = candidate;
+  }
+  return best;
+}
+
+function selectMatchweekXI(
+  positions: Record<Position, MatchweekRatedPlayer[]>,
+): MatchweekEleven | null {
+  const byPlayer = new Map<number, MatchweekRatedPlayer[]>();
+  for (const player of Object.values(positions).flat()) {
+    const appearances = byPlayer.get(player.playerId);
+    if (appearances) appearances.push(player);
+    else byPlayer.set(player.playerId, [player]);
+  }
+  const fixed = emptyPositions<MatchweekRatedPlayer>();
+  const flexible: MatchweekRatedPlayer[][] = [];
+  for (const appearances of byPlayer.values()) {
+    if (appearances.length === 1) fixed[appearances[0].position].push(appearances[0]);
+    else flexible.push(appearances);
+  }
+
+  let best: (RatedSelection & { formation: NonNullable<MatchweekEleven['formation']> }) | null =
+    null;
+  for (const { label, slots } of MATCHWEEK_FORMATIONS) {
+    const candidate = bestForFormation(slots, fixed, flexible);
+    if (candidate && (!best || compareTotals(candidate, best) < 0)) {
+      best = { ...candidate, formation: label };
+    }
+  }
+  if (!best) return null;
+
+  const selected = emptyPositions<MatchweekRatedPlayer>();
+  for (const player of best.players) selected[player.position].push(player);
+  return {
+    formation: best.formation,
+    goalkeeper: selected.G[0],
+    defenders: selected.D,
+    midfielders: selected.M,
+    forwards: selected.F,
+  };
+}
+
 function recapRatings(
   rows: RatingRow[],
   lineups: LineupRow[],
@@ -561,7 +680,7 @@ function recapRatings(
 
   return {
     ratedMatches: fullyRatedIds.size,
-    eleven: selectXI(positions),
+    eleven: selectMatchweekXI(positions),
     ratingLeaders: { G: best('G'), D: best('D'), M: best('M'), F: best('F') },
   };
 }

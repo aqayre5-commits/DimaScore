@@ -200,6 +200,7 @@ export function PremierLeagueXI({
   periods: { matchweeks: number[]; seasonComplete: boolean };
 }) {
   const t = useTranslations('premierLeagueMatchweek');
+  const tMatch = useTranslations('matchDetail');
   const titleId = useId();
   const selectionId = useId();
   const [period, setPeriod] = useState<XIPeriod>(week.roundNumber);
@@ -222,6 +223,10 @@ export function PremierLeagueXI({
     },
   });
   const view = isDefault ? week : query.data;
+  const formation =
+    !fullSeason && view?.eleven
+      ? (view.eleven.formation?.replaceAll('-', '–') ?? FORMATION_LABEL)
+      : null;
   const label = fullSeason ? t('fullSeason') : t('matchweekOption', { round: period });
 
   function selectPeriod(value: string) {
@@ -236,7 +241,17 @@ export function PremierLeagueXI({
   return (
     <section className="pl-matchweek-xi" aria-labelledby={titleId} data-xi-period={period}>
       <div className="pl-head pl-matchweek-xi-head">
-        <h2 id={titleId}>{t(fullSeason ? 'seasonXI' : 'eleven')}</h2>
+        <div className="pl-matchweek-xi-title">
+          <h2 id={titleId}>{t(fullSeason ? 'seasonXI' : 'eleven')}</h2>
+          <div className="pl-matchweek-formation" aria-live="polite">
+            {formation && (
+              <>
+                <span className="sr-only">{tMatch('formation')} </span>
+                <bdi dir="ltr">{formation}</bdi>
+              </>
+            )}
+          </div>
+        </div>
         <span id={selectionId} className="sr-only">
           {t('selectXIPeriod')}
         </span>
@@ -302,6 +317,10 @@ function PremierLeagueXIPitch({
   const hasRatings =
     !isSeason && Object.values(view.ratingLeaders).some((leaders) => leaders.length > 0);
   const eleven = view.eleven;
+  const rows =
+    eleven && !isSeason
+      ? [1, eleven.defenders.length, eleven.midfielders.length, eleven.forwards.length]
+      : FORMATION;
   const players = eleven
     ? [eleven.goalkeeper, ...eleven.defenders, ...eleven.midfielders, ...eleven.forwards]
     : [];
@@ -314,7 +333,7 @@ function PremierLeagueXIPitch({
           <div className="lu-pitch pl-matchweek-pitch" dir="ltr">
             <PitchField />
             {players.map((candidate, index) => {
-              const { x, y, cell } = slotPosition(FORMATION, index);
+              const { x, y, cell } = slotPosition(rows, index);
               const rating = format.number(candidate.rating, RATING_FORMAT);
               return (
                 <button
@@ -366,7 +385,7 @@ function PremierLeagueXIPitch({
         <div className="pl-matchweek-footer">
           <span className="pl-matchweek-meta">
             {t('rated', { rated: view.ratedMatches, total: view.totalMatches })}
-            {eleven && (
+            {isSeason && eleven && (
               <>
                 {' '}
                 · <bdi dir="ltr">{FORMATION_LABEL}</bdi>
