@@ -13,8 +13,8 @@ export interface CompetitionSheetProps {
   rail: Promise<CompetitionRailProps>;
 }
 
-function BrowseContent({ rail, open }: { rail: Promise<CompetitionRailProps>; open: boolean }) {
-  return <CompetitionRail {...use(rail)} isVisible={open} />;
+function BrowseContent({ rail }: { rail: Promise<CompetitionRailProps> }) {
+  return <CompetitionRail {...use(rail)} />;
 }
 
 /** The mobile Browse tab opens the shared rail in a modal dialog. */
@@ -36,6 +36,7 @@ export function CompetitionSheet({ open, onClose, rail }: CompetitionSheetProps)
   return createPortal(
     <dialog
       ref={ref}
+      data-full-competition-rail
       className={`mc-sheet ${mcFont.variable}`}
       aria-labelledby={titleId}
       onClose={(e) => {
@@ -63,9 +64,7 @@ export function CompetitionSheet({ open, onClose, rail }: CompetitionSheetProps)
           }
         }}
       >
-        <Suspense>
-          <BrowseContent rail={rail} open={open} />
-        </Suspense>
+        <Suspense>{open && <BrowseContent rail={rail} />}</Suspense>
       </div>
     </dialog>,
     document.body,

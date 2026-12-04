@@ -44,9 +44,7 @@
   .ds-site-rail-scroll {
     position: sticky;
     inset-block-start: calc(var(--app-sticky-offset, 88px) + 12px);
-    max-block-size: calc(100dvh - var(--app-sticky-offset, 88px) - 24px);
-    overflow: auto;
-    overscroll-behavior-block: contain;
+    block-size: calc(100dvh - var(--app-sticky-offset, 88px) - 24px);
     padding: 4px;
     margin-inline: -4px;
   }
