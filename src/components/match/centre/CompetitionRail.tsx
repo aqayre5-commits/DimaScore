@@ -76,12 +76,26 @@ function CompetitionList({
             >
               <TeamMark
                 alt=""
-                className="competition-rail-mark"
+                className={
+                  entry.darkLogo
+                    ? 'competition-rail-mark competition-rail-mark--light'
+                    : 'competition-rail-mark'
+                }
                 src={entry.logo}
                 name={entry.label}
                 variant="competition"
                 size={size}
               />
+              {entry.darkLogo && (
+                <TeamMark
+                  alt=""
+                  className="competition-rail-mark competition-rail-mark--dark"
+                  src={entry.darkLogo}
+                  name={entry.label}
+                  variant="competition"
+                  size={size}
+                />
+              )}
               <bdi>{entry.label}</bdi>
             </Link>
           </li>

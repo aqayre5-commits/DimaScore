@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { type LogoStatus } from '@/lib/logos/status';
-import { compactTeamLogoSrc, resolveTeamLogo } from '@/lib/constants/team-logos';
+import { compactTeamLogoSrc } from '@/lib/constants/team-logos';
 import { FallbackMark, type FallbackMarkProps } from './FallbackMark';
 import { flagImageSrc } from '@/lib/logos/flag-src';
 
@@ -17,10 +17,8 @@ export type TeamMarkProps = FallbackMarkProps & {
 };
 
 /**
- * Real crest/flag when available; otherwise the inline fallback SVG.
- * Switches to the fallback if the image errors (broken URL after a previous
- * `ok` scan). Curated /logos/ crests win over the country flag for national
- * teams. Compact rasters are used at ticker/rail sizes when available.
+ * Country flag or club crest when available, with an inline fallback for
+ * missing or broken images. Uses compact art at small sizes where available.
  */
 export function TeamMark({
   src,
@@ -36,13 +34,9 @@ export function TeamMark({
   ...rest
 }: TeamMarkProps) {
   const [failed, setFailed] = useState(false);
-  const crest = resolveTeamLogo(teamId, src ?? null, status);
-  const image = flagImageSrc({
-    countryCode,
-    logoUrl: failed ? null : crest,
-    isNational,
-    logoStatus: failed ? 'missing' : crest ? 'ok' : status,
-  });
+  const image = failed
+    ? null
+    : flagImageSrc({ teamId, countryCode, logoUrl: src, isNational, logoStatus: status });
   const display = compactTeamLogoSrc(image, size);
 
   if (display) {

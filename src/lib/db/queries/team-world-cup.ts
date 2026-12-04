@@ -12,14 +12,14 @@ export interface WorldCupResult {
   statusCode: string;
   home: {
     name: Record<string, string>;
-    logoUrl: string | null;
+    countryCode: string | null;
     slug: string | null;
     score: number | null;
     pen: number | null;
   };
   away: {
     name: Record<string, string>;
-    logoUrl: string | null;
+    countryCode: string | null;
     slug: string | null;
     score: number | null;
     pen: number | null;
@@ -41,10 +41,10 @@ interface RawRow {
   home_score_pen: number | null;
   away_score_pen: number | null;
   home_name: Record<string, string>;
-  home_logo: string | null;
+  home_country_code: string | null;
   home_slug: string | null;
   away_name: Record<string, string>;
-  away_logo: string | null;
+  away_country_code: string | null;
   away_slug: string | null;
 }
 
@@ -58,8 +58,8 @@ export async function getTeamWorldCupResults(
     SELECT f.id, f.kickoff_at, f.season_year, f.round, f.status_code,
            f.home_team_id, f.away_team_id,
            f.home_score, f.away_score, f.home_score_pen, f.away_score_pen,
-           ht.name AS home_name, ht.logo_url AS home_logo, ht.slug AS home_slug,
-           at.name AS away_name, at.logo_url AS away_logo, at.slug AS away_slug
+           ht.name AS home_name, ht.country_code AS home_country_code, ht.slug AS home_slug,
+           at.name AS away_name, at.country_code AS away_country_code, at.slug AS away_slug
     FROM fixtures f
     JOIN teams ht ON ht.id = f.home_team_id
     JOIN teams at ON at.id = f.away_team_id
@@ -90,14 +90,14 @@ export async function getTeamWorldCupResults(
       statusCode: r.status_code,
       home: {
         name: r.home_name,
-        logoUrl: r.home_logo,
+        countryCode: r.home_country_code,
         slug: r.home_slug,
         score: r.home_score,
         pen: r.home_score_pen,
       },
       away: {
         name: r.away_name,
-        logoUrl: r.away_logo,
+        countryCode: r.away_country_code,
         slug: r.away_slug,
         score: r.away_score,
         pen: r.away_score_pen,

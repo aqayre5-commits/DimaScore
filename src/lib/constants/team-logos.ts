@@ -1,109 +1,61 @@
 import { usableLogoUrl, type LogoStatus } from '@/lib/logos/status';
 
-/**
- * Team crest overrides shipped under /public/logos/teams.
- * World Cup 2026 senior national teams, Abdilahi's Morocco crest for every
- * Morocco national side, and unambiguous football-logos.cc matches for sides
- * that otherwise fall back to the shield. The database is
- * not written; queries and Flag/TeamMark prefer these paths at render time.
- */
-export type TeamLogoKind = 'wc-senior' | 'fallback' | 'morocco';
-
+/** Earlier verified fallbacks for clubs without a provider crest. */
 export type TeamLogoOverride = {
   src: string;
   compact?: string;
-  kind: TeamLogoKind;
 };
 
 export const TEAM_LOGO_OVERRIDES: Record<number, TeamLogoOverride> = {
-  1: { src: '/logos/teams/1.svg', kind: 'wc-senior' },
-  2: { src: '/logos/teams/2.svg', kind: 'wc-senior' },
-  3: { src: '/logos/teams/3.svg', kind: 'wc-senior', compact: '/logos/teams/3-64.webp' },
-  5: { src: '/logos/teams/5.svg', kind: 'wc-senior' },
-  6: { src: '/logos/teams/6.svg', kind: 'wc-senior' },
-  7: { src: '/logos/teams/7.svg', kind: 'wc-senior' },
-  8: { src: '/logos/teams/8.svg', kind: 'wc-senior', compact: '/logos/teams/8-64.webp' },
-  9: { src: '/logos/teams/9.svg', kind: 'wc-senior', compact: '/logos/teams/9-64.webp' },
-  10: { src: '/logos/teams/10.svg', kind: 'wc-senior', compact: '/logos/teams/10-64.webp' },
-  11: { src: '/logos/teams/11.svg', kind: 'wc-senior', compact: '/logos/teams/11-64.webp' },
-  12: { src: '/logos/teams/12.svg', kind: 'wc-senior' },
-  13: { src: '/logos/teams/13.svg', kind: 'wc-senior' },
-  15: { src: '/logos/teams/15.svg', kind: 'wc-senior' },
-  16: { src: '/logos/teams/16.svg', kind: 'wc-senior' },
-  17: { src: '/logos/teams/17.svg', kind: 'wc-senior' },
-  20: { src: '/logos/teams/20.svg', kind: 'wc-senior', compact: '/logos/teams/20-64.webp' },
-  22: { src: '/logos/teams/22.svg', kind: 'wc-senior', compact: '/logos/teams/22-64.webp' },
-  23: { src: '/logos/teams/23.svg', kind: 'wc-senior' },
-  25: { src: '/logos/teams/25.svg', kind: 'wc-senior' },
-  26: { src: '/logos/teams/26.svg', kind: 'wc-senior' },
-  27: { src: '/logos/teams/27.svg', kind: 'wc-senior' },
-  28: { src: '/logos/teams/28.svg', kind: 'wc-senior' },
-  31: { src: '/logos/teams/morocco.svg', kind: 'morocco', compact: '/logos/teams/morocco-64.webp' },
-  32: { src: '/logos/teams/32.svg', kind: 'wc-senior' },
-  770: { src: '/logos/teams/770.svg', kind: 'wc-senior' },
-  775: { src: '/logos/teams/775.svg', kind: 'wc-senior' },
-  777: { src: '/logos/teams/777.svg', kind: 'wc-senior' },
-  1090: { src: '/logos/teams/1090.svg', kind: 'wc-senior', compact: '/logos/teams/1090-64.webp' },
-  1108: { src: '/logos/teams/1108.svg', kind: 'wc-senior', compact: '/logos/teams/1108-64.webp' },
-  1113: { src: '/logos/teams/1113.svg', kind: 'wc-senior', compact: '/logos/teams/1113-64.webp' },
-  1118: { src: '/logos/teams/1118.svg', kind: 'wc-senior', compact: '/logos/teams/1118-64.webp' },
-  1501: { src: '/logos/teams/1501.svg', kind: 'wc-senior' },
-  1504: { src: '/logos/teams/1504.svg', kind: 'wc-senior', compact: '/logos/teams/1504-64.webp' },
-  1508: { src: '/logos/teams/1508.svg', kind: 'wc-senior', compact: '/logos/teams/1508-64.webp' },
-  1531: { src: '/logos/teams/1531.svg', kind: 'wc-senior' },
-  1532: { src: '/logos/teams/1532.svg', kind: 'wc-senior' },
-  1533: { src: '/logos/teams/1533.svg', kind: 'wc-senior' },
-  1548: { src: '/logos/teams/1548.svg', kind: 'wc-senior' },
-  1567: { src: '/logos/teams/1567.svg', kind: 'wc-senior', compact: '/logos/teams/1567-64.webp' },
-  1568: { src: '/logos/teams/1568.svg', kind: 'wc-senior' },
-  1569: { src: '/logos/teams/1569.svg', kind: 'wc-senior', compact: '/logos/teams/1569-64.webp' },
-  2380: { src: '/logos/teams/2380.svg', kind: 'wc-senior' },
-  2382: { src: '/logos/teams/2382.svg', kind: 'wc-senior' },
-  2384: { src: '/logos/teams/2384.svg', kind: 'wc-senior' },
-  2386: { src: '/logos/teams/2386.svg', kind: 'wc-senior', compact: '/logos/teams/2386-64.webp' },
-  3458: { src: '/logos/teams/3458.svg', kind: 'fallback' },
-  4673: { src: '/logos/teams/4673.svg', kind: 'wc-senior' },
-  5529: { src: '/logos/teams/5529.svg', kind: 'wc-senior' },
-  5530: { src: '/logos/teams/5530.svg', kind: 'wc-senior' },
-  10179: {
-    src: '/logos/teams/morocco.svg',
-    kind: 'morocco',
-    compact: '/logos/teams/morocco-64.webp',
-  },
-  11039: {
-    src: '/logos/teams/morocco.svg',
-    kind: 'morocco',
-    compact: '/logos/teams/morocco-64.webp',
-  },
-  12427: { src: '/logos/teams/12427.svg', kind: 'fallback', compact: '/logos/teams/12427-64.webp' },
-  14461: {
-    src: '/logos/teams/morocco.svg',
-    kind: 'morocco',
-    compact: '/logos/teams/morocco-64.webp',
-  },
-  15562: { src: '/logos/teams/15562.svg', kind: 'fallback', compact: '/logos/teams/15562-64.webp' },
-  18753: { src: '/logos/teams/18753.svg', kind: 'fallback', compact: '/logos/teams/18753-64.webp' },
-  19072: {
-    src: '/logos/teams/morocco.svg',
-    kind: 'morocco',
-    compact: '/logos/teams/morocco-64.webp',
-  },
-  20529: {
-    src: '/logos/teams/morocco.svg',
-    kind: 'morocco',
-    compact: '/logos/teams/morocco-64.webp',
-  },
-  21302: {
-    src: '/logos/teams/morocco.svg',
-    kind: 'morocco',
-    compact: '/logos/teams/morocco-64.webp',
-  },
+  3458: { src: '/logos/teams/3458.svg' },
+  12427: { src: '/logos/teams/12427.svg', compact: '/logos/teams/12427-64.webp' },
+  15562: { src: '/logos/teams/15562.svg', compact: '/logos/teams/15562-64.webp' },
+  18753: { src: '/logos/teams/18753.svg', compact: '/logos/teams/18753-64.webp' },
 };
 
-/** Same-origin curated crest/competition artwork under /public. */
-export function isCuratedLogoSrc(url: string | null | undefined): boolean {
-  if (!url) return false;
-  return url.startsWith('/logos/') || url.startsWith('/competitions/');
+// Source details and identity checks are in docs/reviews/crest-quality-audit.md.
+const VERIFIED_CLUB_CRESTS = new Set([
+  33, 34, 35, 36, 40, 42, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 55, 57, 63, 64, 65, 66, 74, 77,
+  79, 81, 83, 84, 85, 94, 96, 97, 108, 111, 112, 114, 121, 124, 127, 157, 160, 162, 163, 165, 168,
+  169, 170, 172, 173, 174, 175, 182, 185, 186, 194, 197, 201, 209, 211, 212, 217, 227, 247, 249,
+  250, 251, 252, 256, 257, 275, 276, 319, 321, 325, 337, 338, 339, 352, 354, 356, 366, 386, 387,
+  388, 394, 398, 410, 415, 435, 451, 487, 488, 489, 490, 492, 494, 495, 497, 499, 500, 502, 503,
+  504, 505, 512, 517, 520, 523, 529, 530, 532, 533, 534, 535, 537, 539, 540, 541, 542, 543, 544,
+  545, 547, 548, 549, 552, 556, 564, 566, 572, 575, 582, 583, 586, 598, 602, 604, 606, 607, 609,
+  610, 611, 614, 617, 619, 632, 634, 637, 645, 646, 649, 650, 652, 656, 657, 661, 667, 669, 677,
+  685, 692, 694, 697, 700, 702, 705, 708, 713, 715, 717, 718, 719, 722, 723, 724, 726, 727, 728,
+  731, 746, 747, 759, 781, 797, 798, 799, 801, 853, 861, 867, 904, 905, 906, 907, 909, 910, 911,
+  914, 915, 918, 931, 962, 964, 971, 973, 974, 976, 977, 980, 983, 984, 986, 988, 989, 990, 991,
+  992, 996, 998, 1001, 1004, 1005, 1009, 1011, 1012, 1030, 1031, 1036, 1037, 1039, 1040, 1041, 1044,
+  1046, 1120, 1122, 1163, 1164, 1165, 1191, 1298, 1333, 1334, 1336, 1338, 1339, 1342, 1344, 1345,
+  1346, 1347, 1351, 1353, 1356, 1362, 1364, 1368, 1369, 1373, 1374, 1375, 1376, 1426, 1572, 1574,
+  1575, 1577, 1579, 1595, 1605, 1612, 1615, 1660, 1818, 1819, 1820, 1821, 1822, 1823, 1824, 1830,
+  1832, 1834, 1836, 1839, 1840, 1841, 1842, 2036, 2149, 2170, 2184, 2191, 2194, 2249, 2250, 2260,
+  2262, 2266, 2276, 2280, 2282, 2292, 2467, 2537, 2599, 2643, 2691, 2699, 2700, 2746, 2865, 2869,
+  2870, 2871, 2872, 2873, 2874, 2875, 2877, 2879, 2928, 2929, 2930, 2931, 2932, 2933, 2934, 2936,
+  2938, 2939, 2940, 2944, 2956, 2977, 2992, 3403, 3453, 3454, 3484, 3491, 3499, 3528, 3554, 3589,
+  3603, 3683, 3713, 3854, 3858, 3870, 3872, 3874, 3998, 4135, 4165, 4220, 4331, 4346, 4348, 4358,
+  4359, 4360, 4374, 4501, 4563, 4626, 4633, 4665, 4677, 4678, 4679, 4682, 4684, 4685, 4686, 4687,
+  4689, 4690, 4691, 4692, 4694, 4695, 4696, 4699, 4700, 4701, 4702, 4704, 4707, 4708, 4709, 4711,
+  4905, 4907, 5171, 5175, 5185, 5191, 5192, 5251, 5254, 5259, 5262, 5273, 5274, 5279, 5280, 5281,
+  5308, 5354, 5370, 5504, 6253, 6343, 6411, 6432, 7214, 7216, 7224, 7236, 7248, 7250, 7257, 7265,
+  7266, 7411, 7520, 7612, 7616, 7619, 7622, 7628, 7644, 7645, 7656, 7668, 7671, 7675, 7676, 7678,
+  7680, 7692, 7693, 7695, 7700, 7706, 7707, 7708, 7711, 7714, 7715, 7717, 7720, 7721, 7723, 7726,
+  7727, 7728, 7730, 7732, 7735, 7737, 7738, 7740, 7742, 7743, 7745, 7746, 7752, 7754, 7756, 7758,
+  7761, 7808, 8146, 8147, 8149, 8157, 8650, 8654, 8655, 8656, 8657, 8658, 8660, 8663, 8664, 8672,
+  8681, 8685, 8690, 8708, 8737, 8760, 8783, 8785, 8812, 8822, 8846, 8870, 8884, 8885, 8899, 8904,
+  8950, 8953, 8955, 8986, 9004, 9009, 9010, 9380, 9381, 9385, 9387, 9388, 9406, 9407, 9408, 9418,
+  9568, 9580, 9586, 9593, 9605, 9617, 9675, 9686, 9692, 9714, 9742, 9756, 9770, 9791, 9811, 9823,
+  9827, 10124, 10368, 10509, 10511, 10513, 10534, 10625, 10752, 10777, 10780, 11936, 12255, 12360,
+  13358, 13819, 13822, 14281, 14411, 14651, 14806, 14864, 15537, 15736, 15847, 16431, 16994, 17161,
+  17993, 18284, 20022, 20034, 20277, 20406, 21712, 22218, 22569, 24757, 26738,
+]);
+
+const PROVIDER_TEAM_CREST = /^https:\/\/media\.api-sports\.io\/football\/teams\/(\d+)\.png$/;
+
+export function providerTeamId(logoUrl: string | null | undefined): number | undefined {
+  const match = logoUrl?.match(PROVIDER_TEAM_CREST);
+  return match ? Number(match[1]) : undefined;
 }
 
 /** The custom crest for a team if one exists, otherwise the provided DB logo url. */
@@ -115,6 +67,8 @@ export function resolveTeamLogo(
   if (teamId != null && TEAM_LOGO_OVERRIDES[teamId]) {
     return TEAM_LOGO_OVERRIDES[teamId].src;
   }
+  const clubId = teamId ?? providerTeamId(dbLogoUrl);
+  if (clubId != null && VERIFIED_CLUB_CRESTS.has(clubId)) return `/logos/teams/${clubId}.svg`;
   return usableLogoUrl(dbLogoUrl, logoStatus);
 }
 

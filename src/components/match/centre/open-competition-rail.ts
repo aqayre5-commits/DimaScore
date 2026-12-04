@@ -1,4 +1,4 @@
-import { resolveCompetitionRailLogo } from '@/lib/constants/competition-logos';
+import { resolveCompetitionRailLogos } from '@/lib/constants/competition-logos';
 import {
   ALL_ENTRIES,
   buildCompetitionHref,
@@ -13,6 +13,7 @@ export interface RailEntry {
   label: string;
   href: string;
   logo: string | null;
+  darkLogo?: string;
   searchTerms: string[];
 }
 
@@ -154,7 +155,7 @@ export function buildOpenRailGroups(
           id: competitionId,
           label,
           href: buildCompetitionHref(entry, locale),
-          logo: resolveCompetitionRailLogo(competitionId, mark?.logo ?? null, mark?.status),
+          ...resolveCompetitionRailLogos(competitionId, mark?.logo ?? null, mark?.status),
           searchTerms: [combinedTerms],
         },
       ];

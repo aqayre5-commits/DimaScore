@@ -113,6 +113,23 @@
   margin-inline-end: 0.35em;
 }
 
+.pl[data-premier-league] .pl-identity .byline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pl-country-flag {
+  inline-size: var(--coming-crest);
+  block-size: var(--coming-crest);
+  flex: none;
+  object-fit: contain;
+}
+
+.pl-home-cards .pl-country-flag {
+  --coming-crest: var(--ds-featured-upcoming-crest);
+}
+
 .edition-menu {
   position: relative;
   flex: none;

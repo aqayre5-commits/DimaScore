@@ -508,7 +508,9 @@ export function TeamHub({
               className="cup-mark"
               src={r.team?.logoUrl}
               status={r.team?.logoStatus}
-              isNational={national}
+              teamId={r.teamId}
+              isNational={r.team?.isNational ?? national}
+              countryCode={r.team?.countryCode}
               name={r.team?.name}
               code={r.team?.code}
               size={21}

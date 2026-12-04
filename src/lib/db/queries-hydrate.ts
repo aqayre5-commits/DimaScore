@@ -9,6 +9,7 @@ import * as schema from './schema';
 import type { FixtureWithTeams } from './queries';
 import { usableLogoUrl, type LogoStatus } from '@/lib/logos/status';
 import { resolveTeamLogo } from '@/lib/constants/team-logos';
+import { countryFlagSrc, nationalFlagCountry } from '@/lib/logos/flag-src';
 
 export type TeamSnapshot = {
   id: number;
@@ -115,8 +116,12 @@ export async function getTeamsMap(
 
   const map = new Map<number, TeamSnapshot>();
   for (const t of teams) {
-    const own = resolveTeamLogo(t.id, t.logoUrl, t.logoStatus);
-    const par = usableLogoUrl(t.parentLogoUrl, t.parentLogoStatus);
+    const nationalCountry = nationalFlagCountry(t.id, t.isNational, t.countryCode);
+    const useFlag = t.isNational || !!nationalCountry;
+    const own = useFlag
+      ? countryFlagSrc(nationalCountry)
+      : resolveTeamLogo(t.id, t.logoUrl, t.logoStatus);
+    const par = useFlag ? null : usableLogoUrl(t.parentLogoUrl, t.parentLogoStatus);
     const logoUrl = own ?? par;
     const logoStatus: LogoStatus | null = own
       ? 'ok'
@@ -129,7 +134,7 @@ export async function getTeamsMap(
       name: t.name,
       shortName: t.shortName,
       code: t.code,
-      countryCode: t.countryCode,
+      countryCode: nationalCountry ?? t.countryCode,
       logoUrl,
       logoStatus: logoUrl
         ? logoStatus === 'missing' || logoStatus === 'placeholder'

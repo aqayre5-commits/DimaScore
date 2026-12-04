@@ -110,6 +110,13 @@ describe('shared competition rail data', () => {
       expect(search('UWCL').map(({ id }) => id)).toEqual([525]);
       expect(search('Algerie').map(({ id }) => id)).toEqual([186]);
       expect(search('WAFCON').map(({ id }) => id)).toEqual([922]);
+      expect(search('CAF Confederation Cup')).toMatchObject([
+        {
+          id: 20,
+          logo: '/competitions/rail/20-light.png',
+          darkLogo: '/competitions/rail/20-dark.png',
+        },
+      ]);
       if (locale === 'en') expect(search('WAFCON')[0].href).toBe('/en/competition/caf/wafcon-2024');
     },
   );

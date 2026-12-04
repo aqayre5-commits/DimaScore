@@ -1,6 +1,6 @@
-import Image from 'next/image';
 import Link from 'next/link';
 import type { Locale } from '@/lib/i18n/config';
+import { Flag } from '@/components/shared/Flag';
 import { LocalTime } from '@/components/shared/LocalTime';
 import type { WorldCupResult } from '@/lib/db/queries/team-world-cup';
 import { matchHref } from '@/lib/seo/match-slug';
@@ -81,29 +81,13 @@ export function WorldCupHistoryCard({
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5 text-sm">
-                    {r.home.logoUrl && (
-                      <Image
-                        src={r.home.logoUrl}
-                        alt=""
-                        width={16}
-                        height={16}
-                        className="size-4 shrink-0 object-contain"
-                      />
-                    )}
+                    <Flag countryCode={r.home.countryCode} isNational name={r.home.name} />
                     <span className="truncate text-text-primary">{name(r.home.name)}</span>
                     <span className="shrink-0 font-bold tabular-nums text-text-primary">
                       {r.home.score ?? '-'}–{r.away.score ?? '-'}
                     </span>
                     <span className="truncate text-text-primary">{name(r.away.name)}</span>
-                    {r.away.logoUrl && (
-                      <Image
-                        src={r.away.logoUrl}
-                        alt=""
-                        width={16}
-                        height={16}
-                        className="size-4 shrink-0 object-contain"
-                      />
-                    )}
+                    <Flag countryCode={r.away.countryCode} isNational name={r.away.name} />
                     {isPen && (
                       <span className="shrink-0 text-[11px] text-text-tertiary">
                         {penaltySuffix(r.home.pen!, r.away.pen!, locale)}

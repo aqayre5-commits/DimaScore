@@ -40,6 +40,14 @@ const premier = {
   logo: null,
   searchTerms: [],
 };
+const confederationCup = {
+  id: 20,
+  label: 'CAF Confederation Cup',
+  href: '/en/competition/caf/caf-confederation-cup',
+  logo: '/competitions/rail/20-light.png',
+  darkLogo: '/competitions/rail/20-dark.png',
+  searchTerms: [],
+};
 const props: CompetitionRailProps = {
   countriesHref: '/en/countries',
   groups: [
@@ -47,7 +55,7 @@ const props: CompetitionRailProps = {
     { id: 'cups', entries: [throneCup] },
   ],
   openGroups: [
-    { id: 'popular', entries: [botola, premier, throneCup] },
+    { id: 'popular', entries: [botola, premier, throneCup, confederationCup] },
     { id: 'tournaments', entries: [] },
     { id: 'qualifiers', entries: [] },
     { id: 'womensClubs', entries: [] },
@@ -79,9 +87,15 @@ describe('shared competition rail navigation', () => {
     const positions = ordered.map((label) => rail.indexOf(label));
     expect(positions).not.toContain(-1);
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
-    for (const entry of [botola, premier, throneCup]) {
+    for (const entry of [botola, premier, throneCup, confederationCup]) {
       expect(rail.split('href="' + entry.href + '"')).toHaveLength(2);
     }
+    expect(rail).toMatch(
+      /class="competition-rail-mark competition-rail-mark--light"[^>]*src="\/competitions\/rail\/20-light\.png"[^>]*width="22"[^>]*height="22"/,
+    );
+    expect(rail).toMatch(
+      /class="competition-rail-mark competition-rail-mark--dark"[^>]*src="\/competitions\/rail\/20-dark\.png"[^>]*width="22"[^>]*height="22"/,
+    );
     expect(rail).toMatch(
       /<a[^>]*aria-current="location"[^>]*href="\/en\/competition\/england\/premier-league"/,
     );

@@ -1,18 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { neon } from '@neondatabase/serverless';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { flagImageSrc } from '@/lib/logos/flag-src';
 
 /**
- * Phase 16 · Task B (#6) — regression guard for national-team flags.
- *
- * National teams render their flag from `media.api-sports.io/flags/{country_code}.svg` via
- * getNationalFlagUrl, which does NOT check that the file exists — a national team with a null or
- * bad country_code therefore renders a broken image. This integration test (opt-in, needs DB +
- * network) asserts two things:
- *   1. The home nations, Kosovo and Palestine keep their exact country_code (the codes that are
- *      easy to null or mangle: GB-ENG / GB-SCT / GB-WLS / GB-NIR / XK / PS).
- *   2. Every distinct country_code used by a national team resolves to a 200 flag on the CDN.
- *
- * Run: pnpm test:integration
+ * Check the rendered flag resolution against national teams in the database.
+ * Run with a database connection and network access.
  */
 const sql = neon(process.env.DATABASE_URL!);
 const q = (s: string, p: unknown[] = []) =>
@@ -27,9 +21,10 @@ const EXPECTED: Record<string, string> = {
   Palestine: 'PS',
 };
 
-async function flagOk(ccLower: string): Promise<boolean> {
+async function flagOk(src: string): Promise<boolean> {
+  if (src.startsWith('/')) return existsSync(resolve(process.cwd(), 'public', src.slice(1)));
   try {
-    const res = await fetch(`https://media.api-sports.io/flags/${ccLower}.svg`, { method: 'HEAD' });
+    const res = await fetch(src, { method: 'HEAD' });
     return res.status === 200;
   } catch {
     return false;
@@ -49,24 +44,28 @@ describe('national-team flags (integration)', () => {
     }
   });
 
-  it('every national-team country_code resolves to a 200 flag on the CDN', async () => {
-    const rows = await q(
-      `SELECT DISTINCT country_code AS cc FROM teams WHERE is_national = true AND country_code IS NOT NULL`,
-    );
-    const codes = rows.map((r) => String(r.cc));
-    const results = await Promise.all(
-      codes.map(async (cc) => ({ cc, ok: await flagOk(cc.toLowerCase()) })),
-    );
-    const broken = results.filter((r) => !r.ok).map((r) => r.cc);
-    expect(broken, `country codes with no flag SVG: ${broken.join(', ')}`).toEqual([]);
-  }, 60_000);
+  it('every national team resolves to an available flag', async () => {
+    const rows = await q(`SELECT id, country_code AS cc FROM teams WHERE is_national = true`);
+    const files = new Set<string>();
+    const missing: number[] = [];
+    for (const row of rows) {
+      const teamId = Number(row.id);
+      const countryCode = row.cc == null ? null : String(row.cc);
+      const src = flagImageSrc({ teamId, countryCode, isNational: true });
+      if (src) files.add(src);
+      else missing.push(teamId);
+    }
+    expect(missing, 'national teams without a resolved flag').toEqual([]);
 
-  it('national teams without a country_code would render no flag (visibility check)', async () => {
-    const [row] = await q(
-      `SELECT count(*)::int AS n FROM teams WHERE is_national = true AND country_code IS NULL`,
-    );
-    expect(Number(row.n), 'national teams missing country_code (fall back to logo/initials)').toBe(
-      0,
-    );
-  });
+    const broken: string[] = [];
+    const sources = [...files];
+    for (let offset = 0; offset < sources.length; offset += 8) {
+      await Promise.all(
+        sources.slice(offset, offset + 8).map(async (src) => {
+          if (!(await flagOk(src))) broken.push(src);
+        }),
+      );
+    }
+    expect(broken, 'unavailable flag images').toEqual([]);
+  }, 60_000);
 });

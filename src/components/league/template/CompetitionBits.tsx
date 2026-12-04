@@ -20,6 +20,7 @@ import { LocalTime } from '@/components/shared/LocalTime';
 import { FeaturedMatchNotice } from '@/components/home/FeaturedMatchNotice';
 import { localizeRound } from '@/lib/i18n/feed-labels';
 import { SINGLE_YEAR_EDITION_IDS, editionYearLabel } from '@/lib/competitions/group-stage';
+import { PREMIER_LEAGUE_ID } from '@/lib/competitions/premier-league-featured';
 import { formatSeason } from '@/lib/utils/date';
 import type { FixtureWithTeams, StandingRow } from '@/lib/db/queries';
 import type { TopPlayerRow, TopCardRow } from '@/lib/db/queries/league';
@@ -199,7 +200,18 @@ export function CompetitionIdentity({
         <h1>{name}</h1>
         {countryName && (
           <p className="byline">
-            {countryFlag ? <span className="flag">{countryFlag}</span> : null}
+            {competitionId === PREMIER_LEAGUE_ID ? (
+              // eslint-disable-next-line @next/next/no-img-element -- small same-origin SVG
+              <img
+                className="pl-country-flag"
+                src="/flags/gb-eng.svg"
+                alt=""
+                width={28}
+                height={28}
+              />
+            ) : (
+              countryFlag && <span className="flag">{countryFlag}</span>
+            )}
             {countryName}
           </p>
         )}

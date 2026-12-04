@@ -6,6 +6,7 @@ import { escapeLikePattern } from '@/lib/utils/sql';
 import { resolveCompetitionLogo } from '@/lib/constants/competition-logos';
 import { usableLogoUrl } from '@/lib/logos/status';
 import { resolveTeamLogo } from '@/lib/constants/team-logos';
+import { flagImageSrc, nationalFlagCountry } from '@/lib/logos/flag-src';
 import { TEAM_IDS } from '@/lib/constants/canonical-ids';
 
 // ── Types ──
@@ -108,7 +109,8 @@ async function searchTeams(
   return rows.slice(0, limit).map((row) => ({
     type: 'team',
     ...row,
-    logoUrl: resolveTeamLogo(row.id, row.logoUrl, row.logoStatus ?? null),
+    countryCode: nationalFlagCountry(row.id, row.isNational, row.countryCode) ?? row.countryCode,
+    logoUrl: flagImageSrc({ ...row, teamId: row.id }),
   }));
 }
 

@@ -103,14 +103,14 @@ describe('rendered on /ar', () => {
             statusCode: 'PEN',
             home: {
               name: { en: 'Morocco', ar: 'المغرب' },
-              logoUrl: null,
+              countryCode: 'MA',
               slug: 'morocco',
               score: 0,
               pen: 3,
             },
             away: {
               name: { en: 'Spain', ar: 'Spain' },
-              logoUrl: null,
+              countryCode: 'ES',
               slug: 'spain',
               score: 0,
               pen: 0,
@@ -124,6 +124,8 @@ describe('rendered on /ar', () => {
     expect(html).not.toContain(' pen)');
     expect(html).not.toContain('>W<');
     expect(html).toContain('دور الـ16');
+    expect(html).toContain('src="/flags/ma.svg"');
+    expect(html).toContain('src="https://media.api-sports.io/flags/es.svg"');
   });
 
   it('cup overview: Arabic team names, column heads and top-scorer team', () => {

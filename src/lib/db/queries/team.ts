@@ -8,6 +8,7 @@ import type { FixtureWithTeams, StandingRow } from '../queries';
 import { hydrateFixtures, getTeamsMap } from '../queries-hydrate';
 import { resolveCompetitionLogo } from '@/lib/constants/competition-logos';
 import { usableLogoUrl, type LogoStatus } from '@/lib/logos/status';
+import { countryFlagSrc, flagImageSrc, nationalFlagCountry } from '@/lib/logos/flag-src';
 import { resolveTeamLogo } from '@/lib/constants/team-logos';
 import { parseTrailingId } from '@/lib/seo/entity-slug';
 
@@ -121,20 +122,24 @@ async function getTeamBySlugImpl(
       .then((r) => r[0] ?? null),
   ]);
 
+  const nationalCountry = nationalFlagCountry(team.id, team.isNational, team.countryCode);
+  const useFlag = team.isNational || !!nationalCountry;
+  const ownLogo = useFlag
+    ? countryFlagSrc(nationalCountry)
+    : resolveTeamLogo(team.id, team.logoUrl, team.logoStatus);
+  const parentLogo = useFlag ? null : usableLogoUrl(team.parentLogoUrl, team.parentLogoStatus);
   return {
     id: team.id,
     slug: team.slug,
     name: team.name,
     shortName: team.shortName,
     code: team.code,
-    countryCode: team.countryCode,
+    countryCode: nationalCountry ?? team.countryCode,
     founded: team.founded,
-    logoUrl:
-      resolveTeamLogo(team.id, team.logoUrl, team.logoStatus) ??
-      usableLogoUrl(team.parentLogoUrl, team.parentLogoStatus),
-    logoStatus: resolveTeamLogo(team.id, team.logoUrl, team.logoStatus)
+    logoUrl: ownLogo ?? parentLogo,
+    logoStatus: ownLogo
       ? 'ok'
-      : usableLogoUrl(team.parentLogoUrl, team.parentLogoStatus)
+      : parentLogo
         ? (team.parentLogoStatus ?? 'ok')
         : (team.logoStatus ?? 'missing'),
     primaryColor: team.primaryColor ?? null,
@@ -467,7 +472,10 @@ function mapScorerRows(
     name: string | null;
     photo: string | null;
     photo_status: string | null;
+    team_id: string | number | null;
     team_name: string | null;
+    team_country_code: string | null;
+    team_is_national: boolean | null;
     team_logo: string | null;
     team_logo_status: string | null;
     value: string;
@@ -481,10 +489,13 @@ function mapScorerRows(
       (r.photo_status as import('@/lib/logos/status').LogoStatus | null) ?? null,
     ),
     teamName: r.team_name,
-    teamLogo: usableLogoUrl(
-      r.team_logo,
-      (r.team_logo_status as import('@/lib/logos/status').LogoStatus | null) ?? null,
-    ),
+    teamLogo: flagImageSrc({
+      teamId: r.team_id == null ? null : Number(r.team_id),
+      countryCode: r.team_country_code,
+      isNational: r.team_is_national,
+      logoUrl: r.team_logo,
+      logoStatus: r.team_logo_status as LogoStatus | null,
+    }),
     value: Number(r.value),
   }));
 }
@@ -555,6 +566,8 @@ export async function getTeamTournamentScorers(
   const scorerRows = await db.execute(
     sql`SELECT p.id AS player_id, p.photo_url AS photo, p.photo_status,
                COALESCE(p.name->>${locale}, p.name->>'en') AS name,
+               t.id AS team_id, t.is_national AS team_is_national,
+               COALESCE(t.country_code, tp.country_code) AS team_country_code,
                COALESCE(t.name->>${locale}, t.name->>'en') AS team_name,
                COALESCE(t.logo_url, tp.logo_url) AS team_logo,
                COALESCE(t.logo_status, tp.logo_status) AS team_logo_status,
@@ -567,13 +580,15 @@ export async function getTeamTournamentScorers(
         WHERE f.competition_id = ${compId} AND f.season_year = ${season} AND e.team_id = ${teamId}
           AND e.type = 'Goal' AND e.detail IN ('Normal Goal', 'Penalty')
           AND e.comments IS DISTINCT FROM 'Penalty Shootout'
-        GROUP BY p.id, t.id, tp.logo_url, tp.logo_status
+        GROUP BY p.id, t.id, tp.country_code, tp.logo_url, tp.logo_status
         ORDER BY value DESC, p.slug
         LIMIT ${limit}`,
   );
   const assistRows = await db.execute(
     sql`SELECT p.id AS player_id, p.photo_url AS photo, p.photo_status,
                COALESCE(p.name->>${locale}, p.name->>'en') AS name,
+               t.id AS team_id, t.is_national AS team_is_national,
+               COALESCE(t.country_code, tp.country_code) AS team_country_code,
                COALESCE(t.name->>${locale}, t.name->>'en') AS team_name,
                COALESCE(t.logo_url, tp.logo_url) AS team_logo,
                COALESCE(t.logo_status, tp.logo_status) AS team_logo_status,
@@ -587,7 +602,7 @@ export async function getTeamTournamentScorers(
           AND e.type = 'Goal' AND e.detail IN ('Normal Goal', 'Penalty')
           AND e.comments IS DISTINCT FROM 'Penalty Shootout'
           AND e.assist_player_id IS NOT NULL
-        GROUP BY p.id, t.id, tp.logo_url, tp.logo_status
+        GROUP BY p.id, t.id, tp.country_code, tp.logo_url, tp.logo_status
         ORDER BY value DESC, p.slug
         LIMIT ${limit}`,
   );

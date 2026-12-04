@@ -149,6 +149,11 @@
   object-fit: contain;
 }
 
+html[data-theme='light'] .competition-rail-mark--dark,
+html:not([data-theme='light']) .competition-rail-mark--light {
+  display: none;
+}
+
 .competition-rail-icon {
   inline-size: 16px;
   block-size: 16px;

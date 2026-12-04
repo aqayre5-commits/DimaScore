@@ -20,6 +20,13 @@ const RAIL_VECTOR_LOGOS = new Set([
   200, 39, 140, 307, 12, 2, 186, 233, 202, 61, 78, 135, 201, 203, 45, 143, 3, 848, 15, 4, 9, 5, 525,
 ]);
 
+const RAIL_THEMED_LOGOS: Partial<Record<number, { logo: string; darkLogo: string }>> = {
+  20: {
+    logo: '/competitions/rail/20-light.png',
+    darkLogo: '/competitions/rail/20-dark.png',
+  },
+};
+
 /** The custom logo for a competition if one exists, otherwise the provided DB logo url. */
 export function resolveCompetitionLogo(
   competitionId: number | null | undefined,
@@ -33,13 +40,16 @@ export function resolveCompetitionLogo(
 }
 
 /** The compact rails may favor the crest over a horizontal wordmark. */
-export function resolveCompetitionRailLogo(
+export function resolveCompetitionRailLogos(
   competitionId: number,
   dbLogoUrl: string | null,
   logoStatus?: LogoStatus | null,
-): string | null {
-  if (RAIL_VECTOR_LOGOS.has(competitionId)) return `/competitions/rail/${competitionId}.svg`;
-  return resolveCompetitionLogo(competitionId, dbLogoUrl, logoStatus);
+): { logo: string | null; darkLogo?: string } {
+  const themed = RAIL_THEMED_LOGOS[competitionId];
+  if (themed) return themed;
+  if (RAIL_VECTOR_LOGOS.has(competitionId))
+    return { logo: `/competitions/rail/${competitionId}.svg` };
+  return { logo: resolveCompetitionLogo(competitionId, dbLogoUrl, logoStatus) };
 }
 
 /**

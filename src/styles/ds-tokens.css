@@ -102,6 +102,7 @@ html {
   --rail-crest: 32px;
   --list-crest: 38px;
   --coming-crest: 28px;
+  --ds-featured-upcoming-crest: clamp(21px, 1.9vw, 28px);
   --hero-crest: clamp(72px, 7.4vw, 112px);
   --event-crest: 36px;
   --icon: 22px;

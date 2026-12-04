@@ -667,7 +667,7 @@
 }
 
 .mc :is(.ds-home .soon, .pl-page.pl-home-cards .pl-coming) .sooncard.sooncard-home {
-  --coming-crest: clamp(21px, 1.9vw, 28px);
+  --coming-crest: var(--ds-featured-upcoming-crest);
   display: grid;
   align-content: center;
   min-inline-size: 0;

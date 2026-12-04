@@ -1,7 +1,6 @@
 import { cn } from '@/lib/utils';
-import { flagImageSrc } from '@/lib/logos/flag-src';
+import { flagImageSrc, isCountryFlagSrc } from '@/lib/logos/flag-src';
 import type { LogoStatus } from '@/lib/logos/status';
-import { resolveTeamLogo } from '@/lib/constants/team-logos';
 import { TeamMark } from './TeamMark';
 
 export interface FlagProps {
@@ -31,10 +30,8 @@ export interface FlagProps {
 export { flagImageSrc };
 
 /**
- * Unified team/country flag. National teams and bare country codes render the api-sports
- * country flag (`flags/{cc}.svg`, all 640×480 = 4:3) in a 4:3 box; clubs render their square
- * crest; otherwise the inline fallback shield. Competition/league logos are NOT flags — use
- * `CompetitionLogo` / `TeamMark variant="competition"` for those.
+ * National teams and bare country codes render a flag in a 4:3 box.
+ * Clubs render a square crest or an inline fallback if artwork is missing.
  */
 export function Flag({
   countryCode,
@@ -52,22 +49,22 @@ export function Flag({
   alt = '',
   className,
 }: FlagProps) {
-  const resolved = resolveTeamLogo(teamId, logoUrl ?? null, logoStatus);
   const crestReady = flagImageSrc({
+    teamId,
     countryCode,
-    logoUrl: resolved,
+    logoUrl,
     isNational,
-    logoStatus: resolved ? 'ok' : logoStatus,
+    logoStatus,
   });
-  const asFlag = !!crestReady && /media\.api-sports\.io\/flags\//.test(crestReady);
+  const asFlag = isCountryFlagSrc(crestReady);
   const width = size;
   const height = asFlag ? Math.round((size * 3) / 4) : size;
 
   return (
     <span style={{ width, height, display: 'inline-flex' }} className={cn('shrink-0', className)}>
       <TeamMark
-        src={resolved}
-        status={resolved ? 'ok' : logoStatus}
+        src={logoUrl}
+        status={logoStatus}
         teamId={teamId}
         countryCode={countryCode}
         isNational={isNational}

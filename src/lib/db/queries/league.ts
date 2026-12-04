@@ -8,7 +8,7 @@ import { LIVE_CODES_ARRAY, FINISHED_CODES_ARRAY } from '@/lib/match-status';
 import { selectDefaultRound } from '@/lib/competitions/select-default-round';
 import { allowedSeasons } from '@/lib/competitions/allowed-seasons';
 import { usableLogoUrl, type LogoStatus } from '@/lib/logos/status';
-import { resolveTeamLogo } from '@/lib/constants/team-logos';
+import { flagImageSrc } from '@/lib/logos/flag-src';
 
 // ── Types ──
 
@@ -446,7 +446,13 @@ export async function getTopScorersForLeague(
         locale,
         (s.teamName as string) ?? '',
       ),
-      teamLogo: resolveTeamLogo(r.teamId, r.teamLogoUrl, r.teamLogoStatus),
+      teamLogo: flagImageSrc({
+        teamId: r.teamId,
+        countryCode: r.teamCountryCode,
+        isNational: r.teamIsNational,
+        logoUrl: r.teamLogoUrl,
+        logoStatus: r.teamLogoStatus,
+      }),
       goals: Number(s.goals) || 0,
       assists: Number(s.assists) || 0,
     };
@@ -513,7 +519,13 @@ export async function getTopAssistsForLeague(
         locale,
         (s.teamName as string) ?? '',
       ),
-      teamLogo: resolveTeamLogo(r.teamId, r.teamLogoUrl, r.teamLogoStatus),
+      teamLogo: flagImageSrc({
+        teamId: r.teamId,
+        countryCode: r.teamCountryCode,
+        isNational: r.teamIsNational,
+        logoUrl: r.teamLogoUrl,
+        logoStatus: r.teamLogoStatus,
+      }),
       goals: Number(s.goals) || 0,
       assists: Number(s.assists) || 0,
     };
@@ -543,6 +555,8 @@ export async function getEditionTopScorers(
            p.photo_url AS player_photo,
            p.photo_status AS player_photo_status,
            t.id AS team_id,
+           t.is_national AS team_is_national,
+           COALESCE(t.country_code, tp.country_code) AS team_country_code,
            COALESCE(t.name->>${locale}, t.name->>'en') AS team_name,
            COALESCE(t.logo_url, tp.logo_url) AS team_logo,
            COALESCE(t.logo_status, tp.logo_status) AS team_logo_status,
@@ -557,7 +571,7 @@ export async function getEditionTopScorers(
       AND e.type = 'Goal'
       AND e.detail IN ('Normal Goal', 'Penalty')
       AND e.comments IS DISTINCT FROM 'Penalty Shootout'
-    GROUP BY p.id, t.id, tp.logo_url, tp.logo_status
+    GROUP BY p.id, t.id, tp.country_code, tp.logo_url, tp.logo_status
     ORDER BY goals DESC, p.slug
     LIMIT ${limit}
   `);
@@ -570,11 +584,13 @@ export async function getEditionTopScorers(
       (r.player_photo_status as import('@/lib/logos/status').LogoStatus | null) ?? null,
     ),
     teamName: (r.team_name as string) ?? '',
-    teamLogo: resolveTeamLogo(
-      r.team_id != null ? Number(r.team_id) : null,
-      (r.team_logo as string) ?? null,
-      (r.team_logo_status as import('@/lib/logos/status').LogoStatus | null) ?? null,
-    ),
+    teamLogo: flagImageSrc({
+      teamId: r.team_id != null ? Number(r.team_id) : null,
+      countryCode: r.team_country_code as string | null,
+      isNational: r.team_is_national as boolean | null,
+      logoUrl: r.team_logo as string | null,
+      logoStatus: r.team_logo_status as LogoStatus | null,
+    }),
     goals: Number(r.goals) || 0,
     assists: 0,
   }));
@@ -597,6 +613,8 @@ export async function getEditionTopAssists(
            p.photo_url AS player_photo,
            p.photo_status AS player_photo_status,
            t.id AS team_id,
+           t.is_national AS team_is_national,
+           COALESCE(t.country_code, tp.country_code) AS team_country_code,
            COALESCE(t.name->>${locale}, t.name->>'en') AS team_name,
            COALESCE(t.logo_url, tp.logo_url) AS team_logo,
            COALESCE(t.logo_status, tp.logo_status) AS team_logo_status,
@@ -612,7 +630,7 @@ export async function getEditionTopAssists(
       AND e.detail IN ('Normal Goal', 'Penalty')
       AND e.comments IS DISTINCT FROM 'Penalty Shootout'
       AND e.assist_player_id IS NOT NULL
-    GROUP BY p.id, t.id, tp.logo_url, tp.logo_status
+    GROUP BY p.id, t.id, tp.country_code, tp.logo_url, tp.logo_status
     ORDER BY assists DESC, p.slug
     LIMIT ${limit}
   `);
@@ -625,11 +643,13 @@ export async function getEditionTopAssists(
       (r.player_photo_status as import('@/lib/logos/status').LogoStatus | null) ?? null,
     ),
     teamName: (r.team_name as string) ?? '',
-    teamLogo: resolveTeamLogo(
-      r.team_id != null ? Number(r.team_id) : null,
-      (r.team_logo as string) ?? null,
-      (r.team_logo_status as import('@/lib/logos/status').LogoStatus | null) ?? null,
-    ),
+    teamLogo: flagImageSrc({
+      teamId: r.team_id != null ? Number(r.team_id) : null,
+      countryCode: r.team_country_code as string | null,
+      isNational: r.team_is_national as boolean | null,
+      logoUrl: r.team_logo as string | null,
+      logoStatus: r.team_logo_status as LogoStatus | null,
+    }),
     goals: 0,
     assists: Number(r.assists) || 0,
   }));
@@ -750,7 +770,13 @@ export async function getTopCardsForLeague(
         locale,
         (s.teamName as string) ?? '',
       ),
-      teamLogo: resolveTeamLogo(r.teamId, r.teamLogoUrl, r.teamLogoStatus),
+      teamLogo: flagImageSrc({
+        teamId: r.teamId,
+        countryCode: r.teamCountryCode,
+        isNational: r.teamIsNational,
+        logoUrl: r.teamLogoUrl,
+        logoStatus: r.teamLogoStatus,
+      }),
       yellowCards: Number(s.yellowCards) || 0,
       redCards: Number(s.redCards) || 0,
     };

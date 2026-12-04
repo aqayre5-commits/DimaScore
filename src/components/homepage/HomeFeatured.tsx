@@ -226,7 +226,7 @@ function TagChip({ tag, labels }: { tag: FeatureTag; labels: Props['labels'] }) 
 function TeamCrest({ team }: { team: HomeFixture['homeTeam'] }) {
   // National team → flag; club with a real logo → its logo; otherwise null → initials fallback
   // below. (No teamCrestUrl(id) fallback: it 200s with the grey placeholder for logo-less teams.)
-  const url = team ? (getNationalFlagUrl(team) ?? team.logoUrl ?? null) : null;
+  const url = team ? getNationalFlagUrl(team) : null;
   if (url) {
     return (
       <Image
