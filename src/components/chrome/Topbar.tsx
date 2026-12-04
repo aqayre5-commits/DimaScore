@@ -17,7 +17,7 @@ export function Topbar() {
   const t = useTranslations('topbar');
   const locale = useLocale();
   const pathname = usePathname();
-  const { section, open } = useSiteNavigation();
+  const { section, open, openFlyout, deferFlyoutClose } = useSiteNavigation();
   const DestinationLink = isCountryDirectoryPath(pathname) ? IntentLink : Link;
   const home = pathname === `/${locale}` || pathname === `/${locale}/`;
   const currentSection = navigationSection(pathname);
@@ -49,7 +49,13 @@ export function Topbar() {
               aria-haspopup="dialog"
               aria-expanded={section === item}
               aria-current={!section && item === currentSection ? 'location' : undefined}
-              onClick={(event) => open(item, event.currentTarget)}
+              onPointerEnter={(event) => {
+                if (event.pointerType === 'mouse') openFlyout(item, event.currentTarget, false);
+              }}
+              onPointerLeave={(event) => {
+                if (event.pointerType === 'mouse') deferFlyoutClose();
+              }}
+              onClick={(event) => openFlyout(item, event.currentTarget, true)}
             >
               {t(item)}
             </button>

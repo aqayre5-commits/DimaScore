@@ -201,3 +201,22 @@
     gap: 0;
   }
 }
+
+.ds-topbar .ds-navigation-flyout {
+  --navigation-flyout-size: min(440px, calc(100% - 24px));
+  position: absolute;
+  z-index: 1;
+  inset: auto;
+  inset-block-start: 100%;
+  left: clamp(
+    12px,
+    calc(var(--navigation-anchor) - 220px),
+    calc(100% - var(--navigation-flyout-size) - 12px)
+  );
+  inline-size: var(--navigation-flyout-size);
+  max-block-size: min(68dvh, calc(100dvh - 100px));
+  margin: 0;
+  background-color: var(--surface, var(--bg-surface));
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
+}

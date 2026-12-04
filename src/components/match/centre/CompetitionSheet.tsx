@@ -1,11 +1,15 @@
 'use client';
 
-import { Suspense, use, useEffect, useId, useRef } from 'react';
+import { Suspense, use, useEffect, useId, useRef, type CSSProperties, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslations } from 'next-intl';
 import { X } from 'lucide-react';
 import { NavigationTeamList } from '@/components/chrome/NavigationTeamList';
-import { browserSections, type BrowserSection } from '@/components/chrome/site-navigation';
+import {
+  browserSections,
+  type BrowserSection,
+  type NavigationFlyout,
+} from '@/components/chrome/site-navigation';
 import {
   CompetitionCategoryList,
   CompetitionFavourites,
@@ -16,8 +20,12 @@ import { mcFont } from './font';
 
 interface CompetitionSheetProps {
   section: BrowserSection;
+  flyout: NavigationFlyout | null;
+  panelRef: RefObject<HTMLDialogElement | null>;
   onSectionChange: (section: BrowserSection) => void;
-  onClose: () => void;
+  onClose: (restoreFocus: boolean) => void;
+  onPointerEnter: () => void;
+  onPointerLeave: () => void;
   rail: Promise<CompetitionRailProps>;
 }
 
@@ -36,34 +44,55 @@ function CompetitionBrowseContent({
 
 export function CompetitionSheet({
   section,
+  flyout,
+  panelRef,
   onSectionChange,
   onClose,
+  onPointerEnter,
+  onPointerLeave,
   rail,
 }: CompetitionSheetProps) {
   const t = useTranslations('topbar');
   const tRail = useTranslations('matchCentre.rail');
-  const ref = useRef<HTMLDialogElement>(null);
+  const selectRef = useRef<HTMLSelectElement>(null);
   const titleId = useId();
+  const modal = !flyout;
+  const focusFlyout = flyout?.focus === true;
 
   useEffect(() => {
-    const dialog = ref.current;
-    if (dialog && !dialog.open) dialog.showModal();
-  }, []);
+    if (modal && panelRef.current && !panelRef.current.open) panelRef.current.showModal();
+  }, [modal, panelRef]);
 
   useEffect(() => {
-    if (ref.current) ref.current.scrollTop = 0;
-  }, [section]);
+    if (focusFlyout) selectRef.current?.focus({ preventScroll: true });
+  }, [focusFlyout]);
+
+  useEffect(() => {
+    if (panelRef.current) panelRef.current.scrollTop = 0;
+  }, [panelRef, section]);
+
+  function close() {
+    if (modal) panelRef.current?.close();
+    else onClose(true);
+  }
 
   return createPortal(
     <dialog
-      ref={ref}
-      className={`mc-sheet ds-navigation-sheet ${mcFont.variable}`}
+      ref={panelRef}
+      open={flyout ? true : undefined}
+      data-navigation-flyout={flyout ? '' : undefined}
+      className={`mc-sheet ${flyout ? 'ds-navigation-flyout' : 'ds-navigation-sheet'} ${mcFont.variable}`}
+      style={
+        flyout ? ({ '--navigation-anchor': `${flyout.anchor}px` } as CSSProperties) : undefined
+      }
       aria-labelledby={titleId}
+      onPointerEnter={flyout ? onPointerEnter : undefined}
+      onPointerLeave={flyout ? onPointerLeave : undefined}
       onClose={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (event.target === event.currentTarget) onClose(true);
       }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) event.currentTarget.close();
+        if (modal && event.target === event.currentTarget) event.currentTarget.close();
       }}
     >
       <div className="competition-sheet-header">
@@ -71,6 +100,7 @@ export function CompetitionSheet({
           {t('browse')}
         </h2>
         <select
+          ref={selectRef}
           className="ds-navigation-section"
           aria-label={t('browseSection')}
           value={section}
@@ -85,7 +115,7 @@ export function CompetitionSheet({
             </option>
           ))}
         </select>
-        <button type="button" aria-label={tRail('close')} onClick={() => ref.current?.close()}>
+        <button type="button" aria-label={tRail('close')} onClick={close}>
           <X size={22} aria-hidden="true" />
         </button>
       </div>
@@ -101,7 +131,8 @@ export function CompetitionSheet({
           )
             return;
           if (event.target instanceof Element && event.target.closest('a[href]')) {
-            ref.current?.close();
+            if (modal) panelRef.current?.close();
+            else onClose(false);
           }
         }}
       >
@@ -114,6 +145,6 @@ export function CompetitionSheet({
         )}
       </div>
     </dialog>,
-    document.body,
+    flyout?.host ?? document.body,
   );
 }
