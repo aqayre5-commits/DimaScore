@@ -22,15 +22,11 @@ export function countriesDirectoryPath(locale: Locale): string {
 }
 
 export function countryRankingsPath(locale: Locale): string {
-  return `${countriesDirectoryPath(locale)}/rankings`;
-}
-
-export function nationalTeamsDirectoryPath(locale: Locale): string {
-  return `${countriesDirectoryPath(locale)}/national-teams`;
+  return `${countriesDirectoryPath(locale)}#fifa-rankings`;
 }
 
 export function isCountryDirectoryPath(pathname: string): boolean {
-  return /^\/(?:en|fr|ar)\/(?:countries(?:\/(?:national-teams|rankings))?|edition\/maroc|country\/(?:[a-z]{2}|gb-(?:eng|sct|wls|nir)))\/?$/.test(
+  return /^\/(?:en|fr|ar)\/(?:countries|edition\/maroc|country\/(?:[a-z]{2}|gb-(?:eng|sct|wls|nir)))\/?$/.test(
     pathname,
   );
 }

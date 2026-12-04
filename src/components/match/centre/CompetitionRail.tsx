@@ -17,7 +17,6 @@ import {
   ListOrdered,
   Star,
   Trophy,
-  UsersRound,
 } from 'lucide-react';
 import { IntentLink } from '@/components/shared/IntentLink';
 import { TeamMark } from '@/components/shared/TeamMark';
@@ -62,7 +61,6 @@ export interface RailLabels {
 
 export interface CompetitionRailProps {
   homeHref: string;
-  nationalTeams: { href: string; label: string };
   popularCompetitionIds: number[];
   groups: RailGroup[];
   labels: RailLabels;
@@ -97,12 +95,13 @@ function onDestination(path: string, href: string) {
 }
 
 function EntryLink({ entry, path }: { entry: RailEntry; path: string }) {
+  const pageLink = !entry.href.includes('#');
   return (
     <IntentLink
       className="competition-rail-row"
       href={entry.href}
-      aria-current={path === normalisePath(entry.href) ? 'page' : undefined}
-      data-current={onDestination(path, entry.href) || undefined}
+      aria-current={pageLink && path === normalisePath(entry.href) ? 'page' : undefined}
+      data-current={(pageLink && onDestination(path, entry.href)) || undefined}
     >
       {entry.icon === 'rankings' ? (
         <ChartNoAxesColumnIncreasing className="competition-rail-icon" aria-hidden="true" />
@@ -223,7 +222,6 @@ function RailCategory({
 
 export function CompetitionRail({
   homeHref,
-  nationalTeams,
   popularCompetitionIds,
   groups,
   labels,
@@ -327,17 +325,6 @@ export function CompetitionRail({
                 )}
               </div>
             </details>
-          </li>
-          <li>
-            <IntentLink
-              className="competition-rail-row competition-rail-utility"
-              href={nationalTeams.href}
-              aria-current={pathname === normalisePath(nationalTeams.href) ? 'page' : undefined}
-              data-rail-national-teams
-            >
-              <UsersRound className="competition-rail-icon" aria-hidden="true" />
-              <span>{nationalTeams.label}</span>
-            </IntentLink>
           </li>
         </ul>
 

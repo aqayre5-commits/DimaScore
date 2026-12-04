@@ -6,6 +6,7 @@ import { mcFont } from '@/components/match/centre/font';
 import type { FixtureWithTeams, StandingRow } from '@/lib/db/queries';
 import type { TopPlayerRow, TopCardRow, RoundInfo } from '@/lib/db/queries/league';
 import type { PremierLeagueMatchweek } from '@/lib/db/queries/premier-league-matchweek';
+import type { PremierLeagueCleanSheets } from '@/lib/db/queries/premier-league-clean-sheets';
 import type { Locale } from '@/lib/i18n/config';
 import { localizeRound } from '@/lib/i18n/feed-labels';
 import {
@@ -44,11 +45,7 @@ import {
   mapAssists,
   usePatchedFixtures,
 } from './CompetitionBits';
-import {
-  PremierLeagueRatings,
-  PremierLeagueRecap,
-  PremierLeagueXI,
-} from './PremierLeagueMatchweek';
+import { PremierLeagueRecap, PremierLeagueXI } from './PremierLeagueMatchweek';
 import '../competition-page.css';
 import '../premier-league-matchweek.css';
 import '@/components/home/home-page.css';
@@ -102,6 +99,7 @@ export interface CompetitionPageProps {
   topScorers: TopPlayerRow[];
   topAssists: TopPlayerRow[];
   topCards: TopCardRow[];
+  cleanSheets?: PremierLeagueCleanSheets;
   clubs: {
     id: number;
     slug: string;
@@ -178,6 +176,7 @@ export function CompetitionPage({
   topScorers,
   topAssists,
   topCards,
+  cleanSheets,
   clubs,
   tableCaption,
   todayKey,
@@ -255,7 +254,6 @@ export function CompetitionPage({
   const [filter, setFilter] = useState<FixtureFilter>('all');
   const [round, setRound] = useState(defaultRound);
   const [split, setSplit] = useState<TableSplit>('overall');
-  const [showMatchweekRatings, setShowMatchweekRatings] = useState(false);
 
   const matchweeks = useMemo(
     () =>
@@ -339,14 +337,6 @@ export function CompetitionPage({
   const todayLabel = t('today');
   const isPremierLeague = competitionId === PREMIER_LEAGUE_ID;
   const showProvisionalNote = !isPremierLeague;
-  const matchweekRatings =
-    matchweek && Object.values(matchweek.ratingLeaders).some((leaders) => leaders.length > 0)
-      ? {
-          active: showMatchweekRatings,
-          select: setShowMatchweekRatings,
-          content: <PremierLeagueRatings week={matchweek} locale={locale} />,
-        }
-      : undefined;
   const rail = (
     <UpcomingRail
       fixtures={keyMatches}
@@ -480,21 +470,10 @@ export function CompetitionPage({
               <>
                 <PremierLeagueRecap key={matchweek.roundNumber} week={matchweek} locale={locale} />
                 <PremierLeagueXI
+                  key={`${seasonYear}-xi-${matchweek.roundNumber}`}
                   week={matchweek}
                   fixtures={fixtures}
                   locale={locale}
-                  statsHash={hashes.stats}
-                  onRatings={
-                    matchweekRatings
-                      ? () => {
-                          setShowMatchweekRatings(true);
-                          select('stats');
-                          rootRef.current
-                            ?.querySelector<HTMLButtonElement>('[data-matchweek-ratings-tab]')
-                            ?.focus();
-                        }
-                      : undefined
-                  }
                 />
               </>
             )}
@@ -612,18 +591,17 @@ export function CompetitionPage({
           <div className="pl-mobile-top">{rail}</div>
           <div className="pl-layout">
             <div className="pl-main pl-stats-boards">
-              {!matchweekRatings &&
-              topScorers.length + topAssists.length + topCards.length === 0 ? (
+              {!isPremierLeague && topScorers.length + topAssists.length + topCards.length === 0 ? (
                 <p className="pl-empty">{t('comingSoon')}</p>
               ) : (
                 <StatsBoard
                   scorers={mapScorers(topScorers)}
                   assists={mapAssists(topAssists)}
-                  cards={topCards}
+                  cards={isPremierLeague ? undefined : topCards}
+                  cleanSheets={cleanSheets}
                   locale={locale}
                   playerCount={statsPlayerCount}
                   throughLabel={statsThroughLabel}
-                  matchweek={matchweekRatings}
                 />
               )}
             </div>

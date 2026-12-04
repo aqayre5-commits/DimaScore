@@ -21,7 +21,10 @@ import { lookupEntity } from '@/lib/seo/entity-lookup';
 import { parseTeamRequest } from '@/lib/team/hub-paths';
 import { resolveTeamRequest } from '@/lib/team/team-request';
 import { directoryCountryExists } from '@/lib/directory/country';
-import { countryDirectoryPath, normalizeCountryDirectoryCode } from '@/lib/seo/country-directory-url';
+import {
+  countryDirectoryPath,
+  normalizeCountryDirectoryCode,
+} from '@/lib/seo/country-directory-url';
 
 export const runtime = 'nodejs';
 
@@ -48,10 +51,10 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(url, 308);
   }
 
-  const countryRoute = /^\/(en|fr|ar)\/country\/([^/]+)$/.exec(pathname);
+  const countryRoute = /^\/(en|fr|ar)\/(?:country\/([^/]+)|edition\/maroc)$/.exec(pathname);
   if (countryRoute) {
     const locale = countryRoute[1] as Locale;
-    const code = normalizeCountryDirectoryCode(countryRoute[2]);
+    const code = normalizeCountryDirectoryCode(countryRoute[2] ?? 'MA');
     if (!code) return routeError(locale, 'missing');
     const canonical = countryDirectoryPath(locale, code);
     if (canonical !== pathname) {
@@ -60,7 +63,7 @@ export async function middleware(request: NextRequest) {
       return NextResponse.redirect(url, 308);
     }
     const existence = await resolveExistence(`directory-country:${code}`, async () =>
-      await directoryCountryExists(code) ? 'found' : 'missing',
+      (await directoryCountryExists(code)) ? 'found' : 'missing',
     );
     if (existence !== 'found') return routeError(locale, existence);
   }

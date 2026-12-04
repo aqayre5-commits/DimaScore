@@ -1022,6 +1022,11 @@ html:not([data-theme='light']) .pl .matchrow .clock.is-live {
   white-space: nowrap;
 }
 
+.pl .pl-stats-board[data-stat='cleanSheets'] .pl-ranking th.stand-num {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .pl .pl-ranking :is(th, td):nth-child(2),
 .pl .stand-table :is(th, td):nth-child(2) {
   min-width: 0;

@@ -16,11 +16,7 @@ import { competitionRoundSlugs, supportsCompetitionBracket } from '@/lib/seo/com
 import { pathSlot } from '@/lib/competitions/group-stage';
 import { BASE_URL } from '@/lib/constants/site';
 import { getDirectoryCountries } from '@/lib/directory/country';
-import {
-  countryDirectoryPath,
-  countryRankingsPath,
-  nationalTeamsDirectoryPath,
-} from '@/lib/seo/country-directory-url';
+import { countryDirectoryPath } from '@/lib/seo/country-directory-url';
 import { teamHref } from '@/lib/team/hub-paths';
 import { botolaSeasonOpenerPath } from '@/lib/seo/botola-season-opener';
 import { botolaClassementPath } from '@/lib/seo/botola-classement';
@@ -59,7 +55,6 @@ const FEATURED_TEAM_ID = 31;
 
 const STATIC_ROUTES: { path: string; priority: number; changeFrequency: ChangeFreq }[] = [
   { path: 'lions-abroad', priority: 0.85, changeFrequency: 'hourly' },
-  { path: 'edition/maroc', priority: 0.8, changeFrequency: 'daily' },
   { path: 'countries', priority: 0.8, changeFrequency: 'weekly' },
   { path: 'about', priority: 0.5, changeFrequency: 'monthly' },
   { path: 'faq', priority: 0.5, changeFrequency: 'monthly' },
@@ -318,17 +313,17 @@ async function staticEntries(): Promise<Entry[]> {
 
   const directoryCountries = await getDirectoryCountries('en');
   for (const country of directoryCountries) {
-    if (country.code === 'MA') continue;
     out.push(
       ...entry((locale) => countryDirectoryPath(locale, country.code), {
-        priority: 0.75,
+        priority: country.code === 'MA' ? 0.8 : 0.75,
         changeFrequency: 'daily',
+        lastModified: country.code === 'MA' ? global : undefined,
       }),
     );
   }
 
   for (const r of STATIC_ROUTES) {
-    const live = r.path === 'lions-abroad' || r.path === 'edition/maroc';
+    const live = r.path === 'lions-abroad';
     out.push(
       ...entry((l) => `/${l}/${r.path}`, {
         priority: r.priority,
@@ -338,8 +333,6 @@ async function staticEntries(): Promise<Entry[]> {
     );
   }
   out.push(
-    ...entry(nationalTeamsDirectoryPath, { priority: 0.75, changeFrequency: 'weekly' }),
-    ...entry(countryRankingsPath, { priority: 0.75, changeFrequency: 'monthly' }),
     ...entry((l) => botolaSeasonOpenerPath(l), {
       priority: 0.9,
       changeFrequency: 'daily',

@@ -31,6 +31,7 @@ import {
   getLeagueStatsMeta,
 } from '@/lib/db/queries/league';
 import { getPremierLeagueMatchweek } from '@/lib/db/queries/premier-league-matchweek';
+import { getPremierLeagueCleanSheets } from '@/lib/db/queries/premier-league-clean-sheets';
 import { PREMIER_LEAGUE_ID } from '@/lib/competitions/premier-league-featured';
 import { resolveCompetitionSeason } from '@/lib/competitions/league-season-query';
 import { cacheCompetitionData } from '@/lib/competitions/cache-life';
@@ -55,14 +56,14 @@ async function getCachedLeagueData(
 ) {
   'use cache';
   cacheCompetitionData(finishedSeason);
+  const isPremierLeague = competitionId === PREMIER_LEAGUE_ID;
   const fixturesRead = getLeagueFixtures(db, competitionId, seasonYear);
   const currentRoundRead = getCurrentRound(db, competitionId, seasonYear);
-  const matchweekRead =
-    competitionId === PREMIER_LEAGUE_ID
-      ? Promise.all([fixturesRead, currentRoundRead]).then(([fixtures, currentRound]) =>
-          getPremierLeagueMatchweek(db, seasonYear, fixtures, currentRound, locale),
-        )
-      : null;
+  const matchweekRead = isPremierLeague
+    ? Promise.all([fixturesRead, currentRoundRead]).then(([fixtures, currentRound]) =>
+        getPremierLeagueMatchweek(db, seasonYear, fixtures, currentRound, locale),
+      )
+    : null;
   const [
     standings,
     rounds,
@@ -71,6 +72,7 @@ async function getCachedLeagueData(
     topScorers,
     topAssists,
     topCards,
+    cleanSheets,
     competitionTeams,
     statsMeta,
     matchweek,
@@ -81,7 +83,8 @@ async function getCachedLeagueData(
     fixturesRead,
     getResolvedTopScorers(db, competitionId, seasonYear, locale, 200),
     getResolvedTopAssists(db, competitionId, seasonYear, locale, 200),
-    getTopCardsForLeague(db, competitionId, seasonYear, 200, locale),
+    isPremierLeague ? [] : getTopCardsForLeague(db, competitionId, seasonYear, 200, locale),
+    isPremierLeague ? getPremierLeagueCleanSheets(db, seasonYear, locale) : undefined,
     getCompetitionTeams(db, competitionId, seasonYear),
     getLeagueStatsMeta(db, competitionId, seasonYear),
     matchweekRead,
@@ -94,6 +97,7 @@ async function getCachedLeagueData(
     topScorers,
     topAssists,
     topCards,
+    cleanSheets,
     competitionTeams,
     statsMeta,
     matchweek,
@@ -207,6 +211,7 @@ export async function renderLeaguePage(
     topScorers,
     topAssists,
     topCards,
+    cleanSheets,
     competitionTeams,
     statsMeta,
     matchweek,
@@ -358,6 +363,7 @@ export async function renderLeaguePage(
             topScorers={topScorers}
             topAssists={topAssists}
             topCards={topCards}
+            cleanSheets={cleanSheets}
             clubs={clubs}
             tableCaption={tL('tableCaption', {
               competition: competitionName,

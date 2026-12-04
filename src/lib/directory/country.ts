@@ -10,6 +10,7 @@ import {
   isNotNull,
   lt,
   lte,
+  notInArray,
   or,
   sql,
   type SQL,
@@ -19,7 +20,7 @@ import { db } from '@/lib/db/client';
 import { competitions, countries, fixtures, seasons, teams } from '@/lib/db/schema';
 import type { FixtureWithTeams } from '@/lib/db/queries';
 import { hydrateFixtures } from '@/lib/db/queries-hydrate';
-import { findEntryByCompetitionId } from '@/lib/constants/competitions-mega-menu';
+import { ALL_ENTRIES, findEntryByCompetitionId } from '@/lib/constants/competitions-mega-menu';
 import { getLocalizedCompetitionName } from '@/lib/constants/competition-names-i18n';
 import { resolveCompetitionLogo } from '@/lib/constants/competition-logos';
 import { resolveTeamLogo } from '@/lib/constants/team-logos';
@@ -46,6 +47,13 @@ const RECENT_DAYS = 90;
 const WINDOW_LIMIT = 96;
 const DAY_LIMIT = 48;
 const INTERNATIONAL_COUNTRY_KEYS = new Set(['fifa', 'uefa', 'caf', 'afc', 'ioc']);
+const registeredCompetitionIds = [
+  ...new Set(ALL_ENTRIES.map(({ competitionId }) => competitionId)),
+];
+const registeredDomesticIds = registeredCompetitionIds.filter((id) => {
+  const entry = findEntryByCompetitionId(id);
+  return entry && !INTERNATIONAL_COUNTRY_KEYS.has(entry.countryKey);
+});
 
 export interface DirectoryCountry {
   code: string;
@@ -68,6 +76,28 @@ export function directoryTimeZone(code: string) {
   return code === MOROCCO ? SITE_TZ : 'UTC';
 }
 
+function domesticCompetitionFilter(countryCode: string | typeof countries.code) {
+  // API-Football sometimes uses the host country for an international cup. Use the
+  // registered competition's category, or verify local club participation for unlisted cups/leagues.
+  const hasLocalClubFixture = sql<boolean>`EXISTS (
+    SELECT 1 FROM ${fixtures} AS f
+    INNER JOIN ${teams} AS home ON home.id = f.home_team_id
+    INNER JOIN ${teams} AS away ON away.id = f.away_team_id
+    WHERE f.competition_id = ${competitions.id}
+      AND home.country_code = ${competitions.countryCode}
+      AND away.country_code = ${competitions.countryCode}
+      AND home.is_national = false AND away.is_national = false
+  )`;
+  return and(
+    eq(competitions.countryCode, countryCode),
+    inArray(competitions.type, ['League', 'Cup']),
+    or(
+      inArray(competitions.id, registeredDomesticIds),
+      and(notInArray(competitions.id, registeredCompetitionIds), hasLocalClubFixture),
+    ),
+  );
+}
+
 function coveredCountryRows(code?: string) {
   return db
     .select()
@@ -75,16 +105,11 @@ function coveredCountryRows(code?: string) {
     .where(
       and(
         code ? eq(countries.code, code) : undefined,
-        or(
-          exists(
-            db.select({ id: teams.id }).from(teams).where(eq(teams.countryCode, countries.code)),
-          ),
-          exists(
-            db
-              .select({ id: competitions.id })
-              .from(competitions)
-              .where(eq(competitions.countryCode, countries.code)),
-          ),
+        exists(
+          db
+            .select({ id: competitions.id })
+            .from(competitions)
+            .where(domesticCompetitionFilter(countries.code)),
         ),
       ),
     );
@@ -218,8 +243,8 @@ export function countryDirectoryDay(day: string | undefined): string | undefined
     : undefined;
 }
 
-const nationalTeamFilter = (code?: string) =>
-  and(eq(teams.isNational, true), code === undefined ? undefined : eq(teams.countryCode, code));
+const nationalTeamFilter = (code: string) =>
+  and(eq(teams.isNational, true), eq(teams.countryCode, code));
 
 export function countrySquadIds(
   countryCode: string,
@@ -276,7 +301,7 @@ const competitionFields = {
   displayPriority: competitions.displayPriority,
 };
 
-async function getCountryTeams(countryCode?: string) {
+async function getCountryTeams(countryCode: string) {
   'use cache';
   cacheLife('minutes');
   return db.select().from(teams).where(nationalTeamFilter(countryCode));
@@ -286,22 +311,9 @@ async function getCountryCompetitions(countryCode: string) {
   'use cache';
   cacheLife('hours');
   return db
-    .select({
-      ...competitionFields,
-      type: competitions.type,
-      hasLocalClubFixture: sql<boolean>`EXISTS (
-        SELECT 1 FROM ${fixtures} AS f
-        INNER JOIN ${teams} AS home ON home.id = f.home_team_id
-        INNER JOIN ${teams} AS away ON away.id = f.away_team_id
-        WHERE f.competition_id = ${competitions}.id
-          AND home.country_code = ${countryCode} AND away.country_code = ${countryCode}
-          AND home.is_national = false AND away.is_national = false
-      )`,
-    })
+    .select({ ...competitionFields, type: competitions.type })
     .from(competitions)
-    .where(
-      and(eq(competitions.countryCode, countryCode), inArray(competitions.type, ['League', 'Cup'])),
-    )
+    .where(domesticCompetitionFilter(countryCode))
     .orderBy(asc(competitions.displayPriority), asc(competitions.id));
 }
 
@@ -568,49 +580,20 @@ export async function loadCountryDirectoryTeams(
   return directoryTeams(await getCountryTeams(code), locale);
 }
 
-export async function loadNationalTeamsDirectory(locale: Locale) {
-  const [countryList, nationalTeams] = await Promise.all([
-    getDirectoryCountries(locale),
-    getCountryTeams(),
-  ]);
-  const coveredCodes = new Set(countryList.map((country) => country.code));
-  const byCountry = new Map<string | null, typeof nationalTeams>();
-  for (const team of nationalTeams) {
-    const code = team.countryCode && coveredCodes.has(team.countryCode) ? team.countryCode : null;
-    const group = byCountry.get(code);
-    if (group) group.push(team);
-    else byCountry.set(code, [team]);
-  }
-
-  return [...countryList, null].flatMap((country) => {
-    const group = byCountry.get(country?.code ?? null);
-    return group ? [{ country, teams: directoryTeams(group, locale) }] : [];
-  });
-}
-
 export async function loadCountryDirectoryCompetitions(
   code: string,
   locale: Locale,
 ): Promise<CountryDirectoryCompetition[]> {
   const domestic = await getCountryCompetitions(code);
-  return domestic.flatMap((competition): CountryDirectoryCompetition[] => {
+  return domestic.map((competition): CountryDirectoryCompetition => {
     const entry = findEntryByCompetitionId(competition.id);
-    // A host country does not convert a known international tournament into a domestic cup.
-    if (entry ? INTERNATIONAL_COUNTRY_KEYS.has(entry.countryKey) : !competition.hasLocalClubFixture)
-      return [];
-    return [
-      {
-        id: competition.id,
-        name: getLocalizedCompetitionName(competition, locale),
-        href: entry ? canonicalCompetitionPath(entry, locale) : null,
-        logoUrl: resolveCompetitionLogo(
-          competition.id,
-          competition.logoUrl,
-          competition.logoStatus,
-        ),
-        kind: competition.type === 'League' ? 'league' : 'cup',
-      },
-    ];
+    return {
+      id: competition.id,
+      name: getLocalizedCompetitionName(competition, locale),
+      href: entry ? canonicalCompetitionPath(entry, locale) : null,
+      logoUrl: resolveCompetitionLogo(competition.id, competition.logoUrl, competition.logoStatus),
+      kind: competition.type === 'League' ? 'league' : 'cup',
+    };
   });
 }
 

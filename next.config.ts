@@ -67,6 +67,16 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      {
+        source: '/:locale(en|fr|ar)/countries/national-teams',
+        destination: '/:locale/countries',
+        permanent: true,
+      },
+      {
+        source: '/:locale(en|fr|ar)/countries/rankings',
+        destination: '/:locale/countries#fifa-rankings',
+        permanent: true,
+      },
       // FR SEO alias → canonical Lions Abroad hub
       {
         source: '/fr/joueurs-marocains-a-letranger',

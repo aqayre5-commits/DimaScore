@@ -178,23 +178,22 @@ export function PremierLeagueXI({
   week,
   fixtures,
   locale,
-  statsHash,
-  onRatings,
 }: {
   week: PremierLeagueMatchweek;
   fixtures: FixtureWithTeams[];
   locale: Locale;
-  statsHash: string;
-  onRatings?: () => void;
 }) {
   const t = useTranslations('premierLeagueMatchweek');
   const tLineups = useTranslations('matchCentre.lineups');
   const tLeague = useTranslations('leaguePage');
   const format = useFormatter();
   const titleId = useId();
+  const ratingsId = useId();
   const dialogTitleId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const [player, setPlayer] = useState<MatchweekRatedPlayer | null>(null);
+  const [ratingsOpen, setRatingsOpen] = useState(false);
+  const hasRatings = Object.values(week.ratingLeaders).some((leaders) => leaders.length > 0);
   const eleven = week.eleven;
   const players = eleven
     ? [eleven.goalkeeper, ...eleven.defenders, ...eleven.midfielders, ...eleven.forwards]
@@ -271,19 +270,23 @@ export function PremierLeagueXI({
         <span className="pl-matchweek-meta">
           {t('rated', { rated: week.ratedMatches, total: week.totalMatches })}
         </span>
-        {onRatings && (
-          <a
+        {hasRatings && (
+          <button
+            type="button"
             className="link"
-            href={`#${statsHash}`}
-            onClick={(event) => {
-              event.preventDefault();
-              onRatings();
-            }}
+            aria-controls={ratingsId}
+            aria-expanded={ratingsOpen}
+            onClick={() => setRatingsOpen((open) => !open)}
           >
             {t('allRatings')}
-          </a>
+          </button>
         )}
       </div>
+      {hasRatings && (
+        <div id={ratingsId} hidden={!ratingsOpen}>
+          {ratingsOpen && <PremierLeagueRatings week={week} locale={locale} />}
+        </div>
+      )}
       <dialog
         className="lu-dialog pl-matchweek-dialog"
         ref={dialog}
@@ -331,13 +334,7 @@ export function PremierLeagueXI({
   );
 }
 
-export function PremierLeagueRatings({
-  week,
-  locale,
-}: {
-  week: PremierLeagueMatchweek;
-  locale: Locale;
-}) {
+function PremierLeagueRatings({ week, locale }: { week: PremierLeagueMatchweek; locale: Locale }) {
   const t = useTranslations('premierLeagueMatchweek');
   const tLeague = useTranslations('leaguePage');
   const format = useFormatter();

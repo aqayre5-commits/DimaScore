@@ -22,7 +22,6 @@ import {
   countriesDirectoryPath,
   countryDirectoryPath,
   countryRankingsPath,
-  nationalTeamsDirectoryPath,
 } from '@/lib/seo/country-directory-url';
 import type { Locale } from '@/lib/i18n/config';
 import { toSiteDateKey } from '@/lib/utils/date';
@@ -199,7 +198,6 @@ export const getRailProps = cache(async (locale: Locale): Promise<CompetitionRai
   });
   return {
     homeHref: `/${locale}`,
-    nationalTeams: { href: nationalTeamsDirectoryPath(locale), label: countryLabels('teams') },
     popularCompetitionIds,
     groups,
     labels: {

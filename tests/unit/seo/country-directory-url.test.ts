@@ -6,7 +6,6 @@ import {
   countryDirectorySelection,
   countryDirectoryView,
   countryRankingsPath,
-  nationalTeamsDirectoryPath,
   normalizeCountryDirectoryCode,
   isCountryDirectoryPath,
 } from '@/lib/seo/country-directory-url';
@@ -14,8 +13,7 @@ import {
 describe('country directory paths', () => {
   it('uses locale prefixes and one canonical path for Morocco', () => {
     expect(countriesDirectoryPath('fr')).toBe('/fr/countries');
-    expect(countryRankingsPath('ar')).toBe('/ar/countries/rankings');
-    expect(nationalTeamsDirectoryPath('fr')).toBe('/fr/countries/national-teams');
+    expect(countryRankingsPath('ar')).toBe('/ar/countries#fifa-rankings');
     expect(countryDirectoryPath('ar', 'ma')).toBe('/ar/edition/maroc');
     expect(countryDirectoryPath('en', 'FR')).toBe('/en/country/fr');
   });
@@ -32,17 +30,21 @@ describe('country directory paths', () => {
     expect(
       [
         '/en/countries',
-        '/fr/countries/rankings/',
-        '/ar/countries/national-teams',
+        '/fr/countries/',
         '/fr/edition/maroc',
         '/ar/country/fr/',
         '/en/country/gb-eng',
       ].every(isCountryDirectoryPath),
     ).toBe(true);
     expect(
-      ['/en', '/en/competition/france/ligue-1', '/en/edition/autre', '/en/country/fr/teams'].some(
-        isCountryDirectoryPath,
-      ),
+      [
+        '/en',
+        '/en/competition/france/ligue-1',
+        '/en/edition/autre',
+        '/en/country/fr/teams',
+        '/fr/countries/rankings/',
+        '/ar/countries/national-teams',
+      ].some(isCountryDirectoryPath),
     ).toBe(false);
   });
 
