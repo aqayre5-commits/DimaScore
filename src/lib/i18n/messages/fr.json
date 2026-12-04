@@ -147,7 +147,7 @@
   "mobileTabBar": {
     "matches": "Matchs",
     "home": "Accueil",
-    "browse": "Explorer",
+    "browse": "Compétitions",
     "search": "Recherche",
     "favorites": "Favoris",
     "settings": "Paramètres",
@@ -1165,6 +1165,21 @@
   "matchCentre": {
     "rail": {
       "navigation": "Navigation football",
+      "competitions": "Compétitions",
+      "browseMode": "Parcourir les compétitions",
+      "byType": "Par type",
+      "byCountry": "Par pays",
+      "findCompetition": "Trouver une compétition",
+      "findCountry": "Trouver un pays",
+      "clearSearch": "Effacer la recherche",
+      "noCompetitions": "Aucune compétition trouvée",
+      "noCountries": "Aucun pays trouvé",
+      "allLeagues": "Tous les championnats",
+      "allCups": "Toutes les coupes",
+      "showFewer": "Afficher moins",
+      "backToCountries": "Retour aux pays",
+      "countryFootball": "Football · {country}",
+      "rankings": "Classements FIFA",
       "subgroup": {
         "domesticCups": "Coupes nationales",
         "clubCups": "Coupes continentales de clubs"

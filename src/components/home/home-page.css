@@ -432,6 +432,9 @@
   inset-inline-start: auto;
   inset-inline-end: 0;
 }
+.mc .ds-home .stage-options a[aria-current='page'] {
+  color: var(--ds-active-ink);
+}
 .mc .ds-home .tabs {
   display: flex;
   border-bottom: 1px solid var(--line);
@@ -447,8 +450,8 @@
   line-height: 1.15;
 }
 .mc .ds-home .tab[aria-pressed='true'] {
-  color: var(--green);
-  border-color: var(--green);
+  color: var(--ds-active-ink);
+  border-color: currentColor;
   font-weight: 710;
 }
 .mc .ds-home .leaguegroup + .leaguegroup {

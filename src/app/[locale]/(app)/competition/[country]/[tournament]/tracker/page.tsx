@@ -92,7 +92,7 @@ async function TrackerContent({ params, searchParams }: { params: Params; search
   return (
     <div className={`mc ${mcFont.variable}`}>
       <div className="mc-mainarea">
-        <div className="pl pl-page">
+        <div className="pl pl-page" data-premier-league>
           <CompetitionIdentity
             competitionId={id}
             name={name}

@@ -15,11 +15,13 @@
    (no data-theme="light") stays the site default. */
 html {
   --surface: #131817;
+  --ds-active-ink: #f0f3f1;
   background-color: var(--surface);
   color-scheme: dark;
 }
 html[data-theme='light'] {
   --surface: #fff;
+  --ds-active-ink: #101512;
   color-scheme: light;
 }
 html, body {

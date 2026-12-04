@@ -46,10 +46,9 @@
   border-inline-start: 1px solid var(--line);
 }
 
-.pl .pl-matchweek-metrics button[aria-pressed='true'] {
-  color: var(--green);
-  background: var(--mint);
-  border-block-end-color: var(--green);
+.pl[data-premier-league] .pl-matchweek-metrics button[aria-pressed='true'] {
+  color: var(--pl-active-ink);
+  border-block-end-color: currentColor;
 }
 
 .pl .pl-matchweek-metrics button[aria-pressed='false']:hover,

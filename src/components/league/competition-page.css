@@ -12,6 +12,10 @@
   min-width: 0;
 }
 
+.pl[data-premier-league] {
+  --pl-active-ink: var(--ds-active-ink, var(--ink));
+}
+
 .pl,
 .pl * {
   box-sizing: border-box;
@@ -147,6 +151,12 @@
   color: var(--green, #076144);
 }
 
+.pl[data-premier-league] .edition-menu[open] summary,
+.pl[data-premier-league] .edition-menu summary:hover {
+  background: transparent;
+  color: var(--pl-active-ink);
+}
+
 .edition-options {
   position: absolute;
   inset-inline-end: 0;
@@ -184,6 +194,22 @@
 .edition-options a[aria-current='page'] {
   font-weight: 700;
   background: var(--mint);
+}
+
+.pl[data-premier-league] .edition-options a[aria-current='page'] {
+  position: relative;
+  color: var(--pl-active-ink);
+  background: transparent;
+}
+
+.pl[data-premier-league] .edition-options a[aria-current='page']::before {
+  content: '';
+  position: absolute;
+  inset-block: 8px;
+  inset-inline-start: 0;
+  inline-size: 3px;
+  border-radius: 2px;
+  background: currentColor;
 }
 
 .pl-pin {
@@ -264,11 +290,27 @@
 .pl-panels[data-tab='standings'] [data-pl-tab='standings'],
 .pl-panels[data-tab='stats'] [data-pl-tab='stats'],
 .pl-panels[data-tab='stages'] [data-pl-tab='stages'],
-.pl-panels[data-tab='teams'] [data-pl-tab='teams'],
-.pl-panels[data-tab='tracker'] [data-pl-tab='tracker'] {
-  color: var(--green);
-  border-color: var(--green);
+.pl-panels[data-tab='teams'] [data-pl-tab='teams'] {
+  color: var(--pl-active-ink, var(--green));
+  border-color: currentColor;
   font-weight: 710;
+}
+
+.pl-panels[data-tab='tracker'] [data-pl-tab='tracker'] {
+  color: var(--pl-active-ink, var(--ink));
+  border-block-end-color: currentColor;
+  font-weight: 710;
+}
+
+.pl[data-premier-league] :is(.pl-tab, .pl-controls button, .pl-stats-sub):hover {
+  background: transparent;
+}
+
+@media (hover: hover) {
+  .pl[data-premier-league] :is(.pl-tab, .pl-controls button, .pl-stats-sub):hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 
 /* ── Layout ── */
@@ -821,6 +863,11 @@ html:not([data-theme='light']) .pl .matchrow .clock.is-live {
   font-weight: 700;
 }
 
+.pl[data-premier-league] .pl-controls button[aria-pressed='true'] {
+  color: var(--pl-active-ink);
+  border-block-end-color: currentColor;
+}
+
 .pl-controls button:hover {
   background: var(--hover);
 }
@@ -1266,8 +1313,12 @@ html:not([data-theme='light']) .pl .standing-live {
 
 .pl-stats-sub[aria-selected='true'],
 .mc .pl button.pl-stats-sub[aria-selected='true'] {
-  border-bottom-color: var(--green);
+  border-bottom-color: var(--pl-active-ink, var(--green));
   font-weight: 650;
+}
+
+.pl[data-premier-league] .pl-stats-sub[aria-selected='true'] {
+  color: var(--pl-active-ink);
 }
 
 .pl-stats-more {

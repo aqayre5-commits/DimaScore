@@ -25,7 +25,7 @@
   .ds-public-shell {
     display: grid;
     grid-template-columns: clamp(216px, 17vi, 248px) minmax(0, 1fr);
-    column-gap: clamp(14px, 1.2vi, 20px);
+    column-gap: clamp(14px, 1.67vi, 24px);
   }
 
   .ds-public-shell,
@@ -71,4 +71,26 @@
   .ds-site-rail {
     padding-inline-end: 8px;
   }
+}
+
+[data-neutral-mobile-nav] > :is([aria-current='page'], [aria-expanded='true']) {
+  position: relative;
+  color: var(--ds-active-ink);
+  background-color: transparent;
+}
+
+[data-neutral-mobile-nav] > :is([aria-current='page'], [aria-expanded='true']) > span {
+  font-weight: 650;
+}
+
+[data-neutral-mobile-nav] > :is([aria-current='page'], [aria-expanded='true'])::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  inline-size: 20px;
+  block-size: 2px;
+  margin-inline: auto;
+  border-radius: 1px;
+  background-color: currentColor;
 }

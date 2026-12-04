@@ -147,7 +147,7 @@
   "mobileTabBar": {
     "matches": "Matches",
     "home": "Home",
-    "browse": "Browse",
+    "browse": "Competitions",
     "search": "Search",
     "favorites": "Favorites",
     "settings": "Settings",
@@ -1165,6 +1165,21 @@
   "matchCentre": {
     "rail": {
       "navigation": "Football navigation",
+      "competitions": "Competitions",
+      "browseMode": "Browse competitions",
+      "byType": "By type",
+      "byCountry": "By country",
+      "findCompetition": "Find a competition",
+      "findCountry": "Find a country",
+      "clearSearch": "Clear search",
+      "noCompetitions": "No competitions found",
+      "noCountries": "No countries found",
+      "allLeagues": "All leagues",
+      "allCups": "All cups",
+      "showFewer": "Show fewer",
+      "backToCountries": "Back to countries",
+      "countryFootball": "{country} football",
+      "rankings": "FIFA rankings",
       "subgroup": {
         "domesticCups": "Domestic cups",
         "clubCups": "Continental club cups"

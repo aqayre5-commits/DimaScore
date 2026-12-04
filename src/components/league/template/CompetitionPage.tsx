@@ -333,6 +333,7 @@ export function CompetitionPage({
     <div
       className={`pl pl-page ${mcFont.variable}${homeCards ? ' pl-home-cards' : ''}`}
       data-pl-root
+      data-premier-league={isPremierLeague || undefined}
       data-season={seasonLabel}
     >
       <CompetitionIdentity

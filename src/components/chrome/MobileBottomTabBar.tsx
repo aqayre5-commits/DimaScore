@@ -9,6 +9,8 @@ import { Compass, Home, Search } from 'lucide-react';
 import type { CompetitionRailProps } from '@/components/match/centre/CompetitionRail';
 import { CompetitionSheet } from '@/components/match/centre/CompetitionSheet';
 import { IntentLink } from '@/components/shared/IntentLink';
+import { PREMIER_LEAGUE_ID } from '@/lib/competitions/premier-league-featured';
+import { parseCompetitionPath } from '@/lib/seo/competition-canonical';
 import { isCountryDirectoryPath } from '@/lib/seo/country-directory-url';
 import { cn } from '@/lib/utils';
 import { SettingsSheet } from './SettingsSheet';
@@ -53,6 +55,9 @@ export function MobileBottomTabBar({ rail }: { rail: Promise<CompetitionRailProp
 
   const isHome = pathname === `/${locale}` || pathname === `/${locale}/`;
 
+  const useNeutralInk =
+    isHome || parseCompetitionPath(pathname)?.entry?.competitionId === PREMIER_LEAGUE_ID;
+
   function closeBrowse() {
     setBrowseOpen(false);
     browseTrigger.current?.focus({ preventScroll: true });
@@ -73,11 +78,14 @@ export function MobileBottomTabBar({ rail }: { rail: Promise<CompetitionRailProp
       aria-label={t('navLabel')}
       className="fixed inset-x-0 bottom-0 z-40 flex min-h-14 items-center border-t border-border-subtle bg-bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
     >
-      <div className="mx-auto flex w-full max-w-md items-center">
+      <div
+        className="mx-auto flex w-full max-w-md items-center"
+        data-neutral-mobile-nav={useNeutralInk || undefined}
+      >
         <DestinationLink
           href={`/${locale}`}
           aria-current={isHome ? 'page' : undefined}
-          className={cn(tabClass, isHome ? 'text-accent-azure-ink' : 'text-text-tertiary')}
+          className={cn(tabClass, 'text-text-tertiary')}
         >
           <Home className="size-5" aria-hidden="true" />
           <span className="text-xs font-medium">{t('home')}</span>
@@ -89,14 +97,16 @@ export function MobileBottomTabBar({ rail }: { rail: Promise<CompetitionRailProp
           data-nav-competition
           aria-haspopup="dialog"
           aria-expanded={browseOpen}
-          className={cn(tabClass, browseOpen ? 'text-accent-azure-ink' : 'text-text-tertiary')}
+          className={cn(tabClass, browseOpen ? 'text-text-primary' : 'text-text-tertiary')}
           onClick={() => {
             setOpenedBrowse(true);
             setBrowseOpen(true);
           }}
         >
           <Compass className="size-5" aria-hidden="true" />
-          <span className="text-xs font-medium">{t('browse')}</span>
+          <span className={cn('text-xs', browseOpen ? 'font-semibold' : 'font-medium')}>
+            {t('browse')}
+          </span>
         </button>
 
         <button

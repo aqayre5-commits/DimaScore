@@ -7,7 +7,8 @@
 }
 
 .tracker-toolbar {
-  margin: 0;
+  display: flex;
+  justify-content: flex-end;
 }
 
 .tracker-round-pager .ds-period > bdi {
@@ -75,17 +76,20 @@
   padding: 8px 4px;
   border-block-end: 3px solid transparent;
   font-size: 0.9375rem;
-  font-weight: 650;
+  font-weight: 550;
 }
 
 .pl .tracker-views [aria-selected='true'] {
-  border-block-end-color: var(--green);
-  background: var(--mint);
-  color: var(--green);
+  color: var(--pl-active-ink, currentColor);
+  border-block-end-color: currentColor;
+  font-weight: 700;
 }
 
-.pl .tracker-views button:hover:not([aria-selected='true']) {
-  background: var(--hover);
+@media (hover: hover) {
+  .pl .tracker-views button:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 
 .tracker-standings {
@@ -120,8 +124,18 @@
   border-block-start: 1px solid var(--line);
 }
 
-.tracker-standings tbody tr[data-selected='true'] {
-  background: var(--mint);
+.tracker-standings tr[data-selected='true'] td:first-child {
+  position: relative;
+}
+
+.tracker-standings tr[data-selected='true'] td:first-child::before {
+  content: '';
+  position: absolute;
+  inset-block: 6px;
+  inset-inline-start: 0;
+  inline-size: 3px;
+  border-radius: 2px;
+  background-color: var(--pl-active-ink, currentColor);
 }
 
 .tracker-standings tbody tr[data-tracker-zone='relegation'] {
@@ -143,6 +157,11 @@
   padding: 5px 3px;
   text-align: start;
   font-weight: 600;
+}
+
+.pl .tracker-club-button[aria-pressed='true'] {
+  color: var(--pl-active-ink, currentColor);
+  font-weight: 700;
 }
 
 .pl .tracker-club-button:hover {
@@ -242,7 +261,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 14px;
-  margin-block-start: 10px;
   padding: 10px var(--card-inset);
   border: 1px solid var(--border);
   border-radius: var(--card-radius);
@@ -261,20 +279,6 @@
 }
 
 @container standings-tracker (width < 620px) {
-  .tracker-toolbar {
-    position: relative;
-    min-block-size: 0;
-  }
-
-  .tracker-toolbar h2 {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
   .tracker-round-pager {
     inline-size: 100%;
   }

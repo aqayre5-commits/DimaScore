@@ -32,32 +32,22 @@ export function StandingsTracker({ locale, edition, tableHref }: TrackerProps) {
 
   return (
     <section className="ds-standings-tracker" aria-labelledby={titleId}>
+      <h2 id={titleId} className="sr-only">
+        {t('title')}
+      </h2>
       {edition?.weeks.length ? (
-        <TrackerEditionView edition={edition} locale={locale} titleId={titleId} />
+        <TrackerEditionView edition={edition} locale={locale} />
       ) : (
-        <div>
-          <div className="pl-head tracker-toolbar">
-            <h2 id={titleId}>{t('title')}</h2>
-          </div>
-          <div className="tracker-empty">
-            <p>{t('empty')}</p>
-            <IntentLink href={tableHref}>{t('officialTable')}</IntentLink>
-          </div>
+        <div className="tracker-empty">
+          <p>{t('empty')}</p>
+          <IntentLink href={tableHref}>{t('officialTable')}</IntentLink>
         </div>
       )}
     </section>
   );
 }
 
-function TrackerEditionView({
-  edition,
-  locale,
-  titleId,
-}: {
-  edition: TrackerEdition;
-  locale: Locale;
-  titleId: string;
-}) {
+function TrackerEditionView({ edition, locale }: { edition: TrackerEdition; locale: Locale }) {
   const t = useTranslations('standingsTracker');
   const match = useTranslations('matchDetail');
   const { dateTime, number } = useFormatter();
@@ -148,8 +138,7 @@ function TrackerEditionView({
 
   return (
     <>
-      <div className="pl-head tracker-toolbar">
-        <h2 id={titleId}>{t('title')}</h2>
+      <div className="tracker-toolbar">
         <span id={weekLabel} className="sr-only">
           {t('matchweekLabel')}
         </span>

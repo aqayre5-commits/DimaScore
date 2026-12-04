@@ -147,7 +147,7 @@
   "mobileTabBar": {
     "matches": "المباريات",
     "home": "الرئيسية",
-    "browse": "تصفّح",
+    "browse": "المسابقات",
     "search": "بحث",
     "favorites": "المفضلة",
     "settings": "الإعدادات",
@@ -1165,6 +1165,21 @@
   "matchCentre": {
     "rail": {
       "navigation": "التنقل في كرة القدم",
+      "competitions": "المسابقات",
+      "browseMode": "تصفّح المسابقات",
+      "byType": "حسب النوع",
+      "byCountry": "حسب البلد",
+      "findCompetition": "ابحث عن مسابقة",
+      "findCountry": "ابحث عن بلد",
+      "clearSearch": "مسح البحث",
+      "noCompetitions": "لم يتم العثور على مسابقات",
+      "noCountries": "لم يتم العثور على بلدان",
+      "allLeagues": "كل الدوريات",
+      "allCups": "كل الكؤوس",
+      "showFewer": "عرض أقل",
+      "backToCountries": "العودة إلى البلدان",
+      "countryFootball": "كرة القدم · {country}",
+      "rankings": "تصنيف فيفا",
       "subgroup": {
         "domesticCups": "الكؤوس المحلية",
         "clubCups": "كؤوس الأندية القارية"
