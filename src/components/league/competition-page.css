@@ -1207,20 +1207,20 @@ html:not([data-theme='light']) .pl .standing-live {
   block-size: 100%;
   padding: 10px var(--card-inset);
   gap: 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--card-radius);
-  background: var(--surface);
   font-size: var(--row-size);
   font-weight: 580;
   line-height: 1.25;
 }
 
-.pl-club-directory .pl-club-link:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .pl-club-directory .pl-club-link:hover bdi {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 
 .pl-club-directory .mark {
-  --m: 32px;
+  --m: 48px;
 }
 
 .pl-club-directory bdi {
@@ -1241,19 +1241,11 @@ html:not([data-theme='light']) .pl .standing-live {
 
   .pl-club-directory .pl-club-link {
     flex-direction: column;
-    justify-content: center;
-    aspect-ratio: 1;
-    block-size: auto;
-    min-block-size: 0;
-    padding: 4px 2px;
-    gap: 4px;
-    font-size: clamp(11.5px, 3.05vw, 12px);
-    line-height: 1.15;
+    min-block-size: 84px;
+    padding: 7px 2px;
+    gap: 6px;
+    font-size: clamp(12px, 3.2vw, 13px);
     text-align: center;
-  }
-
-  .pl-club-directory .mark {
-    --m: 24px;
   }
 
   .pl-club-directory bdi {
@@ -1265,10 +1257,6 @@ html:not([data-theme='light']) .pl .standing-live {
 @media (max-width: 374px) {
   .pl-club-directory {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .pl-club-directory .pl-club-link {
-    font-size: 12px;
   }
 }
 
