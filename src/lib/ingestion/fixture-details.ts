@@ -14,9 +14,10 @@ import { resolveTeamKits } from '@/lib/match/kit-colours';
 import { KIT_CORRECTIONS } from '@/lib/match/kit-corrections';
 import { resolveTeamKitsWithSeason, type FixtureKitContext } from '@/lib/match/season-kits';
 import { loadFixtureKitContext } from '@/lib/match/season-kit-db';
-import { isPersistablePlayerId, providerEventFields } from '@/lib/match/player-identity';
+import { providerEventFields } from '@/lib/match/player-identity';
 import { chunkIds } from './chunk';
 import { publishEvents, readEventScope } from './event-publication';
+import { writeFixturePlayerStats } from './fixture-player-stats';
 
 // ── Events ──
 
@@ -71,30 +72,6 @@ function mapStatistics(fixtureId: number, s: NormalizedFixtureStatistic) {
     fixtureId,
     teamId: s.team.id,
     stats: statsObj,
-  };
-}
-
-// ── Player stats ──
-
-function mapPlayerStats(
-  fixtureId: number,
-  teamId: number,
-  p: NormalizedFixturePlayer['players'][0],
-) {
-  // A null id cannot be a fixture_player_stats key. Skipping it keeps the
-  // event/lineup write from failing on youth fixtures.
-  if (!isPersistablePlayerId(p.player?.id)) return null;
-  const s = p.statistics[0];
-  return {
-    fixtureId,
-    teamId,
-    playerId: p.player.id,
-    minutesPlayed: s?.minutes ?? null,
-    rating: s?.rating ?? null,
-    captain: s?.captain ?? false,
-    position: s?.position ?? null,
-    substitute: false,
-    stats: s ?? {},
   };
 }
 
@@ -165,29 +142,7 @@ export async function writeFixtureDetails(
       statisticsCount++;
     }
 
-    // Player stats: upsert per player
-    for (const team of players) {
-      if (!team.players) continue;
-      for (const p of team.players) {
-        const row = mapPlayerStats(fixtureId, team.team.id, p);
-        if (!row) continue;
-        await tx
-          .insert(schema.fixturePlayerStats)
-          .values(row)
-          .onConflictDoUpdate({
-            target: [schema.fixturePlayerStats.fixtureId, schema.fixturePlayerStats.playerId],
-            set: {
-              teamId: row.teamId,
-              minutesPlayed: row.minutesPlayed,
-              rating: row.rating,
-              captain: row.captain,
-              position: row.position,
-              stats: row.stats,
-            },
-          });
-        playerStatsCount++;
-      }
-    }
+    playerStatsCount = await writeFixturePlayerStats(tx, fixtureId, players);
 
     // Only mark synced when something landed. An empty provider response
     // (common right after FT) must stay in the retry queue.

@@ -1,0 +1,99 @@
+import { sql } from 'drizzle-orm';
+import type { NeonHttpDatabase } from 'drizzle-orm/neon-http';
+import { PREMIER_LEAGUE_ID } from '@/lib/competitions/premier-league-featured';
+import type { DataProvider } from '@/lib/data/provider';
+import type * as schema from '@/lib/db/schema';
+import { writeFixturePlayerStats } from './fixture-player-stats';
+
+type DB = NeonHttpDatabase<typeof schema>;
+
+type FixtureRow = {
+  id: string | number;
+  home_team_id: string | number;
+  away_team_id: string | number;
+};
+
+const RATINGS_BATCH_LIMIT = 10;
+
+async function findFixturesMissingRatings(db: DB, fixtureIds?: number[]) {
+  const scope = fixtureIds
+    ? sql`f.id IN (${sql.join(
+        fixtureIds.map((id) => sql`${id}`),
+        sql`, `,
+      )})`
+    : sql`f.competition_id = ${PREMIER_LEAGUE_ID}
+        AND f.status_code = 'FT'
+        AND f.kickoff_at > NOW() - INTERVAL '48 hours'
+        AND f.kickoff_at <= NOW()
+        AND COALESCE(f.home_score_ft, f.home_score) IS NOT NULL
+        AND COALESCE(f.away_score_ft, f.away_score) IS NOT NULL
+        AND f.home_team_id <> f.away_team_id`;
+  // Match the XI's coverage rule: a valid rating for at least one player on each side.
+  const result = await db.execute<FixtureRow>(sql`
+    SELECT f.id, f.home_team_id, f.away_team_id
+    FROM fixtures f
+    WHERE ${scope}
+      AND (
+        SELECT COUNT(DISTINCT fps.team_id)
+        FROM fixture_player_stats fps
+        WHERE fps.fixture_id = f.id
+          AND fps.team_id IN (f.home_team_id, f.away_team_id)
+          AND fps.rating > 0 AND fps.rating <= 10
+      ) < 2
+    ORDER BY f.kickoff_at DESC, f.id
+    LIMIT ${RATINGS_BATCH_LIMIT}
+  `);
+
+  return result.rows.map((row) => ({
+    id: Number(row.id),
+    homeTeamId: Number(row.home_team_id),
+    awayTeamId: Number(row.away_team_id),
+  }));
+}
+
+/**
+ * Retry ratings independently of detailsSyncedAt. Other fixture details can land before
+ * API-Football publishes player ratings, and a one-sided response still needs a retry.
+ */
+export async function syncMissingPremierLeagueRatings(
+  provider: Pick<DataProvider, 'getFixturePlayers'>,
+  db: DB,
+) {
+  const fixtures = await findFixturesMissingRatings(db);
+  let playerStats = 0;
+  let failed = 0;
+
+  for (const fixture of fixtures) {
+    try {
+      const players = await provider.getFixturePlayers({ fixture: fixture.id });
+      playerStats += await writeFixturePlayerStats(db, fixture.id, players, [
+        fixture.homeTeamId,
+        fixture.awayTeamId,
+      ]);
+    } catch (error) {
+      failed++;
+      console.error(
+        'Cron fixture-details rating retry failed:',
+        fixture.id,
+        error instanceof Error ? error.message : 'Unknown error',
+      );
+    }
+  }
+
+  // Some feeds have rows but no ratings. Count recovery only after rechecking stored coverage.
+  const pending =
+    playerStats > 0
+      ? await findFixturesMissingRatings(
+          db,
+          fixtures.map(({ id }) => id),
+        )
+      : fixtures;
+
+  return {
+    checked: fixtures.length,
+    recovered: fixtures.length - pending.length,
+    pending: pending.length,
+    playerStats,
+    failed,
+  };
+}
