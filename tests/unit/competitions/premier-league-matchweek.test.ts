@@ -5,18 +5,16 @@ import {
   getPremierLeagueXIPeriods,
 } from '@/lib/db/queries/premier-league-matchweek';
 import type { FixtureWithTeams } from '@/lib/db/queries';
-import { fixtureLineups, fixturePlayerStats, fixtures } from '@/lib/db/schema';
+import { fixtureLineups, fixturePlayerStats } from '@/lib/db/schema';
 
 type MatchweekDB = Parameters<typeof getPremierLeagueMatchweek>[0];
 
 function mockDB(
-  events: unknown[] = [],
   ratings: unknown[] = [],
   lineups: unknown[] = [],
   onRead?: (table: unknown) => void,
 ) {
   const data = new Map<unknown, unknown[]>([
-    [fixtures, events],
     [fixturePlayerStats, ratings],
     [fixtureLineups, lineups],
   ]);
@@ -24,7 +22,6 @@ function mockDB(
     select: () => ({
       from: (table: unknown) => {
         const query = {
-          leftJoin: () => query,
           innerJoin: () => query,
           where: () => {
             onRead?.(table);
@@ -64,126 +61,35 @@ function fixture(
   };
 }
 
-function player(id: number | null, name: string | null) {
-  return {
-    id,
-    slug: id == null ? null : `player-${id}`,
-    first: null,
-    last: null,
-    names: null,
-    fallback: name,
-  };
-}
-
-const observation = {
-  fixtureId: 1,
-  scoreRevision: 0,
-  eventsRevision: 0,
-  eventsObservedAt: new Date('2026-12-01T21:00:00Z'),
-};
-
-describe('Premier League matchweek recap', () => {
-  it('selects the official matchweek, counts own goals in the score, and deduplicates send-offs', async () => {
-    const goal = {
-      ...observation,
-      event: {
-        id: 1,
-        type: 'Goal',
-        detail: 'Normal Goal',
-        teamId: 41,
-        minute: 32,
-        extraMinute: null,
-        comments: null,
-      },
-      scorer: player(1, 'Home scorer'),
-      assister: player(2, 'Home assister'),
-    };
-    const ownGoal = {
-      ...goal,
-      event: { ...goal.event, id: 2, detail: 'Own Goal', minute: 68 },
-      scorer: player(40, 'Away player'),
-      assister: player(null, null),
-    };
-    const secondYellow = {
-      ...goal,
-      event: {
-        ...goal.event,
-        type: 'Card',
-        detail: 'Yellow Red Card',
-        teamId: 42,
-        minute: 90,
-        extraMinute: 5,
-      },
-      scorer: player(40, 'Away player'),
-      assister: player(null, null),
-    };
-    const unknownRed = {
-      ...secondYellow,
-      event: { ...secondYellow.event, detail: 'Red Card', minute: 79, extraMinute: null },
-      scorer: player(null, null),
-    };
-    const events = [
-      goal,
-      goal,
-      ownGoal,
-      secondYellow,
-      { ...secondYellow, event: { ...secondYellow.event, detail: 'Red Card' } },
-      unknownRed,
+describe('Premier League matchweek XI', () => {
+  it('prefers the active played week and falls back to the latest finished match', async () => {
+    const onRead = vi.fn();
+    const db = mockDB([rating(1, 41, 1, 'G'), rating(1, 42, 2, 'F')], [], onRead);
+    const fixtures = [
+      fixture(1, 15),
+      fixture(2, 15, { statusCode: 'PST', homeScore: null, awayScore: null }),
+      fixture(3, 23),
+      fixture(4, 16, { statusCode: 'NS', homeScore: null, awayScore: null }),
+      fixture(5, 39),
     ];
-    const normal = fixture(1, 15, { homeScore: 2 });
-    const postponed = fixture(2, 15, { statusCode: 'PST', homeScore: null, awayScore: null });
-    const moved = fixture(3, 23, { homeScore: 3, awayScore: 1 });
-    const recap = await getPremierLeagueMatchweek(
-      mockDB(events),
-      2026,
-      [normal, postponed, moved],
-      15,
-      'en',
-    );
 
-    expect(recap).toMatchObject({
+    expect(await getPremierLeagueMatchweek(db, 2026, fixtures, 15, 'en')).toMatchObject({
       roundNumber: 15,
-      completedMatches: 1,
       totalMatches: 2,
-      totalGoals: 2,
-      totalAssists: 1,
-      totalDismissals: 2,
-      eventsMatches: 1,
-      highestScoringMatch: { id: 1 },
-      topScorers: [{ playerId: 1, total: 1 }],
-      topAssisters: [{ playerId: 2, total: 1 }],
-      dismissals: [
-        { playerId: null, kind: 'redCard', minute: 79 },
-        { playerId: 40, kind: 'secondYellow', minute: 90, extraMinute: 5, fixtureId: 1 },
-      ],
+      ratedMatches: 1,
+      ratingLeaders: { G: [{ playerId: 1 }], F: [{ playerId: 2 }] },
     });
-  });
-
-  it('distinguishes an observed empty timeline from a missing or superseded timeline', async () => {
-    const match = fixture(1, 15, { scoreRevision: 2 });
-    const covered = { ...observation, event: null, scoreRevision: 2, eventsRevision: 2 };
-    const stale = { ...covered, eventsRevision: 1 };
-
-    expect(
-      await getPremierLeagueMatchweek(mockDB([covered]), 2026, [match], 16, 'en'),
-    ).toMatchObject({ roundNumber: 15, eventsMatches: 1, totalAssists: 0, totalDismissals: 0 });
-    expect(await getPremierLeagueMatchweek(mockDB([stale]), 2026, [match], 15, 'en')).toMatchObject(
-      { eventsMatches: 0, totalAssists: null, totalDismissals: null },
-    );
-    expect(
-      await getPremierLeagueMatchweek(
-        mockDB([
-          {
-            ...covered,
-            eventsObservedAt: null,
-          },
-        ]),
-        2026,
-        [match],
-        15,
-        'en',
-      ),
-    ).toMatchObject({ eventsMatches: 0, totalAssists: null, totalDismissals: null });
+    expect(await getPremierLeagueMatchweek(db, 2026, fixtures, 16, 'en')).toMatchObject({
+      roundNumber: 23,
+      totalMatches: 1,
+      ratedMatches: 0,
+    });
+    expect(onRead.mock.calls.map(([table]) => table)).toEqual([
+      fixturePlayerStats,
+      fixtureLineups,
+      fixturePlayerStats,
+      fixtureLineups,
+    ]);
   });
 
   it('builds a complete XI from 60-minute appearances and uses saved position and fixture kit', async () => {
@@ -211,25 +117,25 @@ describe('Premier League matchweek recap', () => {
         colors: { goalkeeper: kit },
       },
     ];
-    const recap = await getPremierLeagueMatchweek(
-      mockDB([], ratings, lineups),
+    const weekly = await getPremierLeagueMatchweek(
+      mockDB(ratings, lineups),
       2026,
       [fixture(1, 15)],
       15,
       'en',
     );
-    expect(recap?.ratedMatches).toBe(1);
-    expect(recap?.eleven?.formation).toBe('4-3-3');
-    expect(recap?.eleven?.goalkeeper).toMatchObject({
+    expect(weekly?.ratedMatches).toBe(1);
+    expect(weekly?.eleven?.formation).toBe('4-3-3');
+    expect(weekly?.eleven?.goalkeeper).toMatchObject({
       playerId: 1,
       position: 'G',
       shirtNumber: 13,
       kit,
     });
-    expect(recap?.eleven?.defenders).toHaveLength(4);
-    expect(recap?.eleven?.midfielders).toHaveLength(3);
-    expect(recap?.eleven?.forwards.map((entry) => entry.playerId)).toEqual([9, 10, 11]);
-    expect(recap?.ratingLeaders.F.map((entry) => entry.playerId)).toEqual([9, 10, 11]);
+    expect(weekly?.eleven?.defenders).toHaveLength(4);
+    expect(weekly?.eleven?.midfielders).toHaveLength(3);
+    expect(weekly?.eleven?.forwards.map((entry) => entry.playerId)).toEqual([9, 10, 11]);
+    expect(weekly?.ratingLeaders.F.map((entry) => entry.playerId)).toEqual([9, 10, 11]);
   });
 
   it.each([
@@ -244,7 +150,7 @@ describe('Premier League matchweek recap', () => {
       ),
       ...[11, 12, 13].map((id) => rating(1, 42, id, 'F', id === 13 ? '6.0' : '8.0')),
     ];
-    const result = await getPremierLeagueXI(mockDB([], rows), 2026, [fixture(1, 15)], 15, 'en');
+    const result = await getPremierLeagueXI(mockDB(rows), 2026, [fixture(1, 15)], 15, 'en');
     expect(result?.eleven?.formation).toBe(sample.formation);
     expect([
       result?.eleven?.defenders.length,
@@ -269,7 +175,7 @@ describe('Premier League matchweek recap', () => {
       ),
     );
     const result = await getPremierLeagueXI(
-      mockDB([], rows.reverse()),
+      mockDB(rows.reverse()),
       2026,
       [fixture(1, 15)],
       15,
@@ -294,7 +200,7 @@ describe('Premier League matchweek recap', () => {
     ];
     const schedule = [fixture(1, 15), fixture(2, 15)];
     const result = await getPremierLeagueXI(
-      mockDB([], [...flexible.reverse(), ...fixed]),
+      mockDB([...flexible.reverse(), ...fixed]),
       2026,
       schedule,
       15,
@@ -315,7 +221,7 @@ describe('Premier League matchweek recap', () => {
     });
     expect(result?.eleven?.midfielders.map((player) => player.playerId)).toEqual([5, 6, 7]);
     const withoutEnoughPlayers = await getPremierLeagueXI(
-      mockDB([], [...flexible.filter((player) => player.playerId !== 11), ...fixed]),
+      mockDB([...flexible.filter((player) => player.playerId !== 11), ...fixed]),
       2026,
       schedule,
       15,
@@ -410,7 +316,7 @@ describe('Premier League XI periods', () => {
   it('reads the selected week without event data and skips unplayed or invalid periods', async () => {
     const onRead = vi.fn();
     const ratings = [rating(1, 41, 1, ' g '), rating(1, 42, 2, 'F')];
-    const db = mockDB([], ratings, [], onRead);
+    const db = mockDB(ratings, [], onRead);
     const schedule = [
       fixture(1, 4),
       fixture(2, 4, { statusCode: 'NS' }),
@@ -443,14 +349,14 @@ describe('Premier League XI periods', () => {
       ratingLeaders: { G: [], D: [], M: [], F: [] },
     };
     expect(
-      await getPremierLeagueXI(mockDB([], ratings, [], onRead), 2026, schedule, 'season', 'en'),
+      await getPremierLeagueXI(mockDB(ratings, [], onRead), 2026, schedule, 'season', 'en'),
     ).toEqual({
       ...unavailable,
       ratedMatches: 341,
     });
     expect(
       await getPremierLeagueXI(
-        mockDB([], twoSidedCoverage(schedule.slice(0, 342)), [], onRead),
+        mockDB(twoSidedCoverage(schedule.slice(0, 342)), [], onRead),
         2026,
         schedule,
         'season',
@@ -507,7 +413,7 @@ describe('Premier League XI periods', () => {
     ];
     // Input order need not match kickoff order or ranking order.
     const view = await getPremierLeagueXI(
-      mockDB([], ratings.reverse(), lineups),
+      mockDB(ratings.reverse(), lineups),
       2026,
       schedule,
       'season',

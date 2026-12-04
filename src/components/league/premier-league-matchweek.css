@@ -2,124 +2,10 @@
   container: premier-overview / inline-size;
 }
 
-.pl-matchweek-recap .pl-head,
-.pl-matchweek-xi .pl-head,
-.pl-matchweek-ratings .pl-head {
-  flex-wrap: wrap;
-  align-items: baseline;
-  align-content: center;
-  gap: 4px 10px;
-}
-
 .pl-matchweek-meta {
   color: var(--muted);
   font-size: 0.875rem;
   white-space: nowrap;
-}
-
-.pl-matchweek-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--card-radius);
-  overflow: hidden;
-}
-
-.pl-matchweek-metrics {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  border-block-end: 1px solid var(--line);
-}
-
-.pl .pl-matchweek-metrics button {
-  display: grid;
-  align-content: center;
-  justify-items: start;
-  gap: 4px;
-  min-block-size: 68px;
-  min-inline-size: 0;
-  padding: 10px clamp(8px, 1vw, 16px);
-  border-block-end: 3px solid transparent;
-  text-align: start;
-}
-
-.pl .pl-matchweek-metrics button + button {
-  border-inline-start: 1px solid var(--line);
-}
-
-.pl[data-premier-league] .pl-matchweek-metrics button[aria-pressed='true'] {
-  color: var(--pl-active-ink);
-  border-block-end-color: currentColor;
-}
-
-.pl .pl-matchweek-metrics button[aria-pressed='false']:hover,
-.pl a.pl-matchweek-event:hover {
-  background: var(--hover);
-}
-
-.pl-matchweek-metrics strong {
-  font-size: var(--ds-h2);
-  line-height: 1.1;
-}
-
-.pl-matchweek-metrics button span {
-  font-size: 0.875rem;
-  color: var(--muted);
-  line-height: 1.25;
-}
-
-.pl .pl-matchweek-card :is(a, button):focus-visible {
-  outline-offset: -3px;
-}
-
-.pl-matchweek-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-
-.pl-matchweek-list li + li {
-  border-block-start: 1px solid var(--line);
-}
-
-.pl-matchweek-event {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 8px;
-  min-block-size: 44px;
-  padding: 7px 12px;
-  font-weight: 620;
-  overflow-wrap: anywhere;
-}
-
-.pl-matchweek-event small,
-.pl-matchweek-leader small {
-  display: block;
-  color: var(--muted);
-  font-size: 0.8125rem;
-  font-weight: 450;
-}
-
-.pl-matchweek-minute {
-  color: var(--color-red, #b51e3c);
-}
-
-html:not([data-theme='light']) .pl-matchweek-minute {
-  color: #ff91a6;
-}
-
-.pl-matchweek-coverage {
-  margin: 0;
-  padding: 8px 12px;
-  color: var(--muted);
-  font-size: 0.875rem;
-}
-
-.pl-matchweek-highlight {
-  display: grid;
-  gap: 4px;
-  padding: 10px 12px;
-  border-block-start: 1px solid var(--line);
 }
 
 .pl-matchweek-result,
@@ -142,7 +28,6 @@ html:not([data-theme='light']) .pl-matchweek-minute {
 }
 
 .mc .pl-matchweek-xi .pl-head,
-.mc .pl-matchweek-xi .pl-matchweek-footer,
 .mc .pl-matchweek-xi .pl-matchweek-pitch,
 .mc .pl-matchweek-xi .pl-matchweek-xi-status {
   inline-size: min(100%, 355px);
@@ -151,6 +36,7 @@ html:not([data-theme='light']) .pl-matchweek-minute {
 
 .pl-matchweek-xi .pl-matchweek-xi-head {
   align-items: center;
+  align-content: center;
   gap: 8px 12px;
 }
 
@@ -220,24 +106,6 @@ html:not([data-theme='light']) .pl-matchweek-minute {
   text-align: center;
 }
 
-.pl-matchweek-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 3px 10px;
-  margin-block-start: 6px;
-}
-
-.pl .pl-matchweek-footer .link {
-  display: inline-flex;
-  align-items: center;
-  min-block-size: 44px;
-  color: var(--green);
-  font-size: 0.875rem;
-  font-weight: 650;
-}
-
 .pl-matchweek-dialog .lu-modal-top h2 {
   overflow-wrap: anywhere;
 }
@@ -281,32 +149,6 @@ html:not([data-theme='light']) .pl-matchweek-minute {
   color: var(--green);
 }
 
-.pl-matchweek-position-col {
-  width: clamp(76px, 26%, 150px);
-}
-
-.pl .pl-matchweek-ratings tbody th {
-  font-size: 0.875rem;
-  font-weight: 650;
-  overflow-wrap: anywhere;
-}
-
-.pl-matchweek-leader {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-block-size: 44px;
-  font-weight: 650;
-  overflow-wrap: anywhere;
-}
-
-.pl-matchweek-leader img,
-.pl-matchweek-leader svg,
-.pl-matchweek-event img,
-.pl-matchweek-event svg {
-  flex: none;
-}
-
 .pl-matchweek-panel .pl-overview > :is(.pl-main, .pl-side) {
   display: flex;
   flex-direction: column;
@@ -336,9 +178,7 @@ html:not([data-theme='light']) .pl-matchweek-minute {
       grid-row: 2;
     }
 
-    .mc
-      .pl-matchweek-xi
-      :is(.pl-head, .pl-matchweek-footer, .pl-matchweek-pitch, .pl-matchweek-xi-status) {
+    .mc .pl-matchweek-xi :is(.pl-head, .pl-matchweek-pitch, .pl-matchweek-xi-status) {
       inline-size: 100%;
     }
   }

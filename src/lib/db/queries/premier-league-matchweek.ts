@@ -1,11 +1,9 @@
 import { and, eq, inArray, isNotNull } from 'drizzle-orm';
 import type { NeonHttpDatabase } from 'drizzle-orm/neon-http';
-import { alias } from 'drizzle-orm/pg-core';
 import { PREMIER_LEAGUE_ID } from '@/lib/competitions/premier-league-featured';
 import { teamLabel } from '@/lib/i18n/localized-names';
 import type { ResolvedKitPalette } from '@/lib/match/kit-colours';
-import { eventKind, isGoalKind, isShootout } from '@/lib/match/match-view';
-import { coercePlayerId, normPlayerName } from '@/lib/match/player-identity';
+import { coercePlayerId } from '@/lib/match/player-identity';
 import { matchHref } from '@/lib/seo/match-slug';
 import { isUnderage } from '@/lib/utils/age';
 import type { FixtureWithTeams } from '../queries';
@@ -28,31 +26,13 @@ const SEASON_RATING_COVERAGE = 0.9;
 const SEASON_MINIMUM_MINUTES = 1710;
 const MAX_REPORTED_MATCH_MINUTES = 120;
 
-interface Person {
-  playerId: number | null;
-  playerSlug: string | null;
-  playerName: string;
-  teamId: number | null;
-  teamName: string;
-  teamLogo: string | null;
-}
-
-export interface MatchweekLeader extends Person {
-  total: number;
-}
-
-export interface MatchweekDismissal extends Person {
-  kind: 'redCard' | 'secondYellow';
-  minute: number | null;
-  extraMinute: number | null;
-  fixtureId: number;
-  fixtureHref: string;
-}
-
-export interface MatchweekRatedPlayer extends Person {
+export interface MatchweekRatedPlayer {
   playerId: number;
   playerSlug: string;
+  playerName: string;
   teamId: number;
+  teamName: string;
+  teamLogo: string | null;
   fixtureId: number;
   fixtureHref: string;
   shirtNumber: number | null;
@@ -70,27 +50,16 @@ export interface MatchweekEleven {
   forwards: MatchweekRatedPlayer[];
 }
 
-export interface PremierLeagueMatchweek {
-  roundNumber: number;
-  completedMatches: number;
-  totalMatches: number;
-  totalGoals: number;
-  totalAssists: number | null;
-  totalDismissals: number | null;
-  eventsMatches: number;
-  ratedMatches: number;
-  highestScoringMatch: FixtureWithTeams | null;
-  topScorers: MatchweekLeader[];
-  topAssisters: MatchweekLeader[];
-  dismissals: MatchweekDismissal[];
+export interface PremierLeagueXIView {
   eleven: MatchweekEleven | null;
   ratingLeaders: Record<Position, MatchweekRatedPlayer[]>;
+  ratedMatches: number;
+  totalMatches: number;
 }
 
-export type PremierLeagueXIView = Pick<
-  PremierLeagueMatchweek,
-  'eleven' | 'ratingLeaders' | 'ratedMatches' | 'totalMatches'
->;
+export interface PremierLeagueMatchweek extends PremierLeagueXIView {
+  roundNumber: number;
+}
 
 type PlayedFixture = FixtureWithTeams & { homeScore: number; awayScore: number };
 
@@ -132,10 +101,10 @@ export function getPremierLeagueXIPeriods(fixtures: FixtureWithTeams[]) {
   };
 }
 
-const goalsIn = (fixture: PlayedFixture) => fixture.homeScore + fixture.awayScore;
-
 function getRound(fixtures: FixtureWithTeams[], currentRound: number | null | undefined) {
-  const finished = fixtures.filter(hasResult).filter((fixture) => (fixture.roundNumber ?? 0) > 0);
+  const finished = fixtures
+    .filter(hasResult)
+    .filter((fixture) => isLeagueRound(fixture.roundNumber));
   if (finished.some((fixture) => fixture.roundNumber === currentRound)) return currentRound;
   return finished.reduce<PlayedFixture | null>(
     (latest, fixture) => (!latest || fixture.kickoffAt > latest.kickoffAt ? fixture : latest),
@@ -161,7 +130,6 @@ function fixtureHref(locale: string, fixture: FixtureWithTeams) {
 function displayPlayerName(
   player: { first: string | null; last: string | null; names: Record<string, string> | null },
   locale: string,
-  fallback: string | null = null,
 ) {
   const translated = locale === 'en' ? null : player.names?.[locale]?.trim();
   return (
@@ -171,211 +139,8 @@ function displayPlayerName(
       lastname: player.last,
       nameI18n: player.names,
       locale,
-      fallback,
     })
   );
-}
-
-function personKey(person: Person) {
-  return person.playerId == null
-    ? `${person.teamId}:${normPlayerName(person.playerName)}`
-    : String(person.playerId);
-}
-
-function addLeader(totals: Map<string, MatchweekLeader>, person: Person) {
-  const key = personKey(person);
-  const existing = totals.get(key);
-  totals.set(key, { ...person, total: (existing?.total ?? 0) + 1 });
-}
-
-function rankLeaders(totals: Map<string, MatchweekLeader>, locale: string) {
-  return [...totals.values()]
-    .sort(
-      (a, b) =>
-        b.total - a.total ||
-        a.playerName.localeCompare(b.playerName, locale) ||
-        (a.teamId ?? 0) - (b.teamId ?? 0) ||
-        (a.playerId ?? 0) - (b.playerId ?? 0),
-    )
-    .slice(0, 3);
-}
-
-function roundEvents(db: DB, seasonYear: number, fixtureIds: number[]) {
-  const { fixtures, fixtureEvents, players } = schema;
-  const scorer = alias(players, 'scoring_player');
-  const assister = alias(players, 'assisting_player');
-  return db
-    .select({
-      fixtureId: fixtures.id,
-      scoreRevision: fixtures.scoreRevision,
-      eventsRevision: fixtures.eventsRevision,
-      eventsObservedAt: fixtures.eventsObservedAt,
-      event: {
-        id: fixtureEvents.id,
-        teamId: fixtureEvents.teamId,
-        minute: fixtureEvents.minute,
-        extraMinute: fixtureEvents.extraMinute,
-        type: fixtureEvents.type,
-        detail: fixtureEvents.detail,
-        comments: fixtureEvents.comments,
-      },
-      scorer: {
-        id: fixtureEvents.playerId,
-        slug: scorer.slug,
-        first: scorer.firstname,
-        last: scorer.lastname,
-        names: scorer.name,
-        fallback: fixtureEvents.playerName,
-      },
-      assister: {
-        id: fixtureEvents.assistPlayerId,
-        slug: assister.slug,
-        first: assister.firstname,
-        last: assister.lastname,
-        names: assister.name,
-        fallback: fixtureEvents.assistName,
-      },
-    })
-    .from(fixtures)
-    .leftJoin(fixtureEvents, eq(fixtures.id, fixtureEvents.fixtureId))
-    .leftJoin(scorer, eq(fixtureEvents.playerId, scorer.id))
-    .leftJoin(assister, eq(fixtureEvents.assistPlayerId, assister.id))
-    .where(
-      and(
-        eq(fixtures.competitionId, PREMIER_LEAGUE_ID),
-        eq(fixtures.seasonYear, seasonYear),
-        inArray(fixtures.id, fixtureIds),
-      ),
-    );
-}
-
-type EventRow = Awaited<ReturnType<typeof roundEvents>>[number];
-type ObservedEvent = NonNullable<EventRow['event']>;
-
-function toPerson(
-  player: EventRow['scorer'],
-  locale: string,
-  fixture: PlayedFixture,
-  teamId: number | null,
-): Person {
-  const team = fixtureTeam(fixture, teamId);
-  return {
-    playerId: player?.id ?? null,
-    playerSlug: player?.slug ?? null,
-    playerName: player ? displayPlayerName(player, locale, player.fallback) : '',
-    teamId,
-    teamName: teamLabel(team, locale),
-    teamLogo: team?.logoUrl ?? null,
-  };
-}
-
-function recapEvents(rows: EventRow[], completed: PlayedFixture[], locale: string) {
-  const byFixture = new Map<number, EventRow[]>();
-  for (const row of rows) {
-    const group = byFixture.get(row.fixtureId);
-    if (group) group.push(row);
-    else byFixture.set(row.fixtureId, [row]);
-  }
-
-  const topScorers = new Map<string, MatchweekLeader>();
-  const topAssisters = new Map<string, MatchweekLeader>();
-  const dismissals: MatchweekDismissal[] = [];
-  let eventsMatches = 0;
-  let totalAssists = 0;
-
-  for (const fixture of completed) {
-    const source = byFixture.get(fixture.id);
-    const observation = source?.[0];
-    if (!source || !observation) continue;
-    if (
-      observation.eventsRevision !== observation.scoreRevision ||
-      (fixture.scoreRevision != null && observation.scoreRevision !== fixture.scoreRevision)
-    )
-      continue;
-
-    const dedup = new Map<string, { row: EventRow; event: ObservedEvent }>();
-    for (const row of source) {
-      const event = row.event;
-      if (!event || isShootout(event)) continue;
-      const player = row.scorer?.id ?? normPlayerName(row.scorer?.fallback ?? '');
-      const assist = row.assister?.id ?? normPlayerName(row.assister?.fallback);
-      const key = JSON.stringify([
-        event.teamId,
-        event.minute,
-        event.extraMinute,
-        player,
-        assist,
-        event.type,
-        event.detail,
-        event.comments,
-      ]);
-      dedup.set(key, { row, event });
-    }
-    if (!observation.eventsObservedAt && !dedup.size) continue;
-    const events = [...dedup.values()];
-    const goals = events.filter(({ event }) => isGoalKind(eventKind(event)));
-    if (
-      goals.some(({ event }) => event.teamId == null) ||
-      goals.length !== goalsIn(fixture) ||
-      goals.filter(({ event }) => event.teamId === fixture.homeTeamId).length !==
-        fixture.homeScore ||
-      goals.filter(({ event }) => event.teamId === fixture.awayTeamId).length !== fixture.awayScore
-    )
-      continue;
-
-    eventsMatches++;
-    for (const { row, event } of goals) {
-      if (eventKind(event) === 'ownGoal') continue;
-      const scorer = toPerson(row.scorer, locale, fixture, event.teamId);
-      const assister = toPerson(row.assister, locale, fixture, event.teamId);
-      if (scorer.playerName) addLeader(topScorers, scorer);
-      if (assister.playerName || assister.playerId != null) {
-        totalAssists++;
-        if (assister.playerName) addLeader(topAssisters, assister);
-      }
-    }
-
-    const sentOff = new Map<string, MatchweekDismissal>();
-    for (const { row, event } of events) {
-      const eventType = eventKind(event);
-      if (eventType !== 'redCard' && eventType !== 'secondYellow') continue;
-      const player = toPerson(row.scorer, locale, fixture, event.teamId);
-      const kind =
-        eventType === 'secondYellow' || /yellow[\s-]+red/i.test(event.detail ?? '')
-          ? 'secondYellow'
-          : 'redCard';
-      const key =
-        player.playerName || player.playerId != null
-          ? `${event.teamId}:${personKey(player)}`
-          : `${event.teamId}:${event.minute}:${event.extraMinute}`;
-      const previous = sentOff.get(key);
-      if (!previous || kind === 'secondYellow')
-        sentOff.set(key, {
-          ...player,
-          kind,
-          minute: event.minute,
-          extraMinute: event.extraMinute,
-          fixtureId: fixture.id,
-          fixtureHref: fixtureHref(locale, fixture),
-        });
-    }
-    dismissals.push(
-      ...[...sentOff.values()].sort(
-        (a, b) =>
-          (a.minute ?? Number.MAX_SAFE_INTEGER) - (b.minute ?? Number.MAX_SAFE_INTEGER) ||
-          (a.extraMinute ?? 0) - (b.extraMinute ?? 0),
-      ),
-    );
-  }
-
-  return {
-    eventsMatches,
-    totalAssists: eventsMatches > 0 ? totalAssists : null,
-    totalDismissals: eventsMatches > 0 ? dismissals.length : null,
-    topScorers: rankLeaders(topScorers, locale),
-    topAssisters: rankLeaders(topAssisters, locale),
-    dismissals,
-  };
 }
 
 function fixtureRatings(db: DB, seasonYear: number, fixtureIds: number[]) {
@@ -654,7 +419,7 @@ function selectMatchweekXI(
   };
 }
 
-function recapRatings(
+function matchweekRatings(
   rows: RatingRow[],
   lineups: LineupRow[],
   completed: PlayedFixture[],
@@ -830,7 +595,7 @@ export async function getPremierLeagueXI(
   ]);
   return {
     totalMatches: roundFixtures.length,
-    ...recapRatings(ratings, lineups, completed, locale),
+    ...matchweekRatings(ratings, lineups, completed, locale),
   };
 }
 
@@ -845,27 +610,6 @@ export async function getPremierLeagueMatchweek(
   const roundNumber = getRound(fixtures, currentRound);
   if (roundNumber == null) return null;
 
-  const roundFixtures = fixtures.filter((fixture) => fixture.roundNumber === roundNumber);
-  const completed = roundFixtures
-    .filter(hasResult)
-    .sort((a, b) => a.kickoffAt.getTime() - b.kickoffAt.getTime() || a.id - b.id);
-  const fixtureIds = completed.map(({ id }) => id);
-  const [events, ratings, lineups] = await Promise.all([
-    roundEvents(db, seasonYear, fixtureIds),
-    fixtureRatings(db, seasonYear, fixtureIds),
-    fixtureLineups(db, fixtureIds),
-  ]);
-
-  return {
-    roundNumber,
-    completedMatches: completed.length,
-    totalMatches: roundFixtures.length,
-    totalGoals: completed.reduce((total, fixture) => total + goalsIn(fixture), 0),
-    highestScoringMatch: completed.reduce<PlayedFixture | null>(
-      (highest, fixture) => (!highest || goalsIn(fixture) > goalsIn(highest) ? fixture : highest),
-      null,
-    ),
-    ...recapEvents(events, completed, locale),
-    ...recapRatings(ratings, lineups, completed, locale),
-  };
+  const xi = await getPremierLeagueXI(db, seasonYear, fixtures, roundNumber, locale);
+  return xi ? { roundNumber, ...xi } : null;
 }

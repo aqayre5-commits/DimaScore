@@ -52,7 +52,7 @@ import {
   mapAssists,
   usePatchedFixtures,
 } from './CompetitionBits';
-import { PremierLeagueRecap, PremierLeagueXI } from './PremierLeagueMatchweek';
+import { PremierLeagueXI } from './PremierLeagueMatchweek';
 import '../competition-page.css';
 import '../premier-league-matchweek.css';
 import '@/components/home/home-page.css';
@@ -425,9 +425,6 @@ export function CompetitionPage({
                   ))
                 )}
               </section>
-              {matchweek && (
-                <PremierLeagueRecap key={matchweek.roundNumber} week={matchweek} locale={locale} />
-              )}
             </div>
             <div className="pl-side">
               <section className="pl-summary">
