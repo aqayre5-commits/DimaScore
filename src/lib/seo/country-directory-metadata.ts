@@ -5,6 +5,7 @@ import type { DirectoryCountry } from '@/lib/directory/country';
 import { defaultLocale, locales, type Locale } from '@/lib/i18n/config';
 import { hubOgImage } from '@/lib/seo/hub-og-image';
 import { countriesDirectoryPath, countryDirectoryPath } from './country-directory-url';
+import { DEFAULT_SHARE_IMAGE } from './default-share-image';
 
 function directoryAlternates(path: (locale: Locale) => string, locale: Locale) {
   const languages = Object.fromEntries(locales.map((loc) => [loc, `${BASE_URL}${path(loc)}`]));
@@ -47,7 +48,7 @@ export async function countryDirectoryMetadata(
       siteName: 'DimaScore',
       locale: ogLocales[locale],
       type: 'website',
-      ...(images && { images: images.og }),
+      images: images?.og ?? [DEFAULT_SHARE_IMAGE],
     },
     twitter: {
       card: 'summary_large_image',

@@ -4,6 +4,7 @@ import { setRequestLocale, getTranslations } from 'next-intl/server';
 import { cacheLife } from 'next/cache';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { buildTeamMeta } from '@/lib/seo/hub-metadata';
+import { DEFAULT_SHARE_IMAGE } from '@/lib/seo/default-share-image';
 import { isTeamIndexable } from '@/lib/seo/indexable';
 import { locales, defaultLocale, type Locale } from '@/lib/i18n/config';
 import type { BreadcrumbSegment } from '@/components/chrome/SeoBreadcrumb';
@@ -95,6 +96,7 @@ export async function teamHubMetadata(
       siteName: 'DimaScore',
       locale: typedLocale === 'fr' ? 'fr_FR' : typedLocale === 'ar' ? 'ar_MA' : 'en_US',
       type: 'website',
+      images: [DEFAULT_SHARE_IMAGE],
     },
     twitter: { card: 'summary_large_image', title, description },
   };
