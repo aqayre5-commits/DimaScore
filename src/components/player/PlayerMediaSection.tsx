@@ -18,8 +18,8 @@ export async function PlayerMediaSection({ playerId, locale }: PlayerMediaSectio
   if (videos.length === 0) return null;
 
   return (
-    <section id="videos" className="rounded-lg border border-border-subtle bg-bg-surface p-4">
-      <h2 className="label-caps mb-3">{t('videos')}</h2>
+    <section id="videos" className="player-section player-media">
+      <h2>{t('videos')}</h2>
       <MediaGrid videos={videos} />
     </section>
   );

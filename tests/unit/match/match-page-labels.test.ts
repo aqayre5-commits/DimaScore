@@ -15,7 +15,7 @@ describe('fixture labels', () => {
 describe('flagImageSrc (the image the header shows, reused by the SportsEvent image)', () => {
   it('is the flag for a national team and the crest for a club', () => {
     expect(flagImageSrc({ countryCode: 'MA', logoUrl: 'https://x/31.png', isNational: true })).toBe(
-      'https://media.api-sports.io/flags/ma.svg',
+      '/flags/ma.svg',
     );
     expect(
       flagImageSrc({ countryCode: 'GB', logoUrl: 'https://x/50.png', isNational: false }),

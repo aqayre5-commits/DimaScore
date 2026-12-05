@@ -1,53 +1,45 @@
 .country-calendar {
   min-inline-size: 0;
-  padding-block-end: 10px;
-}
-
-.country-calendar > h2 {
-  margin: 0 0 4px;
-  font-size: clamp(19px, 2vw, 24px);
-  font-weight: 760;
 }
 
 .country-calendar-local {
-  margin: 0;
-  color: var(--muted, currentColor);
-  font-size: 12px;
+  color: var(--muted);
+  font-size: 13px;
 }
 
 .country-calendar-filters {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-block: 14px;
+  margin-block: 10px 14px;
 }
 
 .country-status {
+  display: flex;
+  align-items: stretch;
+  border-block-end: 1px solid var(--line);
+}
+
+.pl .country-status a {
   display: inline-flex;
-  gap: 2px;
-  border-radius: 7px;
-  border: 1px solid var(--rule, #d1dbd6);
-  background: var(--surface, transparent);
-  padding: 3px;
-}
-
-.country-status a {
-  display: grid;
-  place-items: center;
+  justify-content: center;
+  align-items: center;
   min-block-size: 44px;
-  min-inline-size: 0;
   padding: 4px 10px;
-  color: var(--muted, currentColor);
-  border-radius: 5px;
-  font-size: 14px;
-  font-weight: 700;
+  border-block-end: 3px solid transparent;
   text-align: center;
+  font-size: 14px;
+  font-weight: 580;
 }
 
-.country-status a[aria-current='true'] {
-  background: var(--bg, transparent);
-  color: var(--green, currentColor);
-  box-shadow: 0 0 0 1px var(--edge, #9aaea5);
+.pl .country-status a[aria-current='true'] {
+  border-block-end-color: currentColor;
+  color: var(--ds-active-ink);
+  font-weight: 710;
+}
+
+.pl .country-status a:focus-visible {
+  outline-offset: -3px;
 }
 
 .country-select {
@@ -55,25 +47,23 @@
   min-inline-size: 0;
   max-inline-size: 100%;
   min-block-size: 44px;
-  border: 1px solid var(--edge, #9aaea5);
-  border-radius: 7px;
   padding-inline: 8px;
-  color: var(--ink, currentColor);
-  background: var(--bg, transparent);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--field);
+  color: var(--ink);
   font-size: 14px;
   font-weight: 600;
 }
 
-.country-calendar-day {
-  border-block-start: 1px solid var(--rule, #d1dbd6);
-  padding-block: 13px;
-  margin-block-start: 8px;
+.country-calendar-day + .country-calendar-day {
+  margin-block-start: var(--section);
 }
 
 .country-calendar-day h3 {
-  margin: 0 0 7px;
-  font-size: 17px;
-  font-weight: 740;
+  color: var(--ink);
+  font-size: var(--row-size);
+  font-weight: 700;
 }
 
 .country-calendar-group + .country-calendar-group {
@@ -81,32 +71,23 @@
 }
 
 .country-calendar-empty {
-  padding: 16px;
-  color: var(--muted, currentColor);
-  border: 1px solid var(--edge, #9aaea5);
-  border-radius: var(--radius, 8px);
+  padding: var(--card-inset);
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  color: var(--muted);
 }
 
-.country-calendar-empty p {
-  margin: 0;
-}
-
-.country-calendar-empty a,
-.country-more-matches {
+.pl .country-calendar-empty a,
+.pl .country-more-matches {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   min-block-size: 44px;
-  color: var(--green, currentColor);
-  font-weight: 700;
+  color: var(--green);
+  font-weight: 650;
 }
 
-.country-calendar :is(a, button, select):focus-visible {
-  outline: 2px solid var(--green, currentColor);
-  outline-offset: 2px;
-}
-
-@media (max-width: 700px) {
+@container public-content (max-width: 700px) {
   .country-calendar-filters {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

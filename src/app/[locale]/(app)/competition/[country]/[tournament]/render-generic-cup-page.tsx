@@ -1,26 +1,7 @@
-import { cacheLife } from 'next/cache';
 import type { Locale } from '@/lib/i18n/config';
-import {
-  getRelatedCompetitionIds,
-  type MegaMenuEntry,
-} from '@/lib/constants/competitions-mega-menu';
-import { db } from '@/lib/db/client';
-import { getLeagueCoverage, type getCompetitionById } from '@/lib/db/queries/league';
-import { getInjuriesForCompetition } from '@/lib/db/queries/injuries';
-import { InjuriesTab } from '@/components/league/InjuriesTab';
-import { LeagueAboutCard } from '@/components/league/LeagueAboutCard';
-import { RelatedCompetitions } from '@/components/tournament/RelatedCompetitions';
-import { CompetitionMediaSection } from '@/components/tournament/CompetitionMediaSection';
+import type { MegaMenuEntry } from '@/lib/constants/competitions-mega-menu';
+import type { getCompetitionById } from '@/lib/db/queries/league';
 import { renderDomesticCupPage } from './render-domestic-cup-page';
-
-async function getCoveredInjuries(competitionId: number, seasonYear: number, locale: Locale) {
-  'use cache';
-  cacheLife('minutes');
-  const coverage = await getLeagueCoverage(db, competitionId, seasonYear);
-  return coverage?.injuries
-    ? getInjuriesForCompetition(db, competitionId, seasonYear, 30, locale)
-    : null;
-}
 
 /** Render remaining finals and qualifiers with the shared fixtures, standings and draw. */
 export function renderGenericCupPage(
@@ -44,22 +25,6 @@ export function renderGenericCupPage(
     seasonParam,
     roundSlug,
     bracket,
-    {
-      legacyGroupStage: true,
-      belowContent: async (seasonYear) => {
-        const injuries = await getCoveredInjuries(competition.id, seasonYear, locale);
-        return (
-          <>
-            <LeagueAboutCard competition={competition} seasonYear={seasonYear} locale={locale} />
-            {injuries != null && <InjuriesTab injuries={injuries} />}
-            <RelatedCompetitions
-              competitionIds={getRelatedCompetitionIds(competition.id)}
-              locale={locale}
-            />
-            <CompetitionMediaSection competitionId={competition.id} locale={locale} />
-          </>
-        );
-      },
-    },
+    { legacyGroupStage: true },
   );
 }

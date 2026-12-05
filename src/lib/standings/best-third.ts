@@ -23,6 +23,29 @@ export interface BestThirdResult {
   hasTiesRequiringFallback: boolean;
 }
 
+type RankingCriterion = 'points' | 'goalDiff' | 'goalsFor';
+
+function rankBuckets(
+  rows: StandingRow[],
+  [criterion, ...remaining]: RankingCriterion[],
+): StandingRow[][] {
+  if (rows.length < 2 || criterion == null) return [rows];
+
+  const byValue = new Map<number, StandingRow[]>();
+  for (const row of rows) {
+    const value = row[criterion];
+    // A missing measure leaves this bucket unresolved at the current criterion.
+    if (value == null) return [rows];
+    const bucket = byValue.get(value) ?? [];
+    bucket.push(row);
+    byValue.set(value, bucket);
+  }
+
+  return [...byValue]
+    .sort(([a], [b]) => b - a)
+    .flatMap(([, bucket]) => rankBuckets(bucket, remaining));
+}
+
 /**
  * Derive sorted best-third-placed table from group standings.
  * Sort: points DESC → goalDiff DESC → goalsFor DESC → shared ranks when the remaining criteria are unavailable.
@@ -35,43 +58,32 @@ export function computeBestThirdPlaced(standings: StandingRow[]): BestThirdResul
   );
   const thirdPlaced = eligibleGroups.filter((s) => s.rank === 3 && (s.rankEnd ?? 3) === 3);
 
-  const sorted = [...thirdPlaced].sort((a, b) => {
-    if (b.points !== a.points) return b.points - a.points;
-    const diffB = b.goalDiff ?? 0;
-    const diffA = a.goalDiff ?? 0;
-    if (diffB !== diffA) return diffB - diffA;
-    const gfB = b.goalsFor ?? 0;
-    const gfA = a.goalsFor ?? 0;
-    if (gfB !== gfA) return gfB - gfA;
-    return 0;
-  });
-
-  const key = (row: StandingRow) => JSON.stringify([row.points, row.goalDiff, row.goalsFor]);
+  const buckets = rankBuckets(thirdPlaced, ['points', 'goalDiff', 'goalsFor']);
   const hasTiesRequiringFallback =
-    eligibleGroups.length > thirdPlaced.length || new Set(sorted.map(key)).size < sorted.length;
-  const positions = new Map<string, { start: number; end: number }>();
-  sorted.forEach((row, i) => {
-    const rank = positions.get(key(row)) ?? { start: i + 1, end: i + 1 };
-    rank.end = i + 1;
-    positions.set(key(row), rank);
+    eligibleGroups.length > thirdPlaced.length || buckets.some((bucket) => bucket.length > 1);
+  let nextRank = 1;
+  const rows: BestThirdRow[] = buckets.flatMap((bucket) => {
+    const crossGroupRank = nextRank;
+    nextRank += bucket.length;
+    const rankEnd = nextRank - 1;
+    return bucket.map((row) => ({
+      crossGroupRank,
+      rankEnd,
+      group: row.groupLabel,
+      teamId: row.teamId,
+      rank: row.rank,
+      points: row.points,
+      played: row.played,
+      won: row.won,
+      drawn: row.drawn,
+      lost: row.lost,
+      goalsFor: row.goalsFor,
+      goalsAgainst: row.goalsAgainst,
+      goalDiff: row.goalDiff,
+      form: row.form,
+      team: row.team,
+    }));
   });
-  const rows: BestThirdRow[] = sorted.map((row) => ({
-    crossGroupRank: positions.get(key(row))!.start,
-    rankEnd: positions.get(key(row))!.end,
-    group: row.groupLabel,
-    teamId: row.teamId,
-    rank: row.rank,
-    points: row.points,
-    played: row.played,
-    won: row.won,
-    drawn: row.drawn,
-    lost: row.lost,
-    goalsFor: row.goalsFor,
-    goalsAgainst: row.goalsAgainst,
-    goalDiff: row.goalDiff,
-    form: row.form,
-    team: row.team,
-  }));
 
   return { rows, hasTiesRequiringFallback };
 }

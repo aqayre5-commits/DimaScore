@@ -97,14 +97,12 @@ export function formatDateLabel(
   todayLabel: string,
   timeZone: string | undefined = SITE_TZ,
 ): string {
-  const todayKey = toSiteDateKey(new Date(), timeZone);
-  if (dateKey === todayKey) return todayLabel;
+  if (todayLabel && dateKey === toSiteDateKey(new Date(), timeZone)) return todayLabel;
 
   const d = new Date(dateKey + 'T12:00:00Z');
   return new Intl.DateTimeFormat(INTL_LOCALE[locale], {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
+    ...SHORT_MATCH_DATE_OPTIONS,
+    timeZone: 'UTC',
   }).format(d);
 }
 

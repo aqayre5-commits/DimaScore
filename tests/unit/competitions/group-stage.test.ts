@@ -14,6 +14,7 @@ import {
   SINGLE_YEAR_EDITION_IDS,
 } from '@/lib/competitions/group-stage';
 import { getCompetitionFormat } from '@/lib/competitions/formats';
+import { computeBestThirdPlaced } from '@/lib/standings/best-third';
 import type { StandingRow } from '@/lib/db/queries';
 import type { CupRound } from '@/lib/competitions/domestic-ties';
 
@@ -75,6 +76,56 @@ describe('group-stage model', () => {
       [5, 1, true],
       [2, 2, true],
       [9, 3, false],
+    ]);
+  });
+
+  it.each(['goalDiff', 'goalsFor'] as const)(
+    'keeps an unknown %s in one contiguous tie without awarding qualification through the cutoff',
+    (criterion) => {
+      const standings = [
+        row('Group A', 1, 3, 5),
+        row('Group B', 2, 3, 4),
+        { ...row('Group C', 3, 3, 4), [criterion]: null },
+        row('Group D', 4, 3, 4),
+        row('Group E', 5, 3, 3, 10, 10),
+      ];
+      const bestThirds = computeBestThirdPlaced(standings);
+      expect(bestThirds.hasTiesRequiringFallback).toBe(true);
+      expect(
+        bestThirds.rows.map(({ crossGroupRank, rankEnd }) => [crossGroupRank, rankEnd]),
+      ).toEqual([
+        [1, 1],
+        [2, 4],
+        [2, 4],
+        [2, 4],
+        [5, 5],
+      ]);
+      expect(rankThirds(buildGroups(standings), 3).map(({ qualifies }) => qualifies)).toEqual([
+        true,
+        false,
+        false,
+        false,
+        false,
+      ]);
+    },
+  );
+
+  it('applies a known goal difference before only tying the rows with missing goals scored', () => {
+    const standings = [
+      row('Group A', 1, 3, 4, 0, 4),
+      { ...row('Group B', 2, 3, 4, 0), goalsFor: null },
+      row('Group C', 3, 3, 4, 1, 1),
+    ];
+    expect(
+      rankThirds(buildGroups(standings), 2).map(({ row, rank, qualifies }) => [
+        row.teamId,
+        rank,
+        qualifies,
+      ]),
+    ).toEqual([
+      [3, 1, true],
+      [1, 2, false],
+      [2, 2, false],
     ]);
   });
 

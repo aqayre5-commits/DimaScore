@@ -1,30 +1,24 @@
 'use client';
 
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type ReactNode,
-} from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import { mcFont } from '@/components/match/centre/font';
 import type { FixtureWithTeams } from '@/lib/db/queries';
-import type { TopPlayerRow, TopCardRow, RoundInfo } from '@/lib/db/queries/league';
+import type { TopPlayerRow, RoundInfo } from '@/lib/db/queries/league';
+import type { PremierLeagueCleanSheets } from '@/lib/db/queries/premier-league-clean-sheets';
 import type { Locale } from '@/lib/i18n/config';
 import { localizeRound } from '@/lib/i18n/feed-labels';
-import { SHORT_MATCH_DATE_OPTIONS, formatDateLabel, toSiteDateKey } from '@/lib/utils/date';
-import { LocalTime, useViewerTimeZone } from '@/components/shared/LocalTime';
+import { formatDateLabel } from '@/lib/utils/date';
+import { useViewerTimeZone } from '@/components/shared/LocalTime';
 import { isFinished } from '@/lib/match-status';
 import { KNOCKOUT_ROUND_NAMES } from '@/lib/ingestion/round';
 import {
-  asDate,
   uniqueDayKeys,
   defaultDayKey,
   fixtureDayKey,
   groupFixturesByDay,
+  filterFixtures,
+  type FixtureFilter,
 } from '@/lib/competitions/template-model';
 import {
   buildCupRounds,
@@ -45,14 +39,15 @@ import {
   type CompetitionClub,
   type CompetitionHomeCards,
   CompetitionMatchRow,
+  CompetitionFixtureFilters,
   HomeFeaturedMatch,
   PeriodSelect,
-  PlayerRanking,
   StatsBoard,
   UpcomingRail,
   mapScorers,
   mapAssists,
   usePatchedFixtures,
+  useCompetitionOverview,
 } from './CompetitionBits';
 import { DrawWindow, TieCard } from './CupDraw';
 import { StagePicker } from './StagePicker';
@@ -100,21 +95,18 @@ export interface DomesticCupPageProps {
   rounds: RoundInfo[];
   topScorers: TopPlayerRow[];
   topAssists: TopPlayerRow[];
-  topCards: TopCardRow[];
+  cleanSheets?: PremierLeagueCleanSheets;
   clubs: CompetitionClub[];
   todayKey: string;
   homeCards: CompetitionHomeCards;
   statsPlayerCount?: number;
   statsThroughLabel?: string | null;
-  statsFromLabel?: string | null;
-  hideStats?: boolean;
   initialRoundSlug?: string | null;
   /** UEFA single-table league phase (CL / EL / ECL). Absent for domestic cups. */
   leaguePhase?: { standings: StandingRow[]; zones: ZoneBand[] } | null;
   /** Group-stage tournaments (World Cup, AFCON, EURO, CAF club cups, qualifiers): tables + draw. */
   groupStage?: GroupStageInput | null;
   legacyStageTabs?: boolean;
-  belowContent?: ReactNode;
 }
 
 type LegacyStageTab = 'standings' | 'knockout';
@@ -136,22 +128,6 @@ function initScript(tabHashes: Readonly<Partial<Record<string, TabKey>>>): strin
   return `(function(){try{var r=document.currentScript.parentElement;var h=decodeURIComponent(location.hash.slice(1));var a=${JSON.stringify(
     tabHashes,
   )};if(Object.hasOwn(a,h))r.setAttribute('data-tab',a[h]);}catch(e){}})();`;
-}
-
-function pickFeatured(fixtures: FixtureWithTeams[]): FixtureWithTeams | undefined {
-  const finished = fixtures
-    .filter((f) => isFinished(f.statusCode))
-    .sort((a, b) => asDate(b.kickoffAt).getTime() - asDate(a.kickoffAt).getTime());
-  if (finished[0]) return finished[0];
-  const upcoming = fixtures
-    .filter((f) => !isFinished(f.statusCode))
-    .sort((a, b) => asDate(a.kickoffAt).getTime() - asDate(b.kickoffAt).getTime());
-  return upcoming[0];
-}
-
-function nearestOnDay(fixtures: FixtureWithTeams[], dayKey: string): FixtureWithTeams | null {
-  const list = fixtures.filter((f) => fixtureDayKey(f) === dayKey);
-  return list[0] ?? null;
 }
 
 export function DomesticCupPage({
@@ -176,19 +152,16 @@ export function DomesticCupPage({
   rounds: roundInfos,
   topScorers,
   topAssists,
-  topCards,
+  cleanSheets,
   clubs,
   todayKey,
   homeCards,
   statsPlayerCount = 0,
   statsThroughLabel = null,
-  statsFromLabel = null,
-  hideStats = false,
   initialRoundSlug = null,
   leaguePhase = null,
   groupStage = null,
   legacyStageTabs = false,
-  belowContent,
 }: DomesticCupPageProps) {
   const t = useTranslations('leaguePage');
   const tCup = useTranslations('domesticCup');
@@ -198,6 +171,18 @@ export function DomesticCupPage({
   const patched = usePatchedFixtures(fixtures);
   const timeZone = useViewerTimeZone();
   const now = useMemo(() => new Date(todayKey + 'T12:00:00Z'), [todayKey]);
+  const {
+    hero: featured,
+    rail: rightRail,
+    railKind,
+    now: cardTime,
+  } = useCompetitionOverview(
+    patched,
+    competitionId,
+    seasonYear,
+    seasonYear === currentSeasonYear,
+    homeCards,
+  );
 
   const cupRounds = useMemo(
     () => buildCupRounds(competitionId, seasonYear, patched, roundInfos),
@@ -257,6 +242,7 @@ export function DomesticCupPage({
     findCupRound(cupRounds, roundSlug) ?? (knockoutSlotAsked ? undefined : startRound);
   const hasLegacyStandings =
     legacyStageTabs && ((groupStage ?? leaguePhase)?.standings.length ?? 0) > 0;
+  const hasTable = ((groupStage ?? leaguePhase)?.standings.length ?? 0) > 0;
   const hasLegacyKnockout =
     legacyStageTabs &&
     fixtures.some(
@@ -280,10 +266,10 @@ export function DomesticCupPage({
       stats: 'stats',
       teams: 'teams',
       matches: 'fixtures',
-      standings: hasLegacyStandings ? 'standings' : defaultStagesTab,
+      standings: hasTable ? 'standings' : defaultStagesTab,
       knockout: hasLegacyKnockout ? 'knockout' : defaultStagesTab,
     }),
-    [defaultStagesTab, hashes, hasLegacyKnockout, hasLegacyStandings],
+    [defaultStagesTab, hashes, hasLegacyKnockout, hasTable],
   );
 
   const [tab, setTab] = useState<TabKey>(() => {
@@ -310,28 +296,15 @@ export function DomesticCupPage({
     [patched, selectedDay, timeZone],
   );
 
-  const featured = useMemo(() => pickFeatured(patched), [patched]);
-  const tomorrowKey = useMemo(() => {
-    const d = new Date(todayKey + 'T12:00:00Z');
-    d.setUTCDate(d.getUTCDate() + 1);
-    return toSiteDateKey(d);
-  }, [todayKey]);
-  const todayMatch = useMemo(() => nearestOnDay(patched, todayKey), [patched, todayKey]);
-  const tomorrowMatch = useMemo(() => nearestOnDay(patched, tomorrowKey), [patched, tomorrowKey]);
-
-  const overviewScorers = useMemo(() => {
-    const all = mapScorers(topScorers);
-    if (all.length === 0) return all;
-    const cut = all[9]?.value;
-    if (cut == null) return all.slice(0, 10);
-    return all.filter((p, i) => i < 10 || p.value === cut);
-  }, [topScorers]);
-
-  const weekFixtures = activeRound?.fixtures;
+  const [filter, setFilter] = useState<FixtureFilter>('all');
   // Chronological within the selected round, including finished seasons (First leg before Second leg).
   const weekGroups = useMemo(
-    () => groupFixturesByDay(weekFixtures ?? [], timeZone),
-    [weekFixtures, timeZone],
+    () =>
+      groupFixturesByDay(
+        filterFixtures(activeRound?.fixtures ?? [], filter, new Date(cardTime)),
+        timeZone,
+      ),
+    [activeRound, filter, cardTime, timeZone],
   );
 
   function hrefFor(slug: string): string {
@@ -388,7 +361,7 @@ export function DomesticCupPage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [cupRounds, leaguePhase, playoffTies, locale],
   );
-  const stageIsPhase = !!leaguePhase && stageSlug === LEAGUE_PHASE_SLUG;
+  const stageIsPhase = !!leaguePhase && (tab === 'standings' || stageSlug === LEAGUE_PHASE_SLUG);
   // Stage in the draw: the picked knockout stage; domestic cups follow the active round.
   const drawSlug = !leaguePhase
     ? (activeRound?.slug ?? '')
@@ -428,17 +401,23 @@ export function DomesticCupPage({
   const visibleTabs: { key: TabKey; hash: string; label: string }[] = [
     { key: 'overview', hash: hashes.overview, label: t('overviewTab') },
     { key: 'fixtures', hash: hashes.fixtures, label: t('viewFixtures') },
+    ...(hasTable
+      ? [
+          {
+            key: 'standings' as const,
+            hash: 'standings',
+            label: hasLegacyStandings ? tTournament('standings') : t('tableTab'),
+          },
+        ]
+      : []),
     ...(!legacyStageTabs
       ? [{ key: 'stages' as const, hash: hashes.stages, label: tCup('stagesTab') }]
       : [
-          ...(hasLegacyStandings
-            ? [{ key: 'standings' as const, hash: 'standings', label: tTournament('standings') }]
-            : []),
           ...(hasLegacyKnockout
             ? [{ key: 'knockout' as const, hash: 'knockout', label: tTournament('knockout') }]
             : []),
         ]),
-    ...(!hideStats ? [{ key: 'stats' as const, hash: hashes.stats, label: t('stats') }] : []),
+    { key: 'stats', hash: hashes.stats, label: t('stats') },
     ...(clubs.length > 0 ? [{ key: 'teams' as const, hash: hashes.teams, label: teamsLabel }] : []),
   ];
 
@@ -452,7 +431,6 @@ export function DomesticCupPage({
     e.currentTarget.parentElement?.querySelectorAll<HTMLAnchorElement>('.pl-tab')[next]?.focus();
   }
 
-  const todayLabel = t('today');
   const tieLabels = {
     fullTime: tCup('fullTime'),
     matchCentre: tCup('matchCentre'),
@@ -517,12 +495,18 @@ export function DomesticCupPage({
   ) : null;
   const phaseSummary = groupStage ? (
     <GroupSummary input={groupStage} rounds={cupRounds} locale={locale} hrefFor={hrefFor} />
-  ) : phaseTable ? (
+  ) : leaguePhase ? (
     <section className="pl-summary">
       <div className="pl-head">
         <h2>{tCup('leaguePhaseStandings')}</h2>
       </div>
-      {phaseTable}
+      <LeaguePhaseTable
+        standings={leaguePhase.standings}
+        zones={leaguePhase.zones}
+        locale={locale}
+        caption={tCup('leaguePhaseStandings')}
+        rowLimit={6}
+      />
     </section>
   ) : null;
   const phaseRules = leaguePhase ? (
@@ -561,42 +545,17 @@ export function DomesticCupPage({
       </section>
     ) : null;
 
-  const upcomingFixtures = [todayMatch, tomorrowMatch].filter(
-    (fixture): fixture is FixtureWithTeams => fixture != null,
-  );
-  const whenRail =
-    upcomingFixtures.length > 0 ? (
-      <UpcomingRail
-        fixtures={upcomingFixtures}
-        heading={homeCards.comingUp}
-        locale={locale}
-        competitionName={competitionName}
-        competitionId={competitionId}
-        homeLayout
-        now={homeCards.snapshotTime}
-      />
-    ) : null;
-
-  const scorersRail = (
-    <section className="pl-leaders">
-      <div className="pl-head">
-        <h2>{t('topScorers')}</h2>
-        {!hideStats && (
-          <a
-            className="link"
-            href={`#${hashes.stats}`}
-            onClick={(e) => {
-              e.preventDefault();
-              select('stats');
-            }}
-          >
-            {t('allStats')}
-          </a>
-        )}
-      </div>
-      <PlayerRanking title={t('goals')} players={overviewScorers} locale={locale} />
-    </section>
-  );
+  const whenRail = rightRail.length ? (
+    <UpcomingRail
+      fixtures={rightRail}
+      heading={railKind === 'results' ? t('results') : homeCards.comingUp}
+      locale={locale}
+      competitionName={competitionName}
+      competitionId={competitionId}
+      homeLayout
+      now={cardTime}
+    />
+  ) : null;
 
   return (
     <div
@@ -642,50 +601,36 @@ export function DomesticCupPage({
 
         <div data-pl-panel="overview">
           <div className="pl-layout pl-overview">
-            <div className="pl-main cup-overview-main">
-              <section className="pl-feature">
-                {featured ? (
-                  <HomeFeaturedMatch
-                    fixture={featured}
-                    locale={locale}
-                    competitionName={competitionName}
-                    roundLabel={featured.round ? roundLabel({ label: featured.round }) : null}
-                    labels={homeCards}
-                    now={homeCards.snapshotTime}
-                    homeLayout
-                    bottomContent={
-                      <span className="pl-feature-date">
-                        <LocalTime
-                          date={asDate(featured.kickoffAt)}
-                          locale={locale}
-                          format="date"
-                          dateOptions={SHORT_MATCH_DATE_OPTIONS}
-                        />
-                      </span>
-                    }
-                  />
-                ) : (
-                  <p className="pl-empty">{t('noFixturesAvailable')}</p>
-                )}
-                {bracketHref && (
-                  <a className="link" href={bracketHref}>
-                    {tTournament('viewFullBracket')}
-                  </a>
-                )}
-              </section>
+            <section className="pl-feature">
+              {featured ? (
+                <HomeFeaturedMatch
+                  fixture={featured}
+                  locale={locale}
+                  competitionName={competitionName}
+                  roundLabel={featured.round ? roundLabel({ label: featured.round }) : null}
+                  labels={homeCards}
+                  now={cardTime}
+                  homeLayout
+                />
+              ) : (
+                <p className="pl-empty">{t('noFixturesAvailable')}</p>
+              )}
+            </section>
+            {whenRail}
+            <div className="pl-main">
               <section className="pl-schedule">
                 <div className="pl-head">
-                  <h2 id="cup-day-heading">{tCup('todaysMatches')}</h2>
+                  <h2 id="cup-day-heading">{t('fixtures')}</h2>
                   {days.length > 0 && (
                     <PeriodSelect
                       labelledBy="cup-day-heading"
                       value={selectedDay}
                       onChange={setDay}
-                      display={formatDateLabel(selectedDay, locale, todayLabel, timeZone)}
+                      display={formatDateLabel(selectedDay, locale, '', timeZone)}
                     >
                       {days.map((d) => (
                         <option key={d} value={d}>
-                          {formatDateLabel(d, locale, todayLabel, timeZone)}
+                          {formatDateLabel(d, locale, '', timeZone)}
                         </option>
                       ))}
                     </PeriodSelect>
@@ -719,14 +664,8 @@ export function DomesticCupPage({
                   })
                 )}
               </section>
-              {overviewScorers.length > 0 ? scorersRail : null}
             </div>
-            {(whenRail || phaseSummary) && (
-              <aside className="pl-side cup-overview-side">
-                {whenRail}
-                {phaseSummary}
-              </aside>
-            )}
+            {phaseSummary && <div className="pl-side">{phaseSummary}</div>}
           </div>
         </div>
 
@@ -735,9 +674,7 @@ export function DomesticCupPage({
           <div className="pl-layout">
             <div className="pl-main">
               <div className="ds-fixture-toolbar cup-controls">
-                <span className="cup-count">
-                  {tCup('matchesCount', { n: weekFixtures?.length ?? 0 })}
-                </span>
+                <CompetitionFixtureFilters value={filter} onChange={setFilter} />
                 {roundPicker}
               </div>
               {weekGroups.length === 0 ? (
@@ -757,7 +694,7 @@ export function DomesticCupPage({
                   return (
                     <div key={g.key} className="cup-date-group">
                       <h3 className="ghead cup-day-head">
-                        <strong>{formatDateLabel(g.key, locale, todayLabel, timeZone)}</strong>
+                        <strong>{formatDateLabel(g.key, locale, '', timeZone)}</strong>
                         {sameLeg && leg ? (
                           <span className="cup-leg-label">
                             {' · '}
@@ -776,19 +713,24 @@ export function DomesticCupPage({
                   );
                 })
               )}
-              <div className="pl-mobile-top">
-                {phaseSummary ?? (overviewScorers.length > 0 ? scorersRail : null)}
-              </div>
+              <div className="pl-mobile-top">{phaseSummary}</div>
             </div>
             <aside className="pl-side pl-aux-desktop">
               {whenRail}
-              {phaseSummary ?? (overviewScorers.length > 0 ? scorersRail : null)}
+              {phaseSummary}
             </aside>
           </div>
         </div>
 
         <div data-pl-panel="stages">
           <div className="pl-mobile-top">{whenRail}</div>
+          {bracketHref && !initialBracket && tab !== 'standings' && (
+            <div className="pl-head">
+              <a className="link" href={bracketHref}>
+                {tTournament('viewFullBracket')}
+              </a>
+            </div>
+          )}
           {groupStage ? (
             <div className="pl-layout cup-grid">
               <TournamentStages
@@ -845,36 +787,28 @@ export function DomesticCupPage({
           )}
         </div>
 
-        {!hideStats && (
-          <div data-pl-panel="stats">
-            <div className="pl-mobile-top">{whenRail}</div>
-            <div className="pl-layout">
-              <div className="pl-main pl-stats-boards">
-                {statsFromLabel ? <p className="cup-note">{statsFromLabel}</p> : null}
-                {topScorers.length + topAssists.length + topCards.length === 0 ? (
-                  <p className="pl-empty">{t('comingSoon')}</p>
-                ) : (
-                  <StatsBoard
-                    scorers={mapScorers(topScorers)}
-                    assists={mapAssists(topAssists)}
-                    cards={topCards}
-                    locale={locale}
-                    playerCount={statsPlayerCount}
-                    throughLabel={statsThroughLabel}
-                  />
-                )}
-              </div>
-              <aside className="pl-side pl-aux-desktop">{whenRail}</aside>
+        <div data-pl-panel="stats">
+          <div className="pl-mobile-top">{whenRail}</div>
+          <div className="pl-layout">
+            <div className="pl-main pl-stats-boards">
+              <StatsBoard
+                scorers={mapScorers(topScorers)}
+                assists={mapAssists(topAssists)}
+                cleanSheets={cleanSheets}
+                locale={locale}
+                playerCount={statsPlayerCount}
+                throughLabel={statsThroughLabel}
+              />
             </div>
+            <aside className="pl-side pl-aux-desktop">{whenRail}</aside>
           </div>
-        )}
+        </div>
         {clubs.length > 0 && (
           <div data-pl-panel="teams">
             <ClubDirectory teams={clubs} locale={locale} label={teamsLabel} />
           </div>
         )}
       </div>
-      {belowContent != null && <div className="pl-competition-extra">{belowContent}</div>}
     </div>
   );
 }

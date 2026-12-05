@@ -127,6 +127,10 @@ describe('fixture details cron ratings recovery', () => {
     expect(await response.json()).toMatchObject({ ok: true, processed: 1, results, failed: 0 });
     expect(mocks.syncFixtureDetailsBatch).toHaveBeenCalledBefore(mocks.execute);
     expect(mocks.getFixturePlayers).not.toHaveBeenCalled();
+    const query = dialect.sqlToQuery(mocks.execute.mock.calls[0][0]);
+    expect(query.sql).toContain("coverage.statistics_players = true AND c.type = 'League'");
+    expect(query.sql).toContain('coverage.season = f.season_year');
+    expect(query.params.at(-1)).toBe(10);
   });
 
   it('runs a ratings sweep even when the regular batch fails', async () => {

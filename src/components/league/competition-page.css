@@ -438,22 +438,6 @@
     align-self: stretch;
   }
 
-  .pl-overview > :is(.cup-overview-main, .cup-overview-side) {
-    display: grid;
-    grid-row: 1;
-  }
-
-  .pl-overview > .cup-overview-main {
-    grid-column: 1;
-  }
-
-  .pl-overview > .cup-overview-side {
-    grid-column: 2;
-  }
-
-  .pl-overview > :is(.cup-overview-main, .cup-overview-side) > section {
-    grid-area: auto;
-  }
 }
 @media (768px <= width <= 1100px) {
   .mc .pl-home-cards .pl-overview {

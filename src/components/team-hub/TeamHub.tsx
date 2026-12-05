@@ -504,7 +504,7 @@ export function TeamHub({
 
   const rankTable = (compKey: number | 'all', metric: TallyMetric, limit: number) => {
     const entries = rankTallies(data.tallies, compKey, metric);
-    const rows = (limit ? entries.slice(0, limit) : entries).map((e) => {
+    const rows = (limit ? entries.slice(0, limit) : entries).map((e, index) => {
       const href = playerHref(e.playerId != null ? data.playerSlugs[String(e.playerId)] : null);
       const body = (
         <>
@@ -523,7 +523,7 @@ export function TeamHub({
       );
       return (
         <tr key={e.key}>
-          <td>{fmtNumber(e.rank, locale)}</td>
+          <td>{fmtNumber(index + 1, locale)}</td>
           <th scope="row">
             {href ? (
               <IntentLink href={href} className="nt-person-link">

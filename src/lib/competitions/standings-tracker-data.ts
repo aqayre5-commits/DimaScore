@@ -1,5 +1,5 @@
 import { cacheLife } from 'next/cache';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { db } from '@/lib/db/client';
 import { fixtures, seasons, standings } from '@/lib/db/schema';
 import { getLeagueFixtures } from '@/lib/db/queries/league';
@@ -9,6 +9,7 @@ import { teamLabel } from '@/lib/i18n/localized-names';
 import type { Locale } from '@/lib/i18n/config';
 import { SCORED_STATUSES_ARRAY } from '@/lib/match-status';
 import { toSiteDateKey } from '@/lib/utils/date';
+import { trackerTeamCount } from './standings-tracker-policy';
 import {
   buildStandingsTrackerEdition,
   isTrackerResult,
@@ -18,17 +19,15 @@ import {
   type TrackerTeam,
 } from './standings-tracker';
 
-const TEAM_COUNT = 20;
-const MATCH_COUNT = TEAM_COUNT * (TEAM_COUNT - 1);
-const EARLIEST_SEASON = 2022;
-
 // A final standings snapshot can reveal an adjustment, but it cannot tell us when a deduction
 // first affected the table. Only editions without an undated adjustment may be reconstructed.
-export async function getStandingsTrackerSeasons(): Promise<number[]> {
+async function getTrackerSeasonsWithCoverage(competitionId: number): Promise<number[]> {
   'use cache';
   cacheLife('season');
 
+  if (trackerTeamCount(competitionId) == null) return [];
   const tableStage = sql<boolean>`lower(${fixtures.round}) ~ '^(regular season|league)[[:space:]]*-[[:space:]]*[0-9]+$'`;
+  const round = sql<number>`substring(${fixtures.round}, '[0-9]+$')::integer`;
   const withScores = and(
     inArray(fixtures.statusCode, [...SCORED_STATUSES_ARRAY]),
     sql<boolean>`${fixtures.homeScore} >= 0 and ${fixtures.awayScore} >= 0`,
@@ -37,6 +36,11 @@ export async function getStandingsTrackerSeasons(): Promise<number[]> {
     .select({
       year: seasons.year,
       isCurrent: seasons.isCurrent,
+      homeTeams: sql<number>`count(distinct ${fixtures.homeTeamId})`.mapWith(Number),
+      awayTeams: sql<number>`count(distinct ${fixtures.awayTeamId})`.mapWith(Number),
+      rounds: sql<number>`count(distinct ${round})`.mapWith(Number),
+      firstRound: sql<number>`min(${round})`.mapWith(Number),
+      lastRound: sql<number>`max(${round})`.mapWith(Number),
       matches:
         sql<number>`count(distinct (${fixtures.homeTeamId}, ${fixtures.awayTeamId}))`.mapWith(
           Number,
@@ -57,35 +61,63 @@ export async function getStandingsTrackerSeasons(): Promise<number[]> {
         eq(fixtures.competitionId, seasons.competitionId),
         eq(fixtures.seasonYear, seasons.year),
         tableStage,
+        or(isNull(fixtures.roundNumber), eq(fixtures.roundNumber, round)),
         sql<boolean>`${fixtures.homeTeamId} <> ${fixtures.awayTeamId}`,
       ),
     )
-    .where(eq(seasons.competitionId, PREMIER_LEAGUE_ID))
+    .where(eq(seasons.competitionId, competitionId))
     .groupBy(seasons.competitionId, seasons.year, seasons.isCurrent);
 
   return coverage
-    .filter(
-      (record) =>
-        record.year >= EARLIEST_SEASON &&
+    .filter((record) => {
+      const teamCount = trackerTeamCount(competitionId, record.year);
+      if (teamCount == null) return false;
+      const matchCount = teamCount * (teamCount - 1);
+      const roundCount = 2 * (teamCount - 1);
+      return (
         !record.adjustment &&
-        record.matches === MATCH_COUNT &&
-        (record.isCurrent ? record.scored > 0 : record.scored === MATCH_COUNT),
-    )
+        record.homeTeams === teamCount &&
+        record.awayTeams === teamCount &&
+        record.rounds === roundCount &&
+        record.firstRound === 1 &&
+        record.lastRound === roundCount &&
+        record.matches === matchCount &&
+        (record.isCurrent ? record.scored > 0 : record.scored === matchCount)
+      );
+    })
     .map(({ year }) => year)
     .sort((a, b) => b - a);
 }
 
+export async function getStandingsTrackerSeasons(competitionId: number): Promise<number[]> {
+  'use cache';
+  cacheLife('season');
+
+  const candidates = await getTrackerSeasonsWithCoverage(competitionId);
+  if (competitionId === PREMIER_LEAGUE_ID) return candidates;
+  const editions = await Promise.all(
+    candidates.map((year) => getStandingsTrackerEdition(competitionId, year, 'en')),
+  );
+  return candidates.filter((_, index) => editions[index] !== null);
+}
+
 export async function getStandingsTrackerEdition(
+  competitionId: number,
   seasonYear: number,
   locale: Locale,
 ): Promise<TrackerEdition | null> {
   'use cache';
   cacheLife('season');
 
-  if (seasonYear < EARLIEST_SEASON) return null;
+  const teamCount = trackerTeamCount(competitionId, seasonYear);
+  if (
+    teamCount == null ||
+    !(await getTrackerSeasonsWithCoverage(competitionId)).includes(seasonYear)
+  )
+    return null;
 
   const [rows, official] = await Promise.all([
-    getLeagueFixtures(db, PREMIER_LEAGUE_ID, seasonYear),
+    getLeagueFixtures(db, competitionId, seasonYear),
     db
       .select({
         teamId: standings.teamId,
@@ -96,9 +128,7 @@ export async function getStandingsTrackerEdition(
         goalDifference: standings.goalDiff,
       })
       .from(standings)
-      .where(
-        and(eq(standings.competitionId, PREMIER_LEAGUE_ID), eq(standings.seasonYear, seasonYear)),
-      ),
+      .where(and(eq(standings.competitionId, competitionId), eq(standings.seasonYear, seasonYear))),
   ]);
 
   // Avoid fabricating the week a deduction appeared. A dated, verified adjustment list can be
@@ -142,10 +172,7 @@ export async function getStandingsTrackerEdition(
 
   // A complete regular-season schedule defines the participant set and catches a missing or
   // duplicated pairing before it can look like a valid historical rank.
-  const pairs = new Set(
-    schedule.map(({ homeTeamId, awayTeamId }) => [homeTeamId, awayTeamId].join(':')),
-  );
-  if (teams.size !== TEAM_COUNT || pairs.size !== MATCH_COUNT) return null;
+  if (teams.size !== teamCount) return null;
   // If a provider replaces one fixture id with another for the same matchup, keep the scored
   // record. An unplayed placeholder must never block its rescheduled result.
   const chosen = new Map<string, TrackerFixture>();
@@ -153,7 +180,11 @@ export async function getStandingsTrackerEdition(
     const key = [fixture.homeTeamId, fixture.awayTeamId].join(':');
     const existing = chosen.get(key);
     if (existing && isTrackerResult(existing) && isTrackerResult(fixture)) {
-      if (existing.homeScore !== fixture.homeScore || existing.awayScore !== fixture.awayScore) {
+      if (
+        existing.homeScore !== fixture.homeScore ||
+        existing.awayScore !== fixture.awayScore ||
+        (competitionId !== PREMIER_LEAGUE_ID && existing.kickoffAt !== fixture.kickoffAt)
+      ) {
         return null;
       }
     }
@@ -161,7 +192,27 @@ export async function getStandingsTrackerEdition(
       chosen.set(key, fixture);
   }
 
+  const fixturesByRound = new Map<number, TrackerFixture[]>();
+  for (const fixture of chosen.values()) {
+    const round = fixturesByRound.get(fixture.roundNumber) ?? [];
+    round.push(fixture);
+    fixturesByRound.set(fixture.roundNumber, round);
+  }
+  const roundCount = 2 * (teamCount - 1);
+  if (fixturesByRound.size !== roundCount) return null;
+  for (let week = 1; week <= roundCount; week++) {
+    const round = fixturesByRound.get(week);
+    if (
+      round?.length !== teamCount / 2 ||
+      new Set(round.flatMap(({ homeTeamId, awayTeamId }) => [homeTeamId, awayTeamId])).size !==
+        teamCount
+    ) {
+      return null;
+    }
+  }
+
   const edition = buildStandingsTrackerEdition({
+    competitionId,
     seasonYear,
     teams: [...teams.values()],
     fixtures: [...chosen.values()],

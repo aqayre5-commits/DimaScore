@@ -9,7 +9,7 @@ import {
   getPenFixturesMissingShootout,
   getScoredFixturesMissingEvents,
 } from '@/lib/ingestion/fixture-details';
-import { syncMissingPremierLeagueRatings } from '@/lib/ingestion/premier-league-ratings';
+import { syncMissingLeagueRatings } from '@/lib/ingestion/premier-league-ratings';
 
 async function syncPendingFixtureDetails(provider: DataProvider) {
   const missingDetails = await getFixturesMissingDetails(db, 50);
@@ -31,7 +31,7 @@ export const GET = observeCron('fixture-details', async () => {
 
     // The regular pass may have just written ratings. Check coverage after that pass finishes,
     // including when it has written only part of its batch and thrown.
-    const ratings = await syncMissingPremierLeagueRatings(provider, db).catch((error) => {
+    const ratings = await syncMissingLeagueRatings(provider, db).catch((error) => {
       console.error('Cron fixture-details ratings sweep failed:', error);
       return null;
     });

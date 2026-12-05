@@ -42,9 +42,14 @@ export function CountryFollow({
         }
       }}
     >
-      <summary ref={trigger} className="country-follow-trigger" data-following={anyFollowed}>
+      <summary
+        ref={trigger}
+        className="pl-pin country-follow-trigger"
+        data-following={anyFollowed}
+        title={anyFollowed ? following : follow}
+      >
         <Star aria-hidden="true" />
-        {anyFollowed ? following : follow}
+        <span className="sr-only">{anyFollowed ? following : follow}</span>
       </summary>
       <div className="country-follow-options" role="group" aria-label={label}>
         {teams.map((team) => {
@@ -53,11 +58,13 @@ export function CountryFollow({
             <button
               aria-pressed={followed}
               key={team.id}
-              onClick={() => toggleTeam(team.id, {
-                n: team.name,
-                h: team.href,
-                ...(team.logoUrl ? { l: team.logoUrl } : {}),
-              })}
+              onClick={() =>
+                toggleTeam(team.id, {
+                  n: team.name,
+                  h: team.href,
+                  ...(team.logoUrl ? { l: team.logoUrl } : {}),
+                })
+              }
               type="button"
             >
               <Star aria-hidden="true" />

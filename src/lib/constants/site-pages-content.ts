@@ -11,10 +11,10 @@
  * - no cookies on the public site (next-intl localeCookie is off; the admin session cookie is
  *   /admin only); local storage holds `atlas-theme` and `dimascore:follows` (useFollows);
  * - no analytics, pixels or ads (GTM/GA/Meta Pixel removed in #23);
- * - third parties a visitor's browser talks to: Vercel (hosting), the Soketi real-time server on
- *   Railway (NEXT_PUBLIC_PUSHER_HOST), media.api-sports.io (flag SVGs in Flag.tsx; other images go
- *   through /_next/image), and YouTube privacy-enhanced embeds only after a video is opened;
- * - data from API-Football; refresh cadence from workers/live-poller (15 s) and vercel.json crons.
+ * - Cloudflare hosts the public site. Some flags use API-Football’s image server. YouTube’s
+ *   privacy-enhanced player loads when a video opens. Deployments that enable the realtime
+ *   browser connection use Soketi on Railway (NEXT_PUBLIC_PUSHER_HOST).
+ * - data from API-Football, refreshed by the live poller and the scheduled ingestion jobs.
  * If any of those change, change this copy in the same PR.
  */
 import type { Locale } from '@/lib/i18n/config';
@@ -26,18 +26,8 @@ import type { Locale } from '@/lib/i18n/config';
  */
 export const CONTACT_EMAIL = 'contact@dimascore.ma';
 
-/**
- * Where the site runs today, as named in the privacy policy ("What is processed when you visit").
- * - site: the Next.js app is deployed on Vercel (vercel.json: crons; responses carry
- *   `server: Vercel` and `x-vercel-id`, checked 19 Nov 2026).
- * - realtime: the Soketi live-score server runs on Railway (NEXT_PUBLIC_PUSHER_HOST; next.config.ts
- *   CSP connect-src, live value soketi-production-4823.up.railway.app).
- * If either host changes (for example a move to Cloudflare), update these values AND re-read the
- * privacy hosting sentences in all three languages (en, fr, ar) in the same PR;
- * tests/unit/seo/trust-pages.test.ts fails if vercel.json or the Railway note disappears while the
- * copy still names them. The cookie policy names no host.
- */
-export const HOSTING = { site: 'Vercel', realtime: 'Railway' } as const;
+/** Hosting providers named in the three localized privacy notices. */
+export const HOSTING = { site: 'Cloudflare', realtime: 'Railway' } as const;
 
 export interface PageSection {
   heading: string;
@@ -149,7 +139,7 @@ export const SITE_PAGES_CONTENT: Record<Locale, SitePagesContent> = {
         {
           heading: 'Third-party content',
           body: [
-            "Country flags load from API-Football's image server, and videos play through YouTube's privacy-enhanced mode only when you open one. The privacy policy explains what these services receive.",
+            "Some country flags load from API-Football's image server. Videos play through YouTube's privacy-enhanced mode only when you open one. The privacy policy explains what these services receive.",
           ],
         },
         {
@@ -223,8 +213,8 @@ export const SITE_PAGES_CONTENT: Record<Locale, SitePagesContent> = {
           heading: 'What is processed when you visit',
           body: [
             `Like any website, each page request carries technical data such as your IP address, browser type and the page you asked for. Our hosting provider, ${HOSTING.site}, processes it to deliver the site and protect it from abuse.`,
-            `Live scores reach your browser through our real-time server, hosted on ${HOSTING.realtime}, which receives the same kind of technical data.`,
-            'Country flags load directly from the image server of our data provider, API-Football (media.api-sports.io), which receives your IP address when it sends them.',
+            `When your browser connects to our live-score server on ${HOSTING.realtime}, that server receives the same kind of technical data.`,
+            'Some country flags load directly from the image server of our data provider, API-Football (media.api-sports.io), which receives your IP address when it sends them.',
             "Videos play through YouTube's privacy-enhanced mode (youtube-nocookie.com) and load only when you open one.",
           ],
         },
@@ -398,7 +388,7 @@ export const SITE_PAGES_CONTENT: Record<Locale, SitePagesContent> = {
         {
           heading: 'Contenus tiers',
           body: [
-            'Les drapeaux des pays sont chargés depuis le serveur d’images d’API-Football, et les vidéos sont lues via le mode de confidentialité renforcée de YouTube, uniquement lorsque vous en ouvrez une. La politique de confidentialité précise ce que ces services reçoivent.',
+            'Certains drapeaux sont chargés depuis le serveur d’images d’API-Football. Les vidéos sont lues via le mode de confidentialité renforcée de YouTube, uniquement lorsque vous en ouvrez une. La politique de confidentialité précise ce que ces services reçoivent.',
           ],
         },
         {
@@ -472,8 +462,8 @@ export const SITE_PAGES_CONTENT: Record<Locale, SitePagesContent> = {
           heading: 'Ce qui est traité lors de votre visite',
           body: [
             `Comme pour tout site web, chaque page demandée transmet des données techniques, comme votre adresse IP, le type de navigateur et la page consultée. Notre hébergeur, ${HOSTING.site}, les traite pour afficher le site et le protéger contre les abus.`,
-            `Les scores en direct arrivent dans votre navigateur via notre serveur temps réel, hébergé chez ${HOSTING.realtime}, qui reçoit le même type de données techniques.`,
-            'Les drapeaux des pays sont chargés directement depuis le serveur d’images de notre fournisseur de données, API-Football (media.api-sports.io), qui reçoit votre adresse IP lorsqu’il les envoie.',
+            `Lorsque votre navigateur se connecte à notre serveur de scores en direct, hébergé chez ${HOSTING.realtime}, ce serveur reçoit le même type de données techniques.`,
+            'Certains drapeaux sont chargés directement depuis le serveur d’images de notre fournisseur de données, API-Football (media.api-sports.io), qui reçoit votre adresse IP lorsqu’il les envoie.',
             'Les vidéos sont lues via le mode de confidentialité renforcée de YouTube (youtube-nocookie.com) et ne se chargent que lorsque vous en ouvrez une.',
           ],
         },
@@ -644,7 +634,7 @@ export const SITE_PAGES_CONTENT: Record<Locale, SitePagesContent> = {
         {
           heading: 'محتوى الأطراف الثالثة',
           body: [
-            'تُحمَّل أعلام الدول من خادم الصور لدى API-Football، وتُشغَّل مقاطع الفيديو عبر وضع الخصوصية المحسّنة في يوتيوب فقط عندما تفتح أحدها. توضّح سياسة الخصوصية ما تتلقاه هذه الخدمات.',
+            'تُحمَّل بعض أعلام الدول من خادم الصور لدى API-Football. وتُشغَّل مقاطع الفيديو عبر وضع الخصوصية المحسّنة في يوتيوب فقط عندما تفتح أحدها. توضّح سياسة الخصوصية ما تتلقاه هذه الخدمات.',
           ],
         },
         {
@@ -718,8 +708,8 @@ export const SITE_PAGES_CONTENT: Record<Locale, SitePagesContent> = {
           heading: 'ما يُعالَج عند زيارتك',
           body: [
             `كما في أي موقع، يحمل كل طلب لصفحة بيانات تقنية مثل عنوان IP الخاص بك ونوع المتصفح والصفحة المطلوبة. ويعالجها مزوّد الاستضافة لدينا، ${HOSTING.site}، لعرض الموقع وحمايته من إساءة الاستخدام.`,
-            `تصل النتائج المباشرة إلى متصفحك عبر خادمنا للبث الفوري المستضاف لدى ${HOSTING.realtime}، ويتلقى النوع نفسه من البيانات التقنية.`,
-            'تُحمَّل أعلام الدول مباشرة من خادم الصور لدى مزوّد بياناتنا API-Football ‏(media.api-sports.io)، الذي يتلقى عنوان IP الخاص بك عند إرسالها.',
+            `عندما يتّصل متصفحك بخادم النتائج المباشرة المستضاف لدى ${HOSTING.realtime}، يتلقى الخادم النوع نفسه من البيانات التقنية.`,
+            'تُحمَّل بعض أعلام الدول مباشرة من خادم الصور لدى مزوّد بياناتنا API-Football ‏(media.api-sports.io)، الذي يتلقى عنوان IP الخاص بك عند إرسالها.',
             'تُشغَّل مقاطع الفيديو عبر وضع الخصوصية المحسّنة في يوتيوب (youtube-nocookie.com)، ولا تُحمَّل إلا عندما تفتح أحدها.',
           ],
         },

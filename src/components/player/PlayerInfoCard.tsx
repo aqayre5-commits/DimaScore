@@ -1,138 +1,100 @@
+import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { Flag } from '@/components/shared/Flag';
-import { getLeagueCountryName } from '@/lib/constants/league-content';
+import { RatingSparkline } from '@/components/shared/FormSparkline';
 import type { PlayerDetail } from '@/lib/db/queries/player';
 import type { Locale } from '@/lib/i18n/config';
+import { getLocalizedCountryName } from '@/lib/constants/country-names-i18n';
 import { computeAge, isUnderage } from '@/lib/utils/age';
-import Image from 'next/image';
-import { teamLabel } from '@/lib/i18n/localized-names';
+import { INTL_LOCALE } from '@/lib/utils/date';
 
 interface PlayerInfoCardProps {
   player: PlayerDetail;
   locale: Locale;
+  lastRatings: number[];
 }
 
-function formatBirthDate(birthDate: string | null, locale: Locale): string {
-  if (!birthDate) return '—';
-  try {
-    const loc = locale === 'ar' ? 'ar-MA' : locale === 'fr' ? 'fr-FR' : 'en-GB';
-    return new Intl.DateTimeFormat(loc, {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-    }).format(new Date(birthDate));
-  } catch {
-    return birthDate;
-  }
-}
-
-function positionFullLabel(position: string | null, t: ReturnType<typeof useTranslations>): string {
-  const short = {
-    Goalkeeper: t('goalkeeper'),
-    Defender: t('defender'),
-    Midfielder: t('midfielder'),
-    Attacker: t('attacker'),
-  }[position ?? ''];
-  if (!short) return position ?? '—';
-  return `${position} (${short})`;
-}
-
-export function PlayerInfoCard({ player, locale }: PlayerInfoCardProps) {
+export function PlayerInfoCard({ player, locale, lastRatings }: PlayerInfoCardProps) {
   const t = useTranslations('playerPage');
+  const tMatch = useTranslations('matchDetail');
   const age = computeAge(player.birthDate);
-  // Under-16 safeguarding: hide exact DOB + physical details (age stays — it's coarse).
   const underage = isUnderage(player.birthDate);
-  const clubName = player.currentTeam ? teamLabel(player.currentTeam, locale, '—') : null;
+  const birthCountry = getLocalizedCountryName(player.birthCountryCode, locale);
+  const birthPlace = [player.birthPlace, birthCountry].filter(Boolean).join(', ');
+  const rows: { label: string; value: ReactNode }[] = [];
 
-  const rows: { label: string; value: React.ReactNode }[] = [];
-
-  if (player.nationalityCode) {
-    const nationalityName =
-      getLeagueCountryName(player.nationalityCode, locale) ?? player.nationalityCode;
-    rows.push({
-      label: t('nationality'),
-      value: (
-        <span className="flex items-center gap-1.5">
-          {player.nationalityCode && (
-            <Flag countryCode={player.nationalityCode} size={14} className="inline-block" />
-          )}
-          <span>{nationalityName}</span>
-        </span>
-      ),
-    });
-  }
-
+  if (age != null) rows.push({ label: t('age'), value: age });
   if (player.birthDate && !underage) {
-    rows.push({
-      label: t('dateOfBirth'),
-      value: formatBirthDate(player.birthDate, locale),
-    });
+    const date = new Date(player.birthDate);
+    if (Number.isFinite(date.getTime())) {
+      rows.push({
+        label: t('dateOfBirth'),
+        value: (
+          <time dateTime={player.birthDate}>
+            {new Intl.DateTimeFormat(INTL_LOCALE[locale], {
+              day: 'numeric',
+              month: 'short',
+              year: 'numeric',
+              timeZone: 'UTC',
+            }).format(date)}
+          </time>
+        ),
+      });
+    }
   }
-
-  if (age != null) {
-    rows.push({ label: t('age'), value: age });
-  }
-
-  if (player.birthPlace) {
-    const birthCountryName = player.birthCountryCode
-      ? getLeagueCountryName(player.birthCountryCode, locale)
-      : null;
-    const birthPlaceDisplay = birthCountryName
-      ? `${player.birthPlace}, ${birthCountryName}`
-      : player.birthPlace;
-    rows.push({ label: t('birthPlace'), value: birthPlaceDisplay });
-  }
-
+  if (birthPlace) rows.push({ label: t('birthPlace'), value: birthPlace });
   if (player.height && !underage) {
-    const h = player.height.includes('cm') ? player.height : `${player.height} cm`;
-    rows.push({ label: t('height'), value: h });
-  }
-
-  if (player.weight && !underage) {
-    const w = player.weight.includes('kg') ? player.weight : `${player.weight} kg`;
-    rows.push({ label: t('weight'), value: w });
-  }
-
-  if (player.position) {
-    rows.push({ label: t('position'), value: positionFullLabel(player.position, t) });
-  }
-
-  if (clubName) {
     rows.push({
-      label: t('club'),
-      value: (
-        <span className="flex items-center gap-1.5">
-          {player.currentTeam?.logoUrl && (
-            <Image
-              src={player.currentTeam.logoUrl}
-              alt=""
-              width={18}
-              height={18}
-              className="size-[18px] object-contain"
-            />
-          )}
-          <span>{clubName}</span>
-        </span>
-      ),
+      label: t('height'),
+      value: player.height.includes('cm') ? player.height : `${player.height} cm`,
     });
   }
+  if (player.weight && !underage) {
+    rows.push({
+      label: t('weight'),
+      value: player.weight.includes('kg') ? player.weight : `${player.weight} kg`,
+    });
+  }
+
+  const ratings = lastRatings.filter((rating) => Number.isFinite(rating) && rating > 0);
+  const average = ratings.length
+    ? (ratings.reduce((total, rating) => total + rating, 0) / ratings.length).toFixed(1)
+    : null;
 
   return (
-    <div className="rounded-xl border border-border-subtle bg-bg-surface overflow-hidden">
-      <div className="border-b border-border-subtle px-4 py-2.5">
-        <h3 className="label-caps">{t('playerInfo')}</h3>
-      </div>
-      <div className="px-4 py-1">
-        {rows.map((row) => (
-          <div
-            key={row.label}
-            className="flex items-center justify-between border-b border-border-subtle py-2.5 text-[13px] last:border-b-0"
-          >
-            <span className="text-text-secondary">{row.label}</span>
-            <span className="font-medium text-text-primary">{row.value}</span>
+    <>
+      {rows.length > 0 && (
+        <section className="player-section">
+          <h2>{t('playerInfo')}</h2>
+          <dl className="player-data-card player-info-list">
+            {rows.map(({ label, value }) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>
+                  <bdi>{value}</bdi>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
+      {average && (
+        <section className="player-section">
+          <h2>{tMatch('recentForm')}</h2>
+          <div className="player-data-card player-form">
+            <div>
+              <strong>
+                <bdi>{average}</bdi>
+              </strong>
+              <span>{t('rating')}</span>
+            </div>
+            {ratings.length > 1 && (
+              <span aria-hidden="true">
+                <RatingSparkline ratings={ratings} width={112} height={34} />
+              </span>
+            )}
           </div>
-        ))}
-      </div>
-    </div>
+        </section>
+      )}
+    </>
   );
 }

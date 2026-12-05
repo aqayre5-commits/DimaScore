@@ -25,19 +25,33 @@ export async function CountryDirectoryPage({
   const t = await getTranslations({ locale, namespace: 'countryDirectory' });
 
   return (
-    <div className="country-directory" data-directory-country={country.code}>
+    <div
+      className="pl pl-page pl-home-cards country-directory"
+      data-directory-country={country.code}
+    >
       <nav aria-label={t('breadcrumb')} className="country-breadcrumb">
-        <Link href={`/${locale}`} prefetch={false}>{t('home')}</Link>
+        <Link href={`/${locale}`} prefetch={false}>
+          {t('home')}
+        </Link>
         <ChevronRight aria-hidden="true" className="country-chevron" />
-        <Link href={countriesDirectoryPath(locale)} prefetch={false}>{t('countries')}</Link>
+        <Link href={countriesDirectoryPath(locale)} prefetch={false}>
+          {t('countries')}
+        </Link>
         <ChevronRight aria-hidden="true" className="country-chevron" />
         <span aria-current="page">{country.name}</span>
       </nav>
-      <header className="country-identity">
-        <DirectoryFlag country={country} className="country-country-flag" width={68} height={46} />
+      <header className="pl-identity country-identity">
+        <div className="mark country-flag-box">
+          <DirectoryFlag
+            country={country}
+            className="country-country-flag"
+            width={128}
+            height={90}
+          />
+        </div>
         <div>
           <h1>{country.name}</h1>
-          <p>{t('subtitle')}</p>
+          <p className="byline">{t('subtitle')}</p>
         </div>
       </header>
       <Suspense fallback={<div aria-hidden="true" className="country-body-placeholder" />}>

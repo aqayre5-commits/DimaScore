@@ -16,10 +16,10 @@ export async function CountriesDirectoryHeader({ locale }: { locale: Locale }) {
         <ChevronRight aria-hidden="true" className="country-chevron" />
         <span aria-current="page">{title}</span>
       </nav>
-      <header className="country-identity country-index-identity">
+      <header className="pl-identity country-identity country-index-identity">
         <div>
           <h1>{title}</h1>
-          <p>{t('countriesDescription')}</p>
+          <p className="byline">{t('countriesDescription')}</p>
         </div>
       </header>
     </>

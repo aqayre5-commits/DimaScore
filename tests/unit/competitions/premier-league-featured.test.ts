@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   PREMIER_LEAGUE_ID,
+  pickCompetitionOverview,
   selectPremierLeagueFeatured,
 } from '@/lib/competitions/premier-league-featured';
 import { selectHomeFeatured, type HomeRankingFixture } from '@/lib/home/ranking';
+import type { FixtureWithTeams } from '@/lib/db/queries';
 
 const season = 2026;
 const now = Date.parse('2026-12-02T18:00:00Z');
@@ -159,4 +161,76 @@ describe('Premier League featured fixtures', () => {
     });
     expect(selectHomeFeatured(pool, { now }).hero).toBeNull();
   });
+});
+
+describe('competition overview rail', () => {
+  const homeTeam = {
+    id: 10001,
+    slug: 'home',
+    name: { en: 'Home' },
+    shortName: { en: 'Home' },
+    code: null,
+    countryCode: null,
+    logoUrl: null,
+    isNational: false,
+  };
+  const awayTeam = {
+    ...homeTeam,
+    id: 10002,
+    slug: 'away',
+    name: { en: 'Away' },
+    shortName: { en: 'Away' },
+  };
+  const match = (
+    id: number,
+    kickoffAt: string,
+    overrides: Partial<FixtureWithTeams> = {},
+  ): FixtureWithTeams => ({
+    id,
+    kickoffAt: new Date(kickoffAt),
+    round: 'Round of 64',
+    roundNumber: null,
+    statusCode: 'NS',
+    homeTeamId: homeTeam.id,
+    awayTeamId: awayTeam.id,
+    homeScore: null,
+    awayScore: null,
+    homeScoreHt: null,
+    awayScoreHt: null,
+    homeScorePen: null,
+    awayScorePen: null,
+    venueId: null,
+    homeTeam,
+    awayTeam,
+    venue: null,
+    ...overrides,
+  });
+
+  it('fills the rail with later confirmed matches and skips placeholder opponents', () => {
+    const hero = match(1, '2026-12-10T18:00:00Z');
+    const next = match(2, '2026-12-10T19:00:00Z');
+    const placeholder = match(3, '2026-12-10T18:30:00Z', { awayTeam: null });
+    expect(pickCompetitionOverview([placeholder, next, hero], 3, season, true, now)).toEqual({
+      hero,
+      rail: [next],
+      railKind: 'upcoming',
+    });
+  });
+
+  it.each([true, false])(
+    'lists scored results for edition current=%s between rounds',
+    (isCurrent) => {
+      const score = { statusCode: 'FT', homeScore: 1, awayScore: 0 };
+      const hero = match(1, '2026-12-01T20:00:00Z', score);
+      const result = match(2, '2026-12-01T19:00:00Z', score);
+      const incomplete = match(3, '2026-12-01T19:30:00Z', { statusCode: 'FT' });
+      expect(
+        pickCompetitionOverview([incomplete, result, hero], 143, season, isCurrent, now),
+      ).toEqual({
+        hero,
+        rail: [result],
+        railKind: 'results',
+      });
+    },
+  );
 });

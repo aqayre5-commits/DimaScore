@@ -1,11 +1,7 @@
 import { cacheLife } from 'next/cache';
 import { getTranslations } from 'next-intl/server';
 import type { Locale } from '@/lib/i18n/config';
-import {
-  CompetitionPage,
-  type CompetitionTopMatches,
-  type CompetitionHomeCards,
-} from '@/components/league/template/CompetitionPage';
+import { CompetitionPage } from '@/components/league/template/CompetitionPage';
 import { DARK_LOGOS } from '@/lib/competitions/artwork';
 import { countryFlagSrc } from '@/lib/logos/flag-src';
 import { resolveCompetitionHeaderLogo } from '@/lib/constants/competition-logos';
@@ -27,28 +23,22 @@ import {
   getLeagueFixtures,
   getResolvedTopScorers,
   getResolvedTopAssists,
-  getTopCardsForLeague,
   getCompetitionTeams,
   getLeagueStatsMeta,
 } from '@/lib/db/queries/league';
-import {
-  getPremierLeagueMatchweek,
-  getPremierLeagueXIPeriods,
-} from '@/lib/db/queries/premier-league-matchweek';
-import { getPremierLeagueCleanSheets } from '@/lib/db/queries/premier-league-clean-sheets';
-import { PREMIER_LEAGUE_ID } from '@/lib/competitions/premier-league-featured';
+import { getLeagueXIOverview } from '@/lib/db/queries/premier-league-matchweek';
+import { getCompetitionCleanSheets } from '@/lib/db/queries/premier-league-clean-sheets';
 import { resolveCompetitionSeason } from '@/lib/competitions/league-season-query';
 import { LEAGUE_TAB_HASHES, leagueTrackerHref } from '@/lib/competitions/league-navigation';
 import { cacheCompetitionData } from '@/lib/competitions/cache-life';
 import { formatSeasonLabel } from '@/lib/competitions/league-season';
-import { toSiteDateKey, INTL_LOCALE, SITE_TZ } from '@/lib/utils/date';
-import { getCompetitionTopMatches } from '@/lib/top-matches/cached';
-import { toCardFixture } from '@/lib/top-matches/load';
-import { pickFeaturedMatch } from '@/lib/competitions/template-model';
-import { getCompetitionMatchCardLabels } from '@/lib/competitions/match-card-labels';
-import { directoryEntries } from '@/lib/constants/competition-directory';
+import { INTL_LOCALE, SITE_TZ } from '@/lib/utils/date';
+import {
+  competitionHomeCards,
+  getCompetitionMatchCardLabels,
+} from '@/lib/competitions/match-card-labels';
 import { competitionDisplayName, competitionHeading } from '@/lib/competitions/display-name';
-import { getLeagueIntro, getLeagueCountryName } from '@/lib/constants/league-content';
+import { getLeagueCountryName } from '@/lib/constants/league-content';
 import { teamLabel } from '@/lib/i18n/localized-names';
 import { mcFont } from '@/components/match/centre/font';
 import type { BreadcrumbSegment } from '@/components/chrome/SeoBreadcrumb';
@@ -63,14 +53,12 @@ async function getCachedLeagueData(
 ) {
   'use cache';
   cacheCompetitionData(finishedSeason);
-  const isPremierLeague = competitionId === PREMIER_LEAGUE_ID;
   const fixturesRead = getLeagueFixtures(db, competitionId, seasonYear);
   const currentRoundRead = getCurrentRound(db, competitionId, seasonYear);
-  const matchweekRead = isPremierLeague
-    ? Promise.all([fixturesRead, currentRoundRead]).then(([fixtures, currentRound]) =>
-        getPremierLeagueMatchweek(db, seasonYear, fixtures, currentRound, locale),
-      )
-    : null;
+  const matchweekRead = Promise.all([fixturesRead, currentRoundRead]).then(
+    ([fixtures, currentRound]) =>
+      getLeagueXIOverview(db, competitionId, seasonYear, fixtures, currentRound, locale),
+  );
   const [
     standings,
     rounds,
@@ -78,11 +66,10 @@ async function getCachedLeagueData(
     fixtures,
     topScorers,
     topAssists,
-    topCards,
     cleanSheets,
     competitionTeams,
     statsMeta,
-    matchweek,
+    xi,
   ] = await Promise.all([
     getStandings(db, competitionId, seasonYear),
     getLeagueRounds(db, competitionId, seasonYear),
@@ -90,8 +77,7 @@ async function getCachedLeagueData(
     fixturesRead,
     getResolvedTopScorers(db, competitionId, seasonYear, locale, 200),
     getResolvedTopAssists(db, competitionId, seasonYear, locale, 200),
-    isPremierLeague ? [] : getTopCardsForLeague(db, competitionId, seasonYear, 200, locale),
-    isPremierLeague ? getPremierLeagueCleanSheets(db, seasonYear, locale) : undefined,
+    getCompetitionCleanSheets(db, competitionId, seasonYear, locale),
     getCompetitionTeams(db, competitionId, seasonYear),
     getLeagueStatsMeta(db, competitionId, seasonYear),
     matchweekRead,
@@ -103,11 +89,10 @@ async function getCachedLeagueData(
     fixtures,
     topScorers,
     topAssists,
-    topCards,
     cleanSheets,
     competitionTeams,
     statsMeta,
-    matchweek,
+    xi,
   };
 }
 
@@ -143,10 +128,7 @@ export async function renderLeaguePage(
     getSiteTime(),
     getCompetitionMatchCardLabels(rawLocale),
   ]);
-  const todayKey = toSiteDateKey(new Date(snapshotTime));
-  const homeCards: CompetitionHomeCards = { ...homeCardLabels, snapshotTime };
   const { seasonYear, seasons: availableSeasons, currentSeasonYear } = season;
-  const isPremierLeague = competition.id === PREMIER_LEAGUE_ID;
   const logoSrc = resolveCompetitionHeaderLogo(
     competition.id,
     competition.logoUrl,
@@ -186,11 +168,10 @@ export async function renderLeaguePage(
     fixtures,
     topScorers,
     topAssists,
-    topCards,
     cleanSheets,
     competitionTeams,
     statsMeta,
-    matchweek,
+    xi,
   } = await getCachedLeagueData(
     competition.id,
     seasonYear,
@@ -213,7 +194,6 @@ export async function renderLeaguePage(
     competition.slug,
   );
   const seasonLabel = formatSeasonLabel(seasonYear);
-  const introText = getLeagueIntro(competition.id, locale);
 
   // Kept in JSON-LD only (the visible old-page breadcrumb is gone). Morocco still
   // has a linked country crumb in the graph so the landing URL is not dropped from structured data.
@@ -229,40 +209,6 @@ export async function renderLeaguePage(
     { label: competitionName },
   ];
 
-  // Legacy upcoming rail for current editions. Premier League ranks its own live-patched
-  // fixtures on the page so the hero and rail move together as statuses change.
-  let topMatches: CompetitionTopMatches | undefined;
-  if (!isPremierLeague && seasonYear === currentSeasonYear) {
-    const hero = pickFeaturedMatch(fixtures, new Date(todayKey + 'T12:00:00Z'));
-    const top = await getCompetitionTopMatches({
-      competition: { id: competition.id, type: competition.type },
-      seasonYear,
-      fixtures,
-      standings,
-      heroId: hero?.id ?? null,
-    });
-    if (top.order.length > 0) {
-      const directory = new Map(directoryEntries(locale).map((e) => [e.competitionId, e]));
-      const kinds: Record<number, string> = {};
-      for (const c of top.elsewhere) {
-        const comp = c.competition;
-        if (!comp) continue;
-        const entry = directory.get(comp.id);
-        kinds[c.fixture.id] = competitionDisplayName(
-          comp.name,
-          locale,
-          entry && tMenu.has(entry.labelKey) ? tMenu(entry.labelKey) : null,
-          comp.slug,
-        );
-      }
-      topMatches = {
-        order: top.order,
-        elsewhere: top.elsewhere.map((c) => toCardFixture(c.fixture)),
-        kinds,
-      };
-    }
-  }
-
   const hashes = LEAGUE_TAB_HASHES[locale];
   const clubs = competitionTeams.map((team) => ({
     id: team.id,
@@ -276,6 +222,14 @@ export async function renderLeaguePage(
     (first, second) => first.name.localeCompare(second.name, locale) || first.id - second.id,
   );
   const pageUrl = `${BASE_URL}/${locale}/competition/${rawCountry}/${rawTournament}`;
+  const homeCards = competitionHomeCards(
+    homeCardLabels,
+    fixtures,
+    competition.id,
+    seasonYear,
+    seasonYear === currentSeasonYear,
+    snapshotTime,
+  );
 
   return (
     <>
@@ -319,39 +273,31 @@ export async function renderLeaguePage(
             invertLogo={invertLogo}
             countryName={countryName}
             countryFlag={flag}
-            introText={introText}
             seasonYear={seasonYear}
             seasonLabel={seasonLabel}
             availableSeasons={availableSeasons}
             currentSeasonYear={currentSeasonYear}
             basePath={basePath}
             hashes={hashes}
-            trackerHref={
-              competition.id === PREMIER_LEAGUE_ID
-                ? leagueTrackerHref(basePath, seasonYear)
-                : undefined
-            }
+            trackerHref={leagueTrackerHref(basePath, seasonYear)}
             fixtures={fixtures}
             standings={standings}
-            topMatches={topMatches}
             rounds={rounds}
             defaultRound={requestedRound ?? currentRound ?? 1}
             initialTab={requestedRound == null ? 'overview' : 'fixtures'}
             topScorers={topScorers}
             topAssists={topAssists}
-            topCards={topCards}
             cleanSheets={cleanSheets}
             clubs={clubs}
             tableCaption={tL('tableCaption', {
               competition: competitionName,
               season: seasonLabel,
             })}
-            todayKey={todayKey}
             homeCards={homeCards}
             statsPlayerCount={statsMeta.playerCount}
             statsThroughLabel={statsThroughLabel}
-            matchweek={matchweek}
-            xiPeriods={matchweek ? getPremierLeagueXIPeriods(fixtures) : undefined}
+            matchweek={xi?.week}
+            xiPeriods={xi?.periods}
           />
         </div>
       </div>

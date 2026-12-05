@@ -1,6 +1,8 @@
 import type { StandingRow } from '@/lib/db/queries';
 import { SCORED_STATUSES_ARRAY } from '@/lib/match-status';
 import { applyResult } from '@/lib/standings/apply-result';
+import { rankProvisionalStandings } from '@/lib/standings/ranking';
+import { PREMIER_LEAGUE_ID } from './premier-league-featured';
 
 export interface TrackerTeam {
   id: number;
@@ -61,7 +63,8 @@ const DAY_MS = 86_400_000;
 
 export function trackerRoundNumber(round: string | null, number: number | null): number | null {
   const match = /^(?:regular season|league)\s*-\s*(\d+)$/i.exec(round ?? '');
-  return match ? number || Number(match[1]) : null;
+  const fromLabel = match ? Number(match[1]) : 0;
+  return fromLabel > 0 && (!number || number === fromLabel) ? fromLabel : null;
 }
 
 export function isTrackerResult(
@@ -76,7 +79,7 @@ export function isTrackerResult(
   );
 }
 
-function roundCutoffs(seasonYear: number, fixtures: TrackerFixture[]) {
+function roundCutoffs(competitionId: number, seasonYear: number, fixtures: TrackerFixture[]) {
   const byRound = new Map<number, string[]>();
   for (const { roundNumber, status, day } of fixtures) {
     if (NOT_PLAYED.has(status)) continue;
@@ -113,7 +116,7 @@ function roundCutoffs(seasonYear: number, fixtures: TrackerFixture[]) {
     const cutoff = c.days.findLast((day) => !next || day < next.start);
     return { number: c.number, cutoff: cutoff && cutoff > c.end ? cutoff : c.end };
   });
-  if (seasonYear === 2022) {
+  if (competitionId === PREMIER_LEAGUE_ID && seasonYear === 2022) {
     // All ten fixtures on this weekend were postponed. Preserve the dated observation.
     const rest = cutoffs.filter(({ number }) => number !== 7);
     rest.push({ number: 7, cutoff: '2022-09-12' });
@@ -168,12 +171,14 @@ function trackerOrder(rows: Tally[], results: MatchResult[], seasonFinished: boo
 }
 
 export function buildStandingsTrackerEdition({
+  competitionId,
   seasonYear,
   teams,
   fixtures,
   adjustments = [],
   today,
 }: {
+  competitionId: number;
   seasonYear: number;
   teams: (TrackerTeam & { sortName?: string })[];
   fixtures: TrackerFixture[];
@@ -184,6 +189,8 @@ export function buildStandingsTrackerEdition({
     teams.map((team) => [
       team.id,
       {
+        competitionId,
+        seasonYear,
         teamId: team.id,
         sortName: team.sortName ?? team.name,
         groupLabel: '',
@@ -211,9 +218,20 @@ export function buildStandingsTrackerEdition({
   const played = schedule
     .filter(isTrackerResult)
     .sort((a, b) => a.kickoffAt.localeCompare(b.kickoffAt) || a.id - b.id);
-  const cutoffByWeek = roundCutoffs(seasonYear, schedule);
+  const cutoffByWeek = roundCutoffs(competitionId, seasonYear, schedule);
   const unresolvedDay = schedule
-    .filter((fixture) => !isTrackerResult(fixture) && !NOT_PLAYED.has(fixture.status))
+    .filter(
+      (fixture) =>
+        !isTrackerResult(fixture) &&
+        !NOT_PLAYED.has(fixture.status) &&
+        // An explicitly interrupted historical match has no result to apply. It
+        // may remain unplayed while subsequent matchweeks are completed.
+        !(
+          competitionId !== PREMIER_LEAGUE_ID &&
+          fixture.day < today &&
+          (fixture.status === 'INT' || fixture.status === 'SUSP')
+        ),
+    )
     .map((fixture) => fixture.day)
     .sort()[0];
   const pointsChanges = [...adjustments].sort((a, b) =>
@@ -250,15 +268,25 @@ export function buildStandingsTrackerEdition({
     }
 
     const seasonFinished = nextMatch === teams.length * (teams.length - 1);
-    const ordered = trackerOrder([...table.values()], played.slice(0, nextMatch), seasonFinished);
+    const isPremierLeague = competitionId === PREMIER_LEAGUE_ID;
+    const totals = [...table.values()];
+    const recorded = played.slice(0, nextMatch);
+    const ordered = isPremierLeague
+      ? trackerOrder(totals, recorded, seasonFinished)
+      : rankProvisionalStandings(
+          totals
+            .sort((a, b) => ENGLISH.compare(a.sortName, b.sortName) || a.teamId - b.teamId)
+            .map((row, index) => ({ ...row, rank: index + 1 })),
+          recorded.map(({ status, ...fixture }) => ({ ...fixture, statusCode: status })),
+        );
     const rows = ordered.map<TrackerRow>((row, index) => ({
-      teamId: row.teamId,
-      rank: index + 1,
+      teamId: row.teamId!,
+      rank: isPremierLeague ? index + 1 : row.rank,
       played: row.played,
       points: row.points,
       goalDifference: row.goalDiff ?? 0,
-      previousRank: previousRanks.get(row.teamId) ?? null,
-      zone: index >= 17 ? 'relegation' : undefined,
+      previousRank: previousRanks.get(row.teamId!) ?? null,
+      zone: isPremierLeague && index >= 17 ? 'relegation' : undefined,
     }));
     weeks.push({ number, cutoff, rows, results: newResults });
     previousRanks = new Map(rows.map(({ teamId, rank }) => [teamId, rank]));

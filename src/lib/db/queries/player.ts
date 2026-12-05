@@ -1,14 +1,12 @@
 import { cache } from 'react';
-import { eq, and, or, asc, desc, inArray } from 'drizzle-orm';
-import { sql } from 'drizzle-orm';
-import { alias } from 'drizzle-orm/pg-core';
+import { eq, and, or, asc, desc, gt, inArray, lte, sql } from 'drizzle-orm';
 import type { NeonHttpDatabase } from 'drizzle-orm/neon-http';
 import * as schema from '../schema';
 import type { FixtureWithTeams } from '../queries';
-import { hydrateFixtures } from '../queries-hydrate';
+import { getTeamsMap, hydrateFixtures, type TeamSnapshot } from '../queries-hydrate';
 import { parseTrailingId } from '@/lib/seo/entity-slug';
 import { usableLogoUrl } from '@/lib/logos/status';
-import { resolveTeamLogo } from '@/lib/constants/team-logos';
+import { resolveCompetitionLogo } from '@/lib/constants/competition-logos';
 
 // ── Types ──
 
@@ -29,16 +27,8 @@ export interface PlayerDetail {
   height: string | null;
   weight: string | null;
   injured: boolean | null;
-  currentTeam: {
-    id: number;
-    slug: string;
-    isNational: boolean | null;
-    name: Record<string, string>;
-    shortName: Record<string, string>;
-    code: string | null;
-    logoUrl: string | null;
-    countryCode: string | null;
-  } | null;
+  currentTeam: TeamSnapshot | null;
+  currentClub: TeamSnapshot | null;
 }
 
 export interface PlayerSeasonStat {
@@ -48,6 +38,46 @@ export interface PlayerSeasonStat {
   stats: Record<string, unknown>;
   teamName: Record<string, string>;
   competitionName: Record<string, string>;
+  teamSlug: string | null;
+  teamIsNational: boolean;
+  teamCountryCode: string | null;
+  teamLogoUrl: string | null;
+  competitionLogoUrl: string | null;
+  seasonStartDate: string | null;
+  seasonEndDate: string | null;
+  metrics: PlayerSeasonMetrics;
+}
+
+export interface PlayerSeasonMetrics {
+  appearances: number | null;
+  starts: number | null;
+  minutes: number | null;
+  goals: number | null;
+  assists: number | null;
+  rating: number | null;
+  yellowCards: number | null;
+  redCards: number | null;
+  shots: number | null;
+  shotsOnTarget: number | null;
+  passesTotal: number | null;
+  keyPasses: number | null;
+  tackles: number | null;
+  interceptions: number | null;
+  conceded: number | null;
+  saves: number | null;
+}
+
+export interface PlayerRecentMatch {
+  fixture: FixtureWithTeams;
+  competitionId: number | null;
+  competitionName: Record<string, string> | null;
+  seasonYear: number;
+  teamId: number;
+  minutes: number | null;
+  rating: number | null;
+  position: string | null;
+  goals: number | null;
+  assists: number | null;
 }
 
 export interface PlayerTransfer {
@@ -107,28 +137,11 @@ async function getPlayerBySlugImpl(
   if (rows.length === 0) return null;
   const player = rows[0];
 
-  const ctParent = alias(schema.teams, 'ct_parent');
-  const currentTeam = player.currentTeamId
-    ? await db
-        .select({
-          id: schema.teams.id,
-          slug: schema.teams.slug,
-          isNational: schema.teams.isNational,
-          name: schema.teams.name,
-          shortName: schema.teams.shortName,
-          code: schema.teams.code,
-          logoUrl: sql<string | null>`COALESCE(${schema.teams.logoUrl}, ${ctParent.logoUrl})`,
-          logoStatus: sql<
-            import('@/lib/logos/status').LogoStatus | null
-          >`COALESCE(${schema.teams.logoStatus}, ${ctParent.logoStatus})`,
-          countryCode: schema.teams.countryCode,
-        })
-        .from(schema.teams)
-        .leftJoin(ctParent, eq(schema.teams.parentTeamId, ctParent.id))
-        .where(eq(schema.teams.id, player.currentTeamId))
-        .limit(1)
-        .then((r) => r[0] ?? null)
-    : null;
+  const teams = await getTeamsMap(db, player.currentTeamId != null ? [player.currentTeamId] : []);
+  const currentTeam =
+    player.currentTeamId != null ? (teams.get(player.currentTeamId) ?? null) : null;
+  const currentClub =
+    currentTeam?.isNational === false ? currentTeam : await getPlayerClubFromSquad(db, player.id);
 
   return {
     id: player.id,
@@ -147,17 +160,49 @@ async function getPlayerBySlugImpl(
     height: player.height,
     weight: player.weight,
     injured: player.injured,
-    currentTeam: currentTeam
-      ? {
-          ...currentTeam,
-          logoUrl: resolveTeamLogo(
-            currentTeam.id,
-            currentTeam.logoUrl,
-            currentTeam.logoStatus ?? null,
-          ),
-        }
-      : null,
+    currentTeam,
+    currentClub,
   };
+}
+
+async function getPlayerClubFromSquad(
+  db: NeonHttpDatabase<typeof schema>,
+  playerId: number,
+): Promise<TeamSnapshot | null> {
+  const { squadMembers, teams, fixtures, fixturePlayerStats } = schema;
+  const clubs = await db
+    .select({ id: squadMembers.teamId })
+    .from(squadMembers)
+    .innerJoin(teams, eq(squadMembers.teamId, teams.id))
+    .where(and(eq(squadMembers.playerId, playerId), eq(teams.isNational, false)));
+  if (clubs.length === 0) return null;
+
+  let clubId = clubs[0].id;
+  // A national-team sync may write the raw profile association. With more than
+  // one saved club squad, use the most recent recorded club appearance.
+  if (clubs.length > 1) {
+    const [lastAppearance] = await db
+      .select({ teamId: fixturePlayerStats.teamId })
+      .from(fixturePlayerStats)
+      .innerJoin(fixtures, eq(fixturePlayerStats.fixtureId, fixtures.id))
+      .where(
+        and(
+          eq(fixturePlayerStats.playerId, playerId),
+          inArray(
+            fixturePlayerStats.teamId,
+            clubs.map((club) => club.id),
+          ),
+          inArray(fixtures.statusCode, ['FT', 'AET', 'PEN']),
+          gt(fixturePlayerStats.minutesPlayed, 0),
+        ),
+      )
+      .orderBy(desc(fixtures.kickoffAt), desc(fixtures.id))
+      .limit(1);
+    if (!lastAppearance) return null;
+    clubId = lastAppearance.teamId;
+  }
+
+  return (await getTeamsMap(db, [clubId])).get(clubId) ?? null;
 }
 
 // ── Q2: Player's team fixtures ──
@@ -177,55 +222,152 @@ export async function getPlayerTeamFixtures(
   return hydrateFixtures(db, rows);
 }
 
+function statNumber(value: unknown): number | null {
+  if (typeof value === 'string' && /^\d+(?:\.\d+)?$/.test(value.trim())) {
+    value = Number(value);
+  }
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
+}
+
+function statRating(value: unknown): number | null {
+  const rating = statNumber(value);
+  return rating !== null && rating > 0 && rating <= 10 ? rating : null;
+}
+
+export async function getPlayerRecentMatches(
+  db: NeonHttpDatabase<typeof schema>,
+  playerId: number,
+  limit = 20,
+): Promise<PlayerRecentMatch[]> {
+  const { fixturePlayerStats, fixtures, competitions } = schema;
+  const rows = await db
+    .select({
+      fixture: fixtures,
+      competitionName: competitions.name,
+      teamId: fixturePlayerStats.teamId,
+      minutes: fixturePlayerStats.minutesPlayed,
+      rating: fixturePlayerStats.rating,
+      position: fixturePlayerStats.position,
+      stats: fixturePlayerStats.stats,
+    })
+    .from(fixturePlayerStats)
+    .innerJoin(fixtures, eq(fixturePlayerStats.fixtureId, fixtures.id))
+    .leftJoin(competitions, eq(fixtures.competitionId, competitions.id))
+    .where(
+      and(
+        eq(fixturePlayerStats.playerId, playerId),
+        inArray(fixtures.statusCode, ['FT', 'AET', 'PEN']),
+        or(
+          eq(fixturePlayerStats.teamId, fixtures.homeTeamId),
+          eq(fixturePlayerStats.teamId, fixtures.awayTeamId),
+        ),
+        or(
+          gt(fixturePlayerStats.minutesPlayed, 0),
+          and(gt(fixturePlayerStats.rating, '0'), lte(fixturePlayerStats.rating, '10')),
+        ),
+      ),
+    )
+    .orderBy(desc(fixtures.kickoffAt), desc(fixtures.id))
+    .limit(limit);
+  const hydrated = await hydrateFixtures(
+    db,
+    rows.map((row) => row.fixture),
+  );
+
+  return rows.map((row, index) => {
+    const stats = row.stats as { goals?: { total?: unknown; assists?: unknown } } | null;
+    return {
+      fixture: hydrated[index],
+      competitionId: row.fixture.competitionId,
+      competitionName: row.competitionName,
+      seasonYear: row.fixture.seasonYear,
+      teamId: row.teamId,
+      minutes: row.minutes,
+      rating: statRating(row.rating),
+      position: row.position,
+      goals: statNumber(stats?.goals?.total),
+      assists: statNumber(stats?.goals?.assists),
+    };
+  });
+}
+
 // ── Q3: Player season stats ──
 
 export async function getPlayerSeasonStats(
   db: NeonHttpDatabase<typeof schema>,
   playerId: number,
 ): Promise<PlayerSeasonStat[]> {
+  const { playerSeasonStats, competitions, seasons } = schema;
   const rows = await db
     .select({
-      teamId: schema.playerSeasonStats.teamId,
-      competitionId: schema.playerSeasonStats.competitionId,
-      seasonYear: schema.playerSeasonStats.seasonYear,
-      stats: schema.playerSeasonStats.stats,
+      teamId: playerSeasonStats.teamId,
+      competitionId: playerSeasonStats.competitionId,
+      seasonYear: playerSeasonStats.seasonYear,
+      stats: playerSeasonStats.stats,
+      competitionName: competitions.name,
+      competitionLogoUrl: competitions.logoUrl,
+      competitionLogoStatus: competitions.logoStatus,
+      seasonStartDate: seasons.startDate,
+      seasonEndDate: seasons.endDate,
     })
-    .from(schema.playerSeasonStats)
-    .where(eq(schema.playerSeasonStats.playerId, playerId))
-    .orderBy(desc(schema.playerSeasonStats.seasonYear));
+    .from(playerSeasonStats)
+    .innerJoin(competitions, eq(playerSeasonStats.competitionId, competitions.id))
+    .leftJoin(
+      seasons,
+      and(
+        eq(playerSeasonStats.competitionId, seasons.competitionId),
+        eq(playerSeasonStats.seasonYear, seasons.year),
+      ),
+    )
+    .where(eq(playerSeasonStats.playerId, playerId))
+    .orderBy(
+      desc(playerSeasonStats.seasonYear),
+      playerSeasonStats.competitionId,
+      playerSeasonStats.teamId,
+    );
+  const teams = await getTeamsMap(db, [...new Set(rows.map((row) => row.teamId))]);
 
-  if (rows.length === 0) return [];
-
-  // Hydrate team + competition names
-  const teamIds = [...new Set(rows.map((r) => r.teamId))];
-  const compIds = [...new Set(rows.map((r) => r.competitionId))];
-
-  const [teams, comps] = await Promise.all([
-    teamIds.length > 0
-      ? db
-          .select({ id: schema.teams.id, name: schema.teams.name })
-          .from(schema.teams)
-          .where(inArray(schema.teams.id, teamIds))
-      : [],
-    compIds.length > 0
-      ? db
-          .select({ id: schema.competitions.id, name: schema.competitions.name })
-          .from(schema.competitions)
-          .where(inArray(schema.competitions.id, compIds))
-      : [],
-  ]);
-
-  const teamMap = new Map(teams.map((t) => [t.id, t.name]));
-  const compMap = new Map(comps.map((c) => [c.id, c.name]));
-
-  return rows.map((r) => ({
-    teamId: r.teamId,
-    competitionId: r.competitionId,
-    seasonYear: r.seasonYear,
-    stats: r.stats as Record<string, unknown>,
-    teamName: teamMap.get(r.teamId) ?? {},
-    competitionName: compMap.get(r.competitionId) ?? {},
-  }));
+  return rows.map((row) => {
+    const stats = row.stats as Record<string, unknown>;
+    const team = teams.get(row.teamId);
+    return {
+      teamId: row.teamId,
+      competitionId: row.competitionId,
+      seasonYear: row.seasonYear,
+      stats,
+      teamName: team?.name ?? {},
+      competitionName: row.competitionName,
+      teamSlug: team?.slug ?? null,
+      teamIsNational: team?.isNational === true,
+      teamCountryCode: team?.countryCode ?? null,
+      teamLogoUrl: team?.logoUrl ?? null,
+      competitionLogoUrl: resolveCompetitionLogo(
+        row.competitionId,
+        row.competitionLogoUrl,
+        row.competitionLogoStatus,
+      ),
+      seasonStartDate: row.seasonStartDate,
+      seasonEndDate: row.seasonEndDate,
+      metrics: {
+        appearances: statNumber(stats.appearances),
+        starts: statNumber(stats.lineups),
+        minutes: statNumber(stats.minutes),
+        goals: statNumber(stats.goals),
+        assists: statNumber(stats.assists),
+        rating: statRating(stats.rating),
+        yellowCards: statNumber(stats.yellowCards),
+        redCards: statNumber(stats.redCards),
+        shots: statNumber(stats.shotsTotal),
+        shotsOnTarget: statNumber(stats.shotsOn),
+        passesTotal: statNumber(stats.passesTotal),
+        keyPasses: statNumber(stats.passesKey),
+        tackles: statNumber(stats.tacklesTotal),
+        interceptions: statNumber(stats.interceptions),
+        conceded: statNumber(stats.conceded),
+        saves: statNumber(stats.saves),
+      },
+    };
+  });
 }
 
 // ── Q4: Player transfers ──
@@ -242,29 +384,13 @@ export async function getPlayerTransfers(
 
   if (rows.length === 0) return [];
 
-  // Hydrate from/to team names
   const teamIds = new Set<number>();
   for (const r of rows) {
     if (r.fromTeamId != null) teamIds.add(r.fromTeamId);
     if (r.toTeamId != null) teamIds.add(r.toTeamId);
   }
 
-  const trParent = alias(schema.teams, 'tr_parent');
-  const teams =
-    teamIds.size > 0
-      ? await db
-          .select({
-            id: schema.teams.id,
-            name: schema.teams.name,
-            code: schema.teams.code,
-            logoUrl: sql<string | null>`COALESCE(${schema.teams.logoUrl}, ${trParent.logoUrl})`,
-          })
-          .from(schema.teams)
-          .leftJoin(trParent, eq(schema.teams.parentTeamId, trParent.id))
-          .where(inArray(schema.teams.id, [...teamIds]))
-      : [];
-
-  const teamMap = new Map(teams.map((t) => [t.id, t]));
+  const teamMap = await getTeamsMap(db, [...teamIds]);
 
   return rows.map((r) => ({
     id: r.id,

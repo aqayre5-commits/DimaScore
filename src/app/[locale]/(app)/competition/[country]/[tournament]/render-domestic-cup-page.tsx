@@ -1,5 +1,4 @@
 import { cacheLife } from 'next/cache';
-import type { ReactNode } from 'react';
 import { getTranslations } from 'next-intl/server';
 import type { Locale } from '@/lib/i18n/config';
 import { DomesticCupPage } from '@/components/league/template/DomesticCupPage';
@@ -24,13 +23,16 @@ import {
   getLeagueFixtures,
   getResolvedTopScorers,
   getResolvedTopAssists,
-  getTopCardsForLeague,
   getCompetitionTeams,
   getLeagueStatsMeta,
 } from '@/lib/db/queries/league';
+import { getCompetitionCleanSheets } from '@/lib/db/queries/premier-league-clean-sheets';
 import { getStandings } from '@/lib/db/queries';
 import { getCompetitionFormat } from '@/lib/competitions/formats';
-import { getCompetitionMatchCardLabels } from '@/lib/competitions/match-card-labels';
+import {
+  competitionHomeCards,
+  getCompetitionMatchCardLabels,
+} from '@/lib/competitions/match-card-labels';
 import {
   GROUP_STAGE_TEMPLATE_IDS,
   SINGLE_YEAR_EDITION_IDS,
@@ -43,7 +45,6 @@ import { toSiteDateKey, INTL_LOCALE, SITE_TZ } from '@/lib/utils/date';
 import { competitionDisplayName, competitionHeading } from '@/lib/competitions/display-name';
 import { getLeagueCountryName } from '@/lib/constants/league-content';
 import { teamLabel } from '@/lib/i18n/localized-names';
-import { localizeRound } from '@/lib/i18n/feed-labels';
 import { mcFont } from '@/components/match/centre/font';
 import type { BreadcrumbSegment } from '@/components/chrome/SeoBreadcrumb';
 import { CompetitionUnavailable } from './CompetitionUnavailable';
@@ -63,7 +64,7 @@ async function getCachedCupData(
     fixtures,
     topScorers,
     topAssists,
-    topCards,
+    cleanSheets,
     competitionTeams,
     statsMeta,
     standings,
@@ -72,7 +73,7 @@ async function getCachedCupData(
     getLeagueFixtures(db, competitionId, seasonYear),
     getResolvedTopScorers(db, competitionId, seasonYear, locale, 200),
     getResolvedTopAssists(db, competitionId, seasonYear, locale, 200),
-    getTopCardsForLeague(db, competitionId, seasonYear, 200, locale),
+    getCompetitionCleanSheets(db, competitionId, seasonYear, locale),
     getCompetitionTeams(db, competitionId, seasonYear),
     getLeagueStatsMeta(db, competitionId, seasonYear),
     withStandings ? getStandings(db, competitionId, seasonYear) : Promise.resolve([]),
@@ -82,7 +83,7 @@ async function getCachedCupData(
     fixtures,
     topScorers,
     topAssists,
-    topCards,
+    cleanSheets,
     competitionTeams,
     statsMeta,
     standings,
@@ -124,7 +125,6 @@ const CUP_TAB_HASHES: Record<
 
 interface DomesticCupOptions {
   legacyGroupStage?: boolean;
-  belowContent?: (seasonYear: number) => ReactNode | Promise<ReactNode>;
 }
 
 export async function renderDomesticCupPage(
@@ -142,11 +142,10 @@ export async function renderDomesticCupPage(
   const requestedYear = seasonParam ? Number(seasonParam) : null;
   // Independent reads run together (was ten awaits in series across this renderer); only the cup
   // data below needs the resolved season year.
-  const [tBc, tL, tMenu, tCup, season, snapshotTime, homeCardLabels] = await Promise.all([
+  const [tBc, tL, tMenu, season, snapshotTime, homeCardLabels] = await Promise.all([
     getTranslations({ locale: rawLocale, namespace: 'breadcrumb' }),
     getTranslations({ locale: rawLocale, namespace: 'leaguePage' }),
     getTranslations({ locale: rawLocale, namespace: 'megaMenu' }),
-    getTranslations({ locale: rawLocale, namespace: 'domesticCup' }),
     resolveCompetitionSeason(
       competition.id,
       requestedYear != null && Number.isFinite(requestedYear) ? requestedYear : null,
@@ -198,22 +197,19 @@ export async function renderDomesticCupPage(
     (competition.id === 2 && editionFormat?.groups != null) ||
     (!!options.legacyGroupStage && editionFormat?.leaguePhase == null);
   const phaseFormat = groupMode ? null : (editionFormat?.leaguePhase ?? null);
-  const [cupData, belowContent] = await Promise.all([
-    getCachedCupData(
-      competition.id,
-      seasonYear,
-      locale,
-      phaseFormat != null || groupMode,
-      currentSeasonYear != null && seasonYear < currentSeasonYear,
-    ),
-    options.belowContent?.(seasonYear),
-  ]);
+  const cupData = await getCachedCupData(
+    competition.id,
+    seasonYear,
+    locale,
+    phaseFormat != null || groupMode,
+    currentSeasonYear != null && seasonYear < currentSeasonYear,
+  );
   const {
     rounds,
     fixtures,
     topScorers,
     topAssists,
-    topCards,
+    cleanSheets,
     competitionTeams,
     statsMeta,
     standings,
@@ -227,14 +223,6 @@ export async function renderDomesticCupPage(
         timeZone: SITE_TZ,
       }).format(new Date(statsMeta.throughAt))
     : null;
-
-  const firstRound = rounds[0]?.round ?? fixtures.find((f) => f.round)?.round ?? null;
-  const statsFromLabel = firstRound
-    ? tCup('recordsFrom', { round: localizeRound(firstRound, locale) || firstRound })
-    : null;
-
-  const hideStats =
-    topScorers.length + topAssists.length + topCards.length === 0 && !statsMeta.playerCount;
 
   const seasonLabel = SINGLE_YEAR_EDITION_IDS.has(competition.id)
     ? editionYearLabel(competition.id, seasonYear)
@@ -334,19 +322,23 @@ export async function renderDomesticCupPage(
             rounds={rounds}
             topScorers={topScorers}
             topAssists={topAssists}
-            topCards={topCards}
+            cleanSheets={cleanSheets}
             clubs={clubs}
             todayKey={todayKey}
-            homeCards={{ ...homeCardLabels, snapshotTime }}
+            homeCards={competitionHomeCards(
+              homeCardLabels,
+              fixtures,
+              competition.id,
+              seasonYear,
+              seasonYear === currentSeasonYear,
+              snapshotTime,
+            )}
             statsPlayerCount={statsMeta.playerCount}
             statsThroughLabel={statsThroughLabel}
-            statsFromLabel={hideStats ? null : statsFromLabel}
-            hideStats={hideStats}
             initialRoundSlug={initialRoundSlug ?? null}
             leaguePhase={phaseFormat ? { standings, zones: phaseFormat.zones } : null}
             groupStage={groupMode ? { standings, format: editionFormat } : null}
             legacyStageTabs={options.legacyGroupStage}
-            belowContent={belowContent}
           />
         </div>
       </div>

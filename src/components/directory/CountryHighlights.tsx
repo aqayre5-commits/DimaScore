@@ -10,10 +10,7 @@ import { useLiveFixtures } from '@/hooks/useLiveFixtures';
 import { useMounted } from '@/hooks/useMounted';
 import { useRenderNow } from '@/hooks/useRenderNow';
 import { countryDirectoryHref } from '@/lib/seo/country-directory-url';
-import {
-  CountryCompetitionLine,
-  CountryDirectoryMatchCard,
-} from './CountryMatchCard';
+import { CountryCompetitionLine, CountryDirectoryMatchCard } from './CountryMatchCard';
 
 interface HighlightsLabels {
   liveMatch: string;
@@ -26,7 +23,15 @@ interface HighlightsLabels {
   localTime: string;
 }
 
-function LocalMatchDate({ day, locale, full = false }: { day: string; locale: Locale; full?: boolean }) {
+function LocalMatchDate({
+  day,
+  locale,
+  full = false,
+}: {
+  day: string;
+  locale: Locale;
+  full?: boolean;
+}) {
   return (
     <time dateTime={day}>
       {new Intl.DateTimeFormat(locale, {
@@ -60,14 +65,16 @@ export function CountryHighlights({
   const nowMs = useRenderNow(now);
   const { featured, kind, recent } = countryHighlights(
     // The ticker can fill the shared cache before this streamed section hydrates.
-    mounted ? fixtures.map((fixture) => updatedCountryFixture(fixture, patches.get(fixture.id))) : fixtures,
+    mounted
+      ? fixtures.map((fixture) => updatedCountryFixture(fixture, patches.get(fixture.id)))
+      : fixtures,
     nowMs,
   );
 
   if (section === 'recent') {
     return (
       <section className="country-block" aria-labelledby="country-recent-title">
-        <div className="country-block-head">
+        <div className="pl-head country-block-head">
           <h2 id="country-recent-title">{labels.recent}</h2>
           <Link
             className="country-inline-link"
@@ -78,31 +85,41 @@ export function CountryHighlights({
             <ChevronRight aria-hidden="true" className="country-chevron" />
           </Link>
         </div>
-        {recent.length ? recent.map((fixture) => (
-          <div className="country-match-group" key={fixture.id}>
-            <div className="country-result-date"><LocalMatchDate day={fixture.localDay} locale={locale} /></div>
-            <CountryCompetitionLine locale={locale} fixture={fixture} />
-            <CountryDirectoryMatchCard locale={locale} fixture={fixture} />
-          </div>
-        )) : <p className="country-empty">{labels.noRecent}</p>}
+        {recent.length ? (
+          recent.map((fixture) => (
+            <div className="country-match-group" key={fixture.id}>
+              <div className="country-result-date">
+                <LocalMatchDate day={fixture.localDay} locale={locale} />
+              </div>
+              <CountryCompetitionLine locale={locale} fixture={fixture} />
+              <CountryDirectoryMatchCard locale={locale} fixture={fixture} />
+            </div>
+          ))
+        ) : (
+          <p className="country-empty">{labels.noRecent}</p>
+        )}
       </section>
     );
   }
 
   return (
     <section className="country-block" aria-labelledby="country-feature-title">
-      <div className="country-block-head">
+      <div className="pl-head country-block-head">
         <h2 id="country-feature-title">{labels[featured ? kind : 'nextMatch']}</h2>
-        <Link className="country-inline-link" href={countryDirectoryHref(basePath, 'matches')} prefetch={false}>
+        <Link
+          className="country-inline-link"
+          href={countryDirectoryHref(basePath, 'matches')}
+          prefetch={false}
+        >
           {labels.allMatches}
           <ChevronRight aria-hidden="true" className="country-chevron" />
         </Link>
       </div>
       {featured ? (
-        <>
-          <CountryCompetitionLine locale={locale} fixture={featured} />
-          <div className="country-feature country-panel">
-            <CountryDirectoryMatchCard locale={locale} fixture={featured} />
+        <CountryDirectoryMatchCard
+          locale={locale}
+          fixture={featured}
+          featuredDetails={
             <div className="country-match-note">
               <span>
                 <CalendarDays aria-hidden="true" />
@@ -116,9 +133,11 @@ export function CountryHighlights({
               )}
               <span>{labels.localTime}</span>
             </div>
-          </div>
-        </>
-      ) : <p className="country-empty">{labels.noFixtures}</p>}
+          }
+        />
+      ) : (
+        <p className="country-empty">{labels.noFixtures}</p>
+      )}
     </section>
   );
 }

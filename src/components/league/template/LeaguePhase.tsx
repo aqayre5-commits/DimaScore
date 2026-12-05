@@ -36,19 +36,21 @@ export function LeaguePhaseTable({
   locale,
   caption,
   observeLive = true,
+  rowLimit,
 }: {
   standings: StandingRow[];
   zones: ZoneBand[];
   locale: Locale;
   caption?: string;
   observeLive?: boolean;
+  rowLimit?: number;
 }) {
   const t = useTranslations('leaguePage');
   const live = useLiveFixtures(observeLive);
   const table = observeLive ? overlayLiveStandings(standings, live.values()).rows : standings;
   const rows = dedupeStandingsByTeam(table)
-    .slice()
-    .sort((a, b) => a.rank - b.rank);
+    .sort((a, b) => a.rank - b.rank)
+    .slice(0, rowLimit);
   if (rows.length === 0) return <p className="pl-empty">{t('comingSoon')}</p>;
   return (
     <table className="cup-table" aria-label={caption || undefined}>

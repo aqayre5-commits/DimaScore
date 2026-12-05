@@ -4,9 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { mcFont } from '@/components/match/centre/font';
 import type { FixtureWithTeams, StandingRow } from '@/lib/db/queries';
-import type { TopPlayerRow, TopCardRow, RoundInfo } from '@/lib/db/queries/league';
+import type { TopPlayerRow, RoundInfo } from '@/lib/db/queries/league';
 import type {
-  getPremierLeagueXIPeriods,
+  LeagueXIPeriods,
   PremierLeagueMatchweek,
 } from '@/lib/db/queries/premier-league-matchweek';
 import type { PremierLeagueCleanSheets } from '@/lib/db/queries/premier-league-clean-sheets';
@@ -14,23 +14,16 @@ import type { Locale } from '@/lib/i18n/config';
 import type { CompetitionTabHashes } from '@/lib/competitions/league-navigation';
 import { LeagueNavigation } from './LeagueNavigation';
 import { localizeRound } from '@/lib/i18n/feed-labels';
-import {
-  PREMIER_LEAGUE_ID,
-  selectPremierLeagueFeatured,
-} from '@/lib/competitions/premier-league-featured';
+import { PREMIER_LEAGUE_ID } from '@/lib/competitions/premier-league-featured';
 import { formatDateLabel } from '@/lib/utils/date';
 import { useViewerTimeZone } from '@/components/shared/LocalTime';
 import {
-  pickKeyMatches,
-  pickFeaturedMatch,
   uniqueDayKeys,
   defaultDayKey,
   buildMatchweekOptions,
   filterFixtures,
   groupFixturesByDay,
   fixtureDayKey,
-  isFinishedStatus,
-  isListedFixture,
   type FixtureFilter,
   type TableSplit,
 } from '@/lib/competitions/template-model';
@@ -40,8 +33,8 @@ import {
   type CompetitionHomeCards,
   UpcomingRail,
   CompetitionMatchRow,
+  CompetitionFixtureFilters,
   StandingsTable,
-  PlayerRanking,
   StatsBoard,
   ClubDirectory,
   type CompetitionClub,
@@ -49,25 +42,14 @@ import {
   mapScorers,
   mapAssists,
   usePatchedFixtures,
+  useCompetitionOverview,
 } from './CompetitionBits';
 import { PremierLeagueXI } from './PremierLeagueMatchweek';
 import '../competition-page.css';
 import '../premier-league-matchweek.css';
 import '@/components/home/home-page.css';
 
-/**
- * The "Upcoming" box chosen on the server (see src/lib/top-matches): fixture ids in display order,
- * the cards that belong to other competitions, and the competition line for those cards.
- */
-export interface CompetitionTopMatches {
-  order: number[];
-  elsewhere: FixtureWithTeams[];
-  kinds: Record<number, string>;
-}
-
 export type { CompetitionHomeCards } from './CompetitionBits';
-
-const NO_FIXTURES: FixtureWithTeams[] = [];
 
 export interface CompetitionPageProps {
   locale: Locale;
@@ -77,7 +59,6 @@ export interface CompetitionPageProps {
   invertLogo: boolean;
   countryName: string | null;
   countryFlag: string | null;
-  introText: string | null;
   seasonYear: number;
   seasonLabel: string;
   availableSeasons: { year: number; isCurrent: boolean }[];
@@ -87,22 +68,19 @@ export interface CompetitionPageProps {
   trackerHref?: string;
   fixtures: FixtureWithTeams[];
   standings: StandingRow[];
-  topMatches?: CompetitionTopMatches;
   rounds: RoundInfo[];
   defaultRound: number;
   initialTab?: 'overview' | 'fixtures';
   topScorers: TopPlayerRow[];
   topAssists: TopPlayerRow[];
-  topCards: TopCardRow[];
   cleanSheets?: PremierLeagueCleanSheets;
   clubs: CompetitionClub[];
   tableCaption?: string;
-  todayKey: string;
   homeCards: CompetitionHomeCards;
   statsPlayerCount?: number;
   statsThroughLabel?: string | null;
   matchweek?: PremierLeagueMatchweek | null;
-  xiPeriods?: ReturnType<typeof getPremierLeagueXIPeriods>;
+  xiPeriods?: LeagueXIPeriods;
 }
 
 const TAB_KEYS = ['overview', 'fixtures', 'standings', 'stats', 'teams'] as const;
@@ -153,7 +131,6 @@ export function CompetitionPage({
   invertLogo,
   countryName,
   countryFlag,
-  introText,
   seasonYear,
   seasonLabel,
   availableSeasons,
@@ -163,17 +140,14 @@ export function CompetitionPage({
   trackerHref,
   fixtures,
   standings,
-  topMatches,
   rounds,
   defaultRound,
   initialTab = 'overview',
   topScorers,
   topAssists,
-  topCards,
   cleanSheets,
   clubs,
   tableCaption,
-  todayKey,
   homeCards,
   statsPlayerCount = 0,
   statsThroughLabel = null,
@@ -188,56 +162,19 @@ export function CompetitionPage({
   const [tab, setTab] = useState<TabKey>(initialTab);
   const isPremierLeague = competitionId === PREMIER_LEAGUE_ID;
 
-  const [browserTime, setBrowserTime] = useState<number>();
-  useEffect(() => {
-    const update = () => setBrowserTime(Date.now());
-    const start = window.setTimeout(update, 0);
-    const interval = window.setInterval(update, 60_000);
-    return () => {
-      window.clearTimeout(start);
-      window.clearInterval(interval);
-    };
-  }, []);
-  const cardTime = browserTime ?? homeCards.snapshotTime;
-  const scheduleTime = isPremierLeague ? cardTime : Date.parse(todayKey + 'T12:00:00Z');
-  const now = useMemo(() => new Date(scheduleTime), [scheduleTime]);
-  const usesPremierRanking = isPremierLeague && seasonYear === currentSeasonYear;
-  const premierSelection = useMemo(
-    () =>
-      usesPremierRanking ? selectPremierLeagueFeatured(patched, seasonYear, now.getTime()) : null,
-    [usesPremierRanking, seasonYear, patched, now],
+  const {
+    hero: featured,
+    rail: rightRail,
+    railKind,
+    now: cardTime,
+  } = useCompetitionOverview(
+    patched,
+    competitionId,
+    seasonYear,
+    seasonYear === currentSeasonYear,
+    homeCards,
   );
-  const featured = useMemo(
-    () => (premierSelection ? premierSelection.hero : pickFeaturedMatch(patched, now)),
-    [premierSelection, patched, now],
-  );
-  const patchedElsewhere = usePatchedFixtures(topMatches?.elsewhere ?? NO_FIXTURES);
-  const keyMatches = useMemo(() => {
-    if (premierSelection) return premierSelection.upcoming;
-    if (isPremierLeague) return NO_FIXTURES;
-    const keys = pickKeyMatches(patched, 3, now);
-    const legacy = (() => {
-      if (!featured) return keys.slice(0, 3);
-      const rest = keys.filter((f) => f.id !== featured.id);
-      const filled = rest.length >= 2 ? rest : keys;
-      return filled.slice(0, 3);
-    })();
-    if (!topMatches) return legacy;
-    // Server order (best first); drop the hero and anything that has finished since.
-    const byId = new Map([...patched, ...patchedElsewhere].map((f) => [f.id, f]));
-    const ranked = topMatches.order
-      .map((id) => byId.get(id))
-      .filter(
-        (f): f is FixtureWithTeams =>
-          !!f &&
-          f.id !== featured?.id &&
-          isListedFixture(f.statusCode) &&
-          !isFinishedStatus(f.statusCode),
-      );
-    if (ranked.length >= 2) return ranked.slice(0, 3);
-    const seen = new Set(ranked.map((f) => f.id));
-    return [...ranked, ...legacy.filter((f) => !seen.has(f.id))].slice(0, 3);
-  }, [patched, patchedElsewhere, topMatches, featured, now, isPremierLeague, premierSelection]);
+  const now = useMemo(() => new Date(cardTime), [cardTime]);
 
   const days = useMemo(() => uniqueDayKeys(patched, timeZone), [patched, timeZone]);
   const [day, setDay] = useState(() => defaultDayKey(patched, now));
@@ -277,15 +214,6 @@ export function CompetitionPage({
     [weekFixtures, timeZone],
   );
 
-  const overviewScorers = useMemo(() => {
-    const all = mapScorers(topScorers);
-    if (all.length === 0) return all;
-    const cut = all[9]?.value;
-    if (cut == null) return all.slice(0, 10);
-    // Include everyone tied at the 10th-place cut-off.
-    return all.filter((p, i) => i < 10 || p.value === cut);
-  }, [topScorers]);
-
   useEffect(() => {
     function apply() {
       const key = hashToKey(hashes, window.location.hash.slice(1));
@@ -311,14 +239,12 @@ export function CompetitionPage({
     [hashes],
   );
 
-  const todayLabel = t('today');
   const showProvisionalNote = !isPremierLeague;
   const rail = (
     <UpcomingRail
-      fixtures={keyMatches}
+      fixtures={rightRail}
       locale={locale}
-      heading={homeCards.comingUp}
-      kinds={topMatches?.kinds}
+      heading={railKind === 'results' ? t('results') : homeCards.comingUp}
       competitionName={competitionName}
       competitionId={competitionId}
       homeLayout
@@ -354,7 +280,7 @@ export function CompetitionPage({
           name={competitionName}
           hashes={hashes}
           active={tab}
-          includeTeams={isPremierLeague || clubs.length > 0 || !!introText}
+          includeTeams={clubs.length > 0 || isPremierLeague}
           trackerHref={trackerHref}
           onSelect={select}
         />
@@ -370,7 +296,6 @@ export function CompetitionPage({
                   labels={homeCards}
                   now={cardTime}
                   homeLayout
-                  bottomContent={isPremierLeague ? undefined : null}
                 />
               ) : (
                 <p className="pl-empty">{t('noFixturesAvailable')}</p>
@@ -386,11 +311,11 @@ export function CompetitionPage({
                       labelledBy="pl-day-heading"
                       value={selectedDay}
                       onChange={setDay}
-                      display={formatDateLabel(selectedDay, locale, todayLabel, timeZone)}
+                      display={formatDateLabel(selectedDay, locale, '', timeZone)}
                     >
                       {days.map((d) => (
                         <option key={d} value={d}>
-                          {formatDateLabel(d, locale, todayLabel, timeZone)}
+                          {formatDateLabel(d, locale, '', timeZone)}
                         </option>
                       ))}
                     </PeriodSelect>
@@ -429,6 +354,7 @@ export function CompetitionPage({
                 <PremierLeagueXI
                   key={`${seasonYear}-xi-${matchweek.roundNumber}`}
                   week={matchweek}
+                  competitionId={competitionId}
                   seasonYear={seasonYear}
                   periods={xiPeriods}
                   fixtures={fixtures}
@@ -436,24 +362,6 @@ export function CompetitionPage({
                 />
               )}
             </div>
-            {!isPremierLeague && overviewScorers.length > 0 && (
-              <section className="pl-leaders">
-                <div className="pl-head">
-                  <h2>{t('topScorers')}</h2>
-                  <a
-                    className="link"
-                    href={`#${hashes.stats}`}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      select('stats');
-                    }}
-                  >
-                    {t('allStats')}
-                  </a>
-                </div>
-                <PlayerRanking title={t('goals')} players={overviewScorers} locale={locale} />
-              </section>
-            )}
           </div>
         </div>
 
@@ -462,18 +370,7 @@ export function CompetitionPage({
           <div className="pl-layout">
             <div className="pl-main">
               <div className="ds-fixture-toolbar">
-                <div className="pl-controls" role="group" aria-label={t('fixtures')}>
-                  {(['all', 'upcoming', 'results'] as const).map((key) => (
-                    <button
-                      key={key}
-                      type="button"
-                      aria-pressed={filter === key}
-                      onClick={() => setFilter(key)}
-                    >
-                      {t(key === 'all' ? 'all' : key === 'upcoming' ? 'upcoming' : 'results')}
-                    </button>
-                  ))}
-                </div>
+                <CompetitionFixtureFilters value={filter} onChange={setFilter} />
                 {currentWeek && (
                   <PeriodSelect
                     value={String(currentWeek.roundNumber)}
@@ -493,9 +390,7 @@ export function CompetitionPage({
               ) : (
                 weekGroups.map((g) => (
                   <div key={g.key}>
-                    <h3 className="ghead">
-                      {formatDateLabel(g.key, locale, todayLabel, timeZone)}
-                    </h3>
+                    <h3 className="ghead">{formatDateLabel(g.key, locale, '', timeZone)}</h3>
                     {g.fixtures.map((f) => (
                       <CompetitionMatchRow
                         key={f.id}
@@ -549,26 +444,20 @@ export function CompetitionPage({
           <div className="pl-mobile-top">{rail}</div>
           <div className="pl-layout">
             <div className="pl-main pl-stats-boards">
-              {!isPremierLeague && topScorers.length + topAssists.length + topCards.length === 0 ? (
-                <p className="pl-empty">{t('comingSoon')}</p>
-              ) : (
-                <StatsBoard
-                  scorers={mapScorers(topScorers)}
-                  assists={mapAssists(topAssists)}
-                  cards={isPremierLeague ? undefined : topCards}
-                  cleanSheets={cleanSheets}
-                  locale={locale}
-                  playerCount={statsPlayerCount}
-                  throughLabel={statsThroughLabel}
-                />
-              )}
+              <StatsBoard
+                scorers={mapScorers(topScorers)}
+                assists={mapAssists(topAssists)}
+                cleanSheets={cleanSheets}
+                locale={locale}
+                playerCount={statsPlayerCount}
+                throughLabel={statsThroughLabel}
+              />
             </div>
             <aside className="pl-side pl-aux-desktop">{rail}</aside>
           </div>
         </div>
 
         <div data-pl-panel="teams">
-          {!isPremierLeague && introText && <p className="pl-team-intro">{introText}</p>}
           <ClubDirectory teams={clubs} locale={locale} label={teamsLabel} />
         </div>
       </div>

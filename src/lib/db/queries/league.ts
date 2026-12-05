@@ -386,6 +386,22 @@ export function officialPlayerDisplayName(opts: {
   return (opts.fallback || fromJson || '').trim();
 }
 
+type PlayerAttackMetric = 'goals' | 'assists';
+
+function seasonPlayerStatOrder(metric: PlayerAttackMetric) {
+  const count = (key: PlayerAttackMetric | 'minutes') => {
+    const stored = sql`(${schema.playerSeasonStats.stats}->>${key}::text)`;
+    return sql`CASE WHEN ${stored} ~ '^[0-9]{1,9}$' THEN ${stored}::int END`;
+  };
+  return [
+    sql`${count(metric)} DESC NULLS LAST`,
+    sql`${count(metric === 'goals' ? 'assists' : 'goals')} DESC NULLS LAST`,
+    sql`NULLIF(${count('minutes')}, 0) ASC NULLS LAST`,
+    asc(schema.playerSeasonStats.playerId),
+    asc(schema.playerSeasonStats.teamId),
+  ];
+}
+
 export async function getTopScorersForLeague(
   db: NeonHttpDatabase<typeof schema>,
   competitionId: number,
@@ -417,7 +433,7 @@ export async function getTopScorersForLeague(
         eq(schema.playerSeasonStats.seasonYear, seasonYear),
       ),
     )
-    .orderBy(sql`(${schema.playerSeasonStats.stats}->>'goals')::int DESC NULLS LAST`)
+    .orderBy(...seasonPlayerStatOrder('goals'))
     .limit(limit);
 
   return rows.map((r) => {
@@ -490,7 +506,7 @@ export async function getTopAssistsForLeague(
         eq(schema.playerSeasonStats.seasonYear, seasonYear),
       ),
     )
-    .orderBy(sql`(${schema.playerSeasonStats.stats}->>'assists')::int DESC NULLS LAST`)
+    .orderBy(...seasonPlayerStatOrder('assists'))
     .limit(limit);
 
   return rows.map((r) => {
@@ -533,20 +549,41 @@ export async function getTopAssistsForLeague(
 }
 
 /**
- * Top scorers for a single tournament edition, computed from this edition's goal events
- * (`fixture_events`) rather than `player_season_stats`. For short-edition cups the upstream
- * /players/topscorers feed is unreliable (returns non-participants/qualifier data), whereas the
- * ingested goal events are accurate. Own goals are excluded; penalties count. Names/teams come from
- * the canonical `players`/`teams` tables (localized), avoiding the stats-JSON HTML entities.
+ * Goal and assist leaders from the edition's recorded events. Both totals come from the
+ * same event coverage, so the secondary result only breaks ties within that source.
  */
-export async function getEditionTopScorers(
+async function getEditionPlayerLeaders(
   db: NeonHttpDatabase<typeof schema>,
   competitionId: number,
   seasonYear: number,
   locale: string,
-  limit = 5,
+  limit: number,
+  metric: PlayerAttackMetric,
 ): Promise<TopPlayerRow[]> {
+  const primary = metric === 'goals' ? sql`totals.goals` : sql`totals.assists`;
+  const secondary = metric === 'goals' ? sql`totals.assists` : sql`totals.goals`;
   const res = await db.execute(sql`
+    WITH goal_events AS (
+      SELECT e.player_id, e.assist_player_id, t.id AS team_id
+      FROM fixture_events e
+      JOIN fixtures f ON f.id = e.fixture_id
+      LEFT JOIN teams t ON t.id = e.team_id
+      WHERE f.competition_id = ${competitionId}
+        AND f.season_year = ${seasonYear}
+        AND e.type = 'Goal'
+        AND e.detail IN ('Normal Goal', 'Penalty')
+        AND e.comments IS DISTINCT FROM 'Penalty Shootout'
+    ), totals AS (
+      SELECT player.player_id, e.team_id,
+             COUNT(*) FILTER (WHERE player.scored)::int AS goals,
+             COUNT(*) FILTER (WHERE NOT player.scored)::int AS assists
+      FROM goal_events e
+      CROSS JOIN LATERAL (
+        VALUES (e.player_id, TRUE), (e.assist_player_id, FALSE)
+      ) AS player(player_id, scored)
+      WHERE player.player_id IS NOT NULL
+      GROUP BY player.player_id, e.team_id
+    )
     SELECT p.id AS player_id, p.slug AS player_slug,
            COALESCE(
              NULLIF(TRIM(CONCAT(COALESCE(p.firstname, ''), ' ', COALESCE(p.lastname, ''))), ''),
@@ -560,19 +597,13 @@ export async function getEditionTopScorers(
            COALESCE(t.name->>${locale}, t.name->>'en') AS team_name,
            COALESCE(t.logo_url, tp.logo_url) AS team_logo,
            COALESCE(t.logo_status, tp.logo_status) AS team_logo_status,
-           COUNT(*)::int AS goals
-    FROM fixture_events e
-    JOIN fixtures f ON f.id = e.fixture_id
-    JOIN players p ON p.id = e.player_id
-    LEFT JOIN teams t ON t.id = e.team_id
+           totals.goals, totals.assists
+    FROM totals
+    JOIN players p ON p.id = totals.player_id
+    LEFT JOIN teams t ON t.id = totals.team_id
     LEFT JOIN teams tp ON tp.id = t.parent_team_id
-    WHERE f.competition_id = ${competitionId}
-      AND f.season_year = ${seasonYear}
-      AND e.type = 'Goal'
-      AND e.detail IN ('Normal Goal', 'Penalty')
-      AND e.comments IS DISTINCT FROM 'Penalty Shootout'
-    GROUP BY p.id, t.id, tp.country_code, tp.logo_url, tp.logo_status
-    ORDER BY goals DESC, p.slug
+    WHERE ${primary} > 0
+    ORDER BY ${primary} DESC, ${secondary} DESC, p.id, totals.team_id NULLS LAST
     LIMIT ${limit}
   `);
   return (res.rows as Array<Record<string, unknown>>).map((r) => ({
@@ -581,7 +612,7 @@ export async function getEditionTopScorers(
     playerName: (r.player_name as string) ?? '',
     playerPhoto: usableLogoUrl(
       (r.player_photo as string) ?? null,
-      (r.player_photo_status as import('@/lib/logos/status').LogoStatus | null) ?? null,
+      (r.player_photo_status as LogoStatus | null) ?? null,
     ),
     teamName: (r.team_name as string) ?? '',
     teamLogo: flagImageSrc({
@@ -591,68 +622,29 @@ export async function getEditionTopScorers(
       logoUrl: r.team_logo as string | null,
       logoStatus: r.team_logo_status as LogoStatus | null,
     }),
-    goals: Number(r.goals) || 0,
-    assists: 0,
+    goals: Number(r.goals),
+    assists: Number(r.assists),
   }));
 }
 
-/** Top assisters for a single edition, computed from goal-event `assist_player_id`. See {@link getEditionTopScorers}. */
-export async function getEditionTopAssists(
+export function getEditionTopScorers(
   db: NeonHttpDatabase<typeof schema>,
   competitionId: number,
   seasonYear: number,
   locale: string,
   limit = 5,
-): Promise<TopPlayerRow[]> {
-  const res = await db.execute(sql`
-    SELECT p.id AS player_id, p.slug AS player_slug,
-           COALESCE(
-             NULLIF(TRIM(CONCAT(COALESCE(p.firstname, ''), ' ', COALESCE(p.lastname, ''))), ''),
-             COALESCE(p.name->>${locale}, p.name->>'en')
-           ) AS player_name,
-           p.photo_url AS player_photo,
-           p.photo_status AS player_photo_status,
-           t.id AS team_id,
-           t.is_national AS team_is_national,
-           COALESCE(t.country_code, tp.country_code) AS team_country_code,
-           COALESCE(t.name->>${locale}, t.name->>'en') AS team_name,
-           COALESCE(t.logo_url, tp.logo_url) AS team_logo,
-           COALESCE(t.logo_status, tp.logo_status) AS team_logo_status,
-           COUNT(*)::int AS assists
-    FROM fixture_events e
-    JOIN fixtures f ON f.id = e.fixture_id
-    JOIN players p ON p.id = e.assist_player_id
-    LEFT JOIN teams t ON t.id = e.team_id
-    LEFT JOIN teams tp ON tp.id = t.parent_team_id
-    WHERE f.competition_id = ${competitionId}
-      AND f.season_year = ${seasonYear}
-      AND e.type = 'Goal'
-      AND e.detail IN ('Normal Goal', 'Penalty')
-      AND e.comments IS DISTINCT FROM 'Penalty Shootout'
-      AND e.assist_player_id IS NOT NULL
-    GROUP BY p.id, t.id, tp.country_code, tp.logo_url, tp.logo_status
-    ORDER BY assists DESC, p.slug
-    LIMIT ${limit}
-  `);
-  return (res.rows as Array<Record<string, unknown>>).map((r) => ({
-    playerId: Number(r.player_id),
-    playerSlug: r.player_slug as string,
-    playerName: (r.player_name as string) ?? '',
-    playerPhoto: usableLogoUrl(
-      (r.player_photo as string) ?? null,
-      (r.player_photo_status as import('@/lib/logos/status').LogoStatus | null) ?? null,
-    ),
-    teamName: (r.team_name as string) ?? '',
-    teamLogo: flagImageSrc({
-      teamId: r.team_id != null ? Number(r.team_id) : null,
-      countryCode: r.team_country_code as string | null,
-      isNational: r.team_is_national as boolean | null,
-      logoUrl: r.team_logo as string | null,
-      logoStatus: r.team_logo_status as LogoStatus | null,
-    }),
-    goals: 0,
-    assists: Number(r.assists) || 0,
-  }));
+) {
+  return getEditionPlayerLeaders(db, competitionId, seasonYear, locale, limit, 'goals');
+}
+
+export function getEditionTopAssists(
+  db: NeonHttpDatabase<typeof schema>,
+  competitionId: number,
+  seasonYear: number,
+  locale: string,
+  limit = 5,
+) {
+  return getEditionPlayerLeaders(db, competitionId, seasonYear, locale, limit, 'assists');
 }
 
 /**

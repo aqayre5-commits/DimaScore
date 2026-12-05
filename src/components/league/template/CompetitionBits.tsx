@@ -1,7 +1,7 @@
 'use client';
 
 import { teamHref } from '@/lib/team/hub-paths';
-import { useId, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -20,10 +20,13 @@ import { LocalTime } from '@/components/shared/LocalTime';
 import { FeaturedMatchNotice } from '@/components/home/FeaturedMatchNotice';
 import { localizeRound } from '@/lib/i18n/feed-labels';
 import { SINGLE_YEAR_EDITION_IDS, editionYearLabel } from '@/lib/competitions/group-stage';
-import { PREMIER_LEAGUE_ID } from '@/lib/competitions/premier-league-featured';
+import {
+  pickCompetitionOverview,
+  PREMIER_LEAGUE_ID,
+} from '@/lib/competitions/premier-league-featured';
 import { formatSeason } from '@/lib/utils/date';
 import type { FixtureWithTeams, StandingRow } from '@/lib/db/queries';
-import type { TopPlayerRow, TopCardRow } from '@/lib/db/queries/league';
+import type { TopPlayerRow } from '@/lib/db/queries/league';
 import type { PremierLeagueCleanSheets } from '@/lib/db/queries/premier-league-clean-sheets';
 import type { Locale } from '@/lib/i18n/config';
 import { translateStandingZoneLabel } from '@/lib/standings/zone-labels';
@@ -33,9 +36,82 @@ import {
   standingsForSplit,
   liveScoreLabel,
   uniqueGroups,
+  type FixtureFilter,
   type TableSplit,
   type MatchweekOption,
 } from '@/lib/competitions/template-model';
+
+export function useCompetitionOverview(
+  fixtures: FixtureWithTeams[],
+  competitionId: number,
+  seasonYear: number,
+  isCurrent: boolean,
+  { snapshotTime, featuredId, railIds, railKind }: CompetitionHomeCards,
+) {
+  const [browserTime, setBrowserTime] = useState<number | null>(null);
+  useEffect(() => {
+    const update = () => setBrowserTime(Date.now());
+    const start = window.setTimeout(update, 0);
+    const interval = window.setInterval(update, 60_000);
+    return () => {
+      window.clearTimeout(start);
+      window.clearInterval(interval);
+    };
+  }, []);
+  return useMemo(() => {
+    if (browserTime != null) {
+      return {
+        ...pickCompetitionOverview(fixtures, competitionId, seasonYear, isCurrent, browserTime),
+        now: browserTime,
+      };
+    }
+    // Preserve the server's exact first frame before evaluating viewer time and live updates.
+    const byId = new Map(fixtures.map((fixture) => [fixture.id, fixture]));
+    return {
+      hero: featuredId == null ? null : (byId.get(featuredId) ?? null),
+      rail: railIds.flatMap((id) => {
+        const fixture = byId.get(id);
+        return fixture ? [fixture] : [];
+      }),
+      railKind,
+      now: snapshotTime,
+    };
+  }, [
+    browserTime,
+    competitionId,
+    featuredId,
+    fixtures,
+    isCurrent,
+    railIds,
+    railKind,
+    seasonYear,
+    snapshotTime,
+  ]);
+}
+
+export function CompetitionFixtureFilters({
+  value,
+  onChange,
+}: {
+  value: FixtureFilter;
+  onChange: (filter: FixtureFilter) => void;
+}) {
+  const t = useTranslations('leaguePage');
+  return (
+    <div className="pl-controls" role="group" aria-label={t('fixtures')}>
+      {(['all', 'upcoming', 'results'] as const).map((filter) => (
+        <button
+          key={filter}
+          type="button"
+          aria-pressed={value === filter}
+          onClick={() => onChange(filter)}
+        >
+          {t(filter)}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 function Chevron() {
   return (
@@ -422,6 +498,9 @@ export interface HomeFeaturedLabels {
 export interface CompetitionHomeCards extends HomeFeaturedLabels {
   comingUp: string;
   snapshotTime: number;
+  featuredId: number | null;
+  railIds: number[];
+  railKind: 'upcoming' | 'results';
 }
 
 function ArrowIcon() {
@@ -1079,24 +1158,7 @@ export function PlayerRanking({
       </section>
     );
   }
-  // Preserve ties: same value shares the previous rank (1,2,3,3,5).
-  const ranked = players.reduce<
-    {
-      id: number;
-      slug: string;
-      name: string;
-      team: string;
-      teamLogo: string | null;
-      value: number;
-      rank: number;
-    }[]
-  >((acc, p, i) => {
-    const rank =
-      acc.length === 0 || acc[acc.length - 1].value !== p.value ? i + 1 : acc[acc.length - 1].rank;
-    acc.push({ ...p, rank });
-    return acc;
-  }, []);
-  const canToggle = ranked.length > 20;
+  const canToggle = players.length > 20;
   return (
     <section className="player-ranking" data-open={open ? 'true' : 'false'}>
       {!hideTitle ? (
@@ -1123,9 +1185,9 @@ export function PlayerRanking({
           </tr>
         </thead>
         <tbody>
-          {ranked.map((p, i) => (
+          {players.map((p, i) => (
             <tr key={`${p.id}-${p.team}-${i}`}>
-              <td className="stand-pos">{p.rank}</td>
+              <td className="stand-pos">{i + 1}</td>
               <td>
                 <IntentLink className="player-cell" href={`/${locale}/joueur/${p.slug}`}>
                   <Crest src={p.teamLogo} name={p.team} />
@@ -1147,12 +1209,11 @@ export function PlayerRanking({
   );
 }
 
-type StatsSub = 'scorers' | 'assists' | 'cleanSheets' | 'yellow' | 'red';
+type StatsSub = 'scorers' | 'assists' | 'cleanSheets';
 
 export function StatsBoard({
   scorers,
   assists,
-  cards,
   cleanSheets,
   locale,
   playerCount,
@@ -1174,43 +1235,23 @@ export function StatsBoard({
     teamLogo: string | null;
     value: number;
   }[];
-  cards?: TopCardRow[];
   cleanSheets?: PremierLeagueCleanSheets;
   locale: Locale;
   playerCount: number;
   throughLabel: string | null;
 }) {
   const t = useTranslations('leaguePage');
-  const moreLabel = useTranslations('topbar')('more');
-  const [selection, setSelection] = useState<StatsSub>('scorers');
-  const [moreOpen, setMoreOpen] = useState(false);
-  const tab = !cards && (selection === 'yellow' || selection === 'red') ? 'scorers' : selection;
-  const moreActive = tab === 'yellow' || tab === 'red';
-
-  function pick(next: StatsSub) {
-    setSelection(next);
-    setMoreOpen(false);
-  }
-
-  const valueLabel =
-    tab === 'scorers'
-      ? t('goals')
-      : tab === 'assists'
-        ? t('assists')
-        : tab === 'yellow'
-          ? t('yellowCards')
-          : tab === 'red'
-            ? t('redCards')
-            : t('cleanSheets');
-
-  const players =
-    tab === 'scorers'
-      ? scorers
-      : tab === 'assists'
-        ? assists
-        : moreActive
-          ? mapCards(cards ?? [], tab)
-          : (cleanSheets?.leaders ?? []);
+  const [tab, setTab] = useState<StatsSub>('scorers');
+  const tabs = {
+    scorers: { label: t('topScorers'), valueLabel: t('goals'), players: scorers },
+    assists: { label: t('assists'), valueLabel: t('assists'), players: assists },
+    cleanSheets: {
+      label: t('cleanSheets'),
+      valueLabel: t('cleanSheets'),
+      players: cleanSheets?.leaders ?? [],
+    },
+  };
+  const { valueLabel, players } = tabs[tab];
   const isCleanSheets = tab === 'cleanSheets';
   const emptyMessage = isCleanSheets
     ? cleanSheets?.complete
@@ -1221,59 +1262,18 @@ export function StatsBoard({
   return (
     <div className="pl-stats-board" data-stat={tab}>
       <div className="pl-stats-subs" role="tablist" aria-label={t('stats')}>
-        <button
-          type="button"
-          role="tab"
-          className="pl-stats-sub"
-          aria-selected={tab === 'scorers'}
-          onClick={() => pick('scorers')}
-        >
-          {t('topScorers')}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          className="pl-stats-sub"
-          aria-selected={tab === 'assists'}
-          onClick={() => pick('assists')}
-        >
-          {t('assists')}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          className="pl-stats-sub"
-          aria-selected={isCleanSheets}
-          onClick={() => pick('cleanSheets')}
-        >
-          {t('cleanSheets')}
-        </button>
-        {cards && (
-          <div className="pl-stats-more">
-            <button
-              type="button"
-              role="tab"
-              className="pl-stats-sub"
-              aria-selected={moreActive}
-              aria-haspopup="menu"
-              aria-expanded={moreOpen}
-              onClick={() => setMoreOpen((v) => !v)}
-            >
-              {moreLabel}
-              <Chevron />
-            </button>
-            {moreOpen ? (
-              <div className="pl-stats-more-menu" role="menu">
-                <button type="button" role="menuitem" onClick={() => pick('yellow')}>
-                  {t('yellowCards')}
-                </button>
-                <button type="button" role="menuitem" onClick={() => pick('red')}>
-                  {t('redCards')}
-                </button>
-              </div>
-            ) : null}
-          </div>
-        )}
+        {(['scorers', 'assists', 'cleanSheets'] as const).map((key) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            className="pl-stats-sub"
+            aria-selected={tab === key}
+            onClick={() => setTab(key)}
+          >
+            {tabs[key].label}
+          </button>
+        ))}
       </div>
       {isCleanSheets && cleanSheets
         ? !cleanSheets.complete &&
@@ -1377,30 +1377,25 @@ export function mapAssists(rows: TopPlayerRow[]) {
   }));
 }
 
-export function mapCards(rows: TopCardRow[], kind: 'yellow' | 'red') {
-  return [...rows]
-    .filter((p) => (kind === 'yellow' ? p.yellowCards : p.redCards) > 0)
-    .sort((a, b) => (kind === 'yellow' ? b.yellowCards - a.yellowCards : b.redCards - a.redCards))
-    .map((p) => ({
-      id: p.playerId,
-      slug: p.playerSlug,
-      name: p.playerName,
-      team: p.teamName,
-      teamLogo: p.teamLogo,
-      value: kind === 'yellow' ? p.yellowCards : p.redCards,
-    }));
-}
-
 export function usePatchedFixtures<T extends FixtureWithTeams>(fixtures: T[]): T[] {
   const livePatches = useLiveFixtures();
+  const hydrated = useSyncExternalStore(
+    subscribeToHydration,
+    () => true,
+    () => false,
+  );
   return useMemo(() => {
-    if (livePatches.size === 0) return fixtures;
+    if (!hydrated || livePatches.size === 0) return fixtures;
     return fixtures.map((f) => {
       const p = livePatches.get(f.id);
       if (!p || (p.liveRevision ?? 0) < (f.liveRevision ?? 0)) return f;
       return { ...f, ...p };
     });
-  }, [fixtures, livePatches]);
+  }, [fixtures, hydrated, livePatches]);
+}
+
+function subscribeToHydration() {
+  return () => {};
 }
 
 export type { MatchweekOption };

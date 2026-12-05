@@ -1,10 +1,12 @@
+'use client';
+
+import { useEffect, useRef } from 'react';
 import { useTranslations } from 'next-intl';
 import type { PlayerTrophy } from '@/lib/db/queries/player';
-import type { Locale } from '@/lib/i18n/config';
+import { PLAYER_TAB_HASHES } from '@/lib/i18n/locale-switch-path';
 
 interface PlayerTrophiesProps {
   trophies: PlayerTrophy[];
-  locale: Locale;
 }
 
 interface GroupedTrophy {
@@ -94,53 +96,54 @@ function translatePlace(place: string | null, t: ReturnType<typeof useTranslatio
   return place;
 }
 
-function placeColorClass(place: string | null): string {
-  if (place?.toLowerCase() === 'winner') return 'text-amber-500 font-semibold';
-  return 'text-text-secondary';
-}
-
 export function PlayerTrophies({ trophies }: PlayerTrophiesProps) {
   const t = useTranslations('playerPage');
-
-  if (trophies.length === 0) {
-    return (
-      <div className="rounded-lg border border-border-subtle bg-bg-surface px-4 py-8 text-center">
-        <p className="text-sm text-text-tertiary">{t('trophiesComingSoon')}</p>
-      </div>
-    );
-  }
-
+  const section = useRef<HTMLElement>(null);
   const grouped = groupByLeague(trophies);
 
-  return (
-    <div className="rounded-lg border border-border-subtle bg-bg-surface overflow-hidden">
-      {grouped.map((group, gi) => (
-        <div key={`${group.league}-${group.country ?? ''}`}>
-          {/* Competition header bar */}
-          <div
-            className={`bg-bg-surface-2 px-4 py-2.5 ${gi > 0 ? 'border-t border-border-subtle' : ''}`}
-          >
-            <h3 className="text-[11px] font-bold uppercase tracking-wider text-text-secondary">
-              {group.league}
-              {group.country && ` (${group.country})`}
-            </h3>
-          </div>
+  useEffect(() => {
+    const fragments = Object.values(PLAYER_TAB_HASHES).map((hashes) => hashes.trophies);
+    function revealTrophies() {
+      const hash = window.location.hash.slice(1);
+      if (
+        fragments.some((fragment) => fragment === hash || encodeURIComponent(fragment) === hash)
+      ) {
+        section.current?.scrollIntoView({ block: 'start' });
+      }
+    }
+    revealTrophies();
+    window.addEventListener('hashchange', revealTrophies);
+    return () => window.removeEventListener('hashchange', revealTrophies);
+  }, []);
 
-          {/* Season rows */}
-          <div className="divide-y divide-border-subtle">
-            {group.entries.map((entry, i) => (
-              <div key={i} className="flex items-center justify-between px-4 py-2.5">
-                <span className="text-sm tabular-nums text-accent-green font-medium">
-                  {entry.season ?? '—'}
+  if (grouped.length === 0) return null;
+
+  return (
+    <section className="player-section player-trophies" ref={section}>
+      <h2>{t('trophies')}</h2>
+      <div className="player-data-card">
+        {grouped.map((group) => (
+          <div key={`${group.league}-${group.country ?? ''}`} className="player-trophy-group">
+            <h3>
+              <bdi>{group.league}</bdi>
+              {group.country && (
+                <span className="player-muted">
+                  {' '}
+                  · <bdi>{group.country}</bdi>
                 </span>
-                <span className={`text-sm ${placeColorClass(entry.place)}`}>
-                  {translatePlace(entry.place, t)}
-                </span>
-              </div>
-            ))}
+              )}
+            </h3>
+            <ul>
+              {group.entries.map((entry, index) => (
+                <li key={`${entry.season}-${entry.place}-${index}`}>
+                  <bdi>{entry.season ?? '—'}</bdi>
+                  <span>{translatePlace(entry.place, t)}</span>
+                </li>
+              ))}
+            </ul>
           </div>
-        </div>
-      ))}
-    </div>
+        ))}
+      </div>
+    </section>
   );
 }

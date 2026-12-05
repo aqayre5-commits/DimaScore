@@ -2,17 +2,19 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { locales, defaultLocale, type Locale } from '@/lib/i18n/config';
-import { InnerPageShell } from '@/components/layout/InnerPageShell';
 import { SeoBreadcrumb, type BreadcrumbSegment } from '@/components/chrome/SeoBreadcrumb';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { buildGraph, buildWebPage, buildPerson, buildBreadcrumbList } from '@/lib/seo/jsonld';
 import { PlayerPageHeader } from '@/components/player/PlayerPageHeader';
 import { PlayerInfoCard } from '@/components/player/PlayerInfoCard';
-import { PlayerSeasonStats } from '@/components/player/PlayerSeasonStats';
+import { PlayerSeasonStats, PlayerStatSummary } from '@/components/player/PlayerSeasonStats';
+import { PlayerRecentMatches } from '@/components/player/PlayerRecentMatches';
+import { orderedPlayerStats } from '@/components/player/player-stat-labels';
 import { PlayerCareerTable } from '@/components/player/PlayerCareerTable';
 import { PlayerTransfers } from '@/components/player/PlayerTransfers';
 import { PlayerTrophies } from '@/components/player/PlayerTrophies';
-import { FeaturedMatchCard } from '@/components/tournament/FeaturedMatchCard';
+import { UpcomingCard } from '@/components/league/template/CompetitionBits';
+import { mcFont } from '@/components/match/centre/font';
 
 import { CenterTabs } from '@/components/tournament/CenterTabs';
 import { PlayerMediaSection } from '@/components/player/PlayerMediaSection';
@@ -23,9 +25,13 @@ import {
   getPlayerSeasonStats,
   getPlayerTransfers,
   getPlayerTrophies,
-  getPlayerLastRatings,
+  getPlayerRecentMatches,
 } from '@/lib/db/queries/player';
-import { getTeamFixturesWithCompetition } from '@/lib/db/queries/team';
+import { hydrateFixtures } from '@/lib/db/queries-hydrate';
+import { getTeamWindowRows } from '@/lib/db/queries/team-page';
+import { getCachedCompetition } from '@/lib/competitions/cached-competition';
+import { competitionDisplayName } from '@/lib/competitions/display-name';
+import { findEntryByCompetitionId } from '@/lib/constants/competitions-mega-menu';
 import { getLocalizedCountryName } from '@/lib/constants/country-names-i18n';
 import { BASE_URL } from '@/lib/constants/site';
 import { buildPlayerMeta } from '@/lib/seo/hub-metadata';
@@ -33,6 +39,11 @@ import { DEFAULT_SHARE_IMAGE } from '@/lib/seo/default-share-image';
 import { isPlayerIndexable } from '@/lib/seo/indexable';
 import { teamLabel } from '@/lib/i18n/localized-names';
 import { PLAYER_TAB_HASHES } from '@/lib/i18n/locale-switch-path';
+import { isUnderage } from '@/lib/utils/age';
+import '@/components/match/centre/match-centre.css';
+import '@/components/league/competition-page.css';
+import '@/components/home/home-page.css';
+import '@/components/player/player-page.css';
 
 interface PageProps {
   params: Promise<{ locale: string; slug: string[] }>;
@@ -105,122 +116,211 @@ export default async function PlayerPage({ params }: PageProps) {
     permanentRedirect(`/${locale}/joueur/${player.slug}`);
   }
 
-  const tBc = await getTranslations({ locale, namespace: 'breadcrumb' });
   const playerName =
     [player.firstname, player.lastname].filter(Boolean).join(' ') ||
     player.name[typedLocale] ||
-    player.name['en'] ||
+    player.name.en ||
     playerSlug;
+  const club = player.currentClub;
+  const now = new Date();
+  const currentYear = now.getFullYear();
+  const maxSeasonYear = now.getMonth() >= 7 ? currentYear : currentYear - 1;
+  const goalkeeper = player.position === 'Goalkeeper';
 
-  // Parallel data fetching
-  const [fixtures, seasonStats, transfers, trophies, lastRatings] = await Promise.all([
-    player.currentTeam ? getTeamFixturesWithCompetition(db, player.currentTeam.id, 200) : [],
+  const [
+    clubRows,
+    seasonStats,
+    transfers,
+    trophies,
+    recentMatches,
+    tBc,
+    tPlayer,
+    tTournament,
+    tLeague,
+    tMenu,
+  ] = await Promise.all([
+    club ? getTeamWindowRows(db, club.id, currentYear - 1) : [],
     getPlayerSeasonStats(db, player.id),
     getPlayerTransfers(db, player.id),
     getPlayerTrophies(db, player.id),
-    getPlayerLastRatings(db, player.id),
+    getPlayerRecentMatches(db, player.id),
+    getTranslations({ locale, namespace: 'breadcrumb' }),
+    getTranslations({ locale, namespace: 'playerPage' }),
+    getTranslations({ locale, namespace: 'tournament' }),
+    getTranslations({ locale, namespace: 'leaguePage' }),
+    getTranslations({ locale, namespace: 'megaMenu' }),
   ]);
 
-  // Filter out not-yet-started seasons (European season N starts Aug N)
-  const now = new Date();
-  const currentYear = now.getFullYear();
-  const currentMonth = now.getMonth(); // 0-indexed, July = 6
-  const maxSeasonYear = currentMonth >= 7 ? currentYear : currentYear - 1;
-  const filteredStats = seasonStats.filter((s) => s.seasonYear <= maxSeasonYear);
-
-  // Featured match priority: live > next upcoming > most recent completed
-  const liveMatch = fixtures.find((f) => getMatchState(f.statusCode, f.kickoffAt) === 'live');
-  const nextUpcoming = fixtures.find(
-    (f) => getMatchState(f.statusCode, f.kickoffAt) === 'upcoming',
+  const ordered = orderedPlayerStats(
+    seasonStats.filter((stat) => stat.seasonYear <= maxSeasonYear),
+    club?.id,
   );
-  const mostRecentCompleted = [...fixtures]
-    .reverse()
-    .find((f) => getMatchState(f.statusCode, f.kickoffAt) === 'finished');
-  const upcomingFixture = liveMatch ?? nextUpcoming ?? mostRecentCompleted ?? null;
+  const statsSummary =
+    ordered.find((stat) => !stat.teamIsNational && stat.metrics.appearances != null) ??
+    ordered.find((stat) => stat.metrics.appearances != null) ??
+    ordered[0];
 
-  // Breadcrumbs: Football > Nationality > Player (+ sections)
+  const availableFixtures = clubRows.filter(
+    (row) => row.homeTeamId != null && row.awayTeamId != null,
+  );
+  const liveFixture = availableFixtures.find(
+    (row) => getMatchState(row.statusCode, row.kickoffAt, now) === 'live',
+  );
+  const scheduledFixture = availableFixtures.find(
+    (row) => getMatchState(row.statusCode, row.kickoffAt, now) === 'upcoming',
+  );
+  const fixture = liveFixture ?? scheduledFixture;
+  const [featuredFixtures, competition] = await Promise.all([
+    fixture ? hydrateFixtures(db, [fixture]) : [],
+    fixture?.competitionId != null ? getCachedCompetition(fixture.competitionId) : null,
+  ]);
+  const featured = featuredFixtures[0];
+  const entry = competition ? findEntryByCompetitionId(competition.id) : null;
+  const competitionName = competitionDisplayName(
+    competition?.name,
+    typedLocale,
+    entry && tMenu.has(entry.labelKey) ? tMenu(entry.labelKey) : null,
+  );
+
+  const lastRatings = recentMatches
+    .flatMap(({ rating }) => (rating != null && rating > 0 ? [rating] : []))
+    .slice(0, 5)
+    .reverse();
+
   const nationality = getLocalizedCountryName(player.nationalityCode, locale);
   const breadcrumbs: BreadcrumbSegment[] = [
     { label: tBc('football'), href: `/${locale}` },
     ...(nationality ? [{ label: nationality }] : []),
     { label: playerName },
   ];
-
-  // Center tabs — Statistics (season dropdown), Career (all-seasons table), Trophies (placeholder)
+  const pageUrl = `${baseUrl}/${typedLocale}/joueur/${player.slug}`;
+  const publicPhoto = isUnderage(player.birthDate) ? null : player.photoUrl;
   const hashes = PLAYER_TAB_HASHES[typedLocale];
+  const legacyHashes = Object.values(PLAYER_TAB_HASHES);
   const tabs = [
+    {
+      key: 'overview',
+      hash: 'overview',
+      labelKey: 'overview',
+      content: (
+        <>
+          {!statsSummary && recentMatches.length === 0 && (
+            <p className="player-empty">{tPlayer('noSeasonData')}</p>
+          )}
+          {statsSummary && (
+            <section className="player-section">
+              <h2>{tPlayer('seasonHighlights')}</h2>
+              <PlayerStatSummary
+                stat={statsSummary}
+                locale={typedLocale}
+                goalkeeper={goalkeeper}
+                compact
+              />
+            </section>
+          )}
+          {recentMatches.length > 0 && (
+            <section className="player-section">
+              <div className="player-section-heading">
+                <h2>{tTournament('matches')}</h2>
+                {recentMatches.length > 2 && (
+                  <a className="player-section-link" href="#matches">
+                    {tLeague('viewFixtures')}
+                  </a>
+                )}
+              </div>
+              <PlayerRecentMatches matches={recentMatches.slice(0, 2)} locale={typedLocale} />
+            </section>
+          )}
+        </>
+      ),
+    },
+    {
+      key: 'matches',
+      hash: 'matches',
+      labelKey: 'matches',
+      content: <PlayerRecentMatches matches={recentMatches} locale={typedLocale} />,
+    },
     {
       key: 'season',
       hash: hashes.season,
-      labelKey: 'season',
-      content: <PlayerSeasonStats stats={filteredStats} locale={typedLocale} />,
+      hashAliases: ['stats', ...legacyHashes.map((labels) => labels.season)],
+      labelKey: 'stats',
+      content: (
+        <PlayerSeasonStats
+          stats={ordered}
+          locale={typedLocale}
+          goalkeeper={goalkeeper}
+          currentTeamId={club?.id}
+        />
+      ),
     },
     {
       key: 'career',
       hash: hashes.career,
+      hashAliases: legacyHashes.flatMap((labels) => [labels.career, labels.trophies]),
       labelKey: 'career',
-      content: <PlayerCareerTable stats={filteredStats} locale={typedLocale} />,
-    },
-    {
-      key: 'trophies',
-      hash: hashes.trophies,
-      labelKey: 'trophies',
-      content: <PlayerTrophies trophies={trophies} locale={typedLocale} />,
+      content: (
+        <>
+          <PlayerCareerTable stats={ordered} locale={typedLocale} />
+          <PlayerTransfers transfers={transfers} locale={typedLocale} />
+          <PlayerTrophies trophies={trophies} />
+        </>
+      ),
     },
   ];
 
   return (
-    <>
-      <div className="mx-auto w-full max-w-[1280px] px-4 pt-px">
-        <SeoBreadcrumb segments={breadcrumbs} compact emitJsonLd={false} />
-        <JsonLd
-          graph={buildGraph(
-            buildWebPage({
-              url: `${baseUrl}/${typedLocale}/joueur/${rawSlug.join('/')}`,
-              name: playerName,
-              locale: typedLocale,
-              baseUrl,
-              hasBreadcrumb: true,
-              primaryImage: player.photoUrl,
-            }),
-            buildPerson({
-              url: `${baseUrl}/${typedLocale}/joueur/${rawSlug.join('/')}`,
-              name: playerName,
-              nationality,
-              image: player.photoUrl,
-              affiliation: player.currentTeam ? teamLabel(player.currentTeam, typedLocale) : null,
-            }),
-            buildBreadcrumbList(
-              breadcrumbs,
-              `${baseUrl}/${typedLocale}/joueur/${rawSlug.join('/')}`,
-              baseUrl,
-            ),
-          )}
-        />
+    <div className={`mc ${mcFont.variable}`}>
+      <div className="mc-mainarea">
+        <div className="pl pl-page player-page pl-home-cards">
+          <SeoBreadcrumb segments={breadcrumbs} compact emitJsonLd={false} />
+          <JsonLd
+            graph={buildGraph(
+              buildWebPage({
+                url: pageUrl,
+                name: playerName,
+                locale: typedLocale,
+                baseUrl,
+                hasBreadcrumb: true,
+                primaryImage: publicPhoto,
+              }),
+              buildPerson({
+                url: pageUrl,
+                name: playerName,
+                nationality,
+                image: publicPhoto,
+                affiliation: club ? teamLabel(club, typedLocale) : null,
+              }),
+              buildBreadcrumbList(breadcrumbs, pageUrl, baseUrl),
+            )}
+          />
+          <PlayerPageHeader player={player} locale={typedLocale} />
+          <div className="pl-layout player-layout">
+            <div className="player-content">
+              <CenterTabs tabs={tabs} competitionStyle />
+            </div>
+            <aside className="pl-side player-rail" aria-label={tPlayer('playerInfo')}>
+              <PlayerInfoCard player={player} locale={typedLocale} lastRatings={lastRatings} />
+              {featured && (
+                <section className="player-section">
+                  <h2>{liveFixture ? tLeague('featuredMatch') : tPlayer('nextMatch')}</h2>
+                  <div className="pl-coming">
+                    <div className="upgrid">
+                      <UpcomingCard
+                        fixture={featured}
+                        locale={typedLocale}
+                        kind={competitionName}
+                        homeLayout
+                      />
+                    </div>
+                  </div>
+                </section>
+              )}
+            </aside>
+          </div>
+          <PlayerMediaSection playerId={player.id} locale={typedLocale} />
+        </div>
       </div>
-
-      <InnerPageShell
-        pageHeader={
-          <PlayerPageHeader player={player} locale={typedLocale} lastRatings={lastRatings} />
-        }
-        rightRailTop={
-          upcomingFixture ? (
-            <FeaturedMatchCard fixture={upcomingFixture} locale={typedLocale} />
-          ) : undefined
-        }
-        center={<CenterTabs tabs={tabs} />}
-        rightRail={
-          <div className="space-y-4">
-            <PlayerInfoCard player={player} locale={typedLocale} />
-            <PlayerTransfers transfers={transfers} locale={typedLocale} />
-          </div>
-        }
-        belowCenter={
-          <div className="mt-6 space-y-6">
-            <PlayerMediaSection playerId={player.id} locale={typedLocale} />
-          </div>
-        }
-      />
-    </>
+    </div>
   );
 }

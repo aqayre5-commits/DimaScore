@@ -43,12 +43,12 @@ export interface MatchweekRatedPlayer {
   position: Position;
 }
 
-export interface MatchweekEleven {
+export interface MatchweekEleven<Player = MatchweekRatedPlayer> {
   formation?: (typeof MATCHWEEK_FORMATIONS)[number]['label'];
-  goalkeeper: MatchweekRatedPlayer;
-  defenders: MatchweekRatedPlayer[];
-  midfielders: MatchweekRatedPlayer[];
-  forwards: MatchweekRatedPlayer[];
+  goalkeeper: Player;
+  defenders: Player[];
+  midfielders: Player[];
+  forwards: Player[];
 }
 
 export interface PremierLeagueXIView {
@@ -60,6 +60,16 @@ export interface PremierLeagueXIView {
 
 export interface PremierLeagueMatchweek extends PremierLeagueXIView {
   roundNumber: number;
+}
+
+export interface LeagueXIPeriods {
+  matchweeks: number[];
+  seasonComplete: boolean;
+}
+
+export interface LeagueXIOverview {
+  week: PremierLeagueMatchweek;
+  periods: LeagueXIPeriods;
 }
 
 type PlayedFixture = FixtureWithTeams & { homeScore: number; awayScore: number };
@@ -144,33 +154,54 @@ function displayPlayerName(
   );
 }
 
-function fixtureRatings(db: DB, seasonYear: number, fixtureIds: number[]) {
-  const { fixtures, fixturePlayerStats, players } = schema;
+const { fixtures: ratingFixtures, fixturePlayerStats, players: ratedPlayers } = schema;
+
+const ratingFields = {
+  fixtureId: fixturePlayerStats.fixtureId,
+  teamId: fixturePlayerStats.teamId,
+  playerId: fixturePlayerStats.playerId,
+  rating: fixturePlayerStats.rating,
+  minutes: fixturePlayerStats.minutesPlayed,
+  position: fixturePlayerStats.position,
+  first: ratedPlayers.firstname,
+  last: ratedPlayers.lastname,
+  names: ratedPlayers.name,
+};
+
+function ratingScope(competitionId: number, seasonYear: number, fixtureIds: number[]) {
+  return and(
+    eq(ratingFixtures.competitionId, competitionId),
+    eq(ratingFixtures.seasonYear, seasonYear),
+    inArray(fixturePlayerStats.fixtureId, fixtureIds),
+    isNotNull(fixturePlayerStats.rating),
+  );
+}
+
+function fixtureRatingAvailability(
+  db: DB,
+  competitionId: number,
+  seasonYear: number,
+  fixtureIds: number[],
+) {
+  return db
+    .select(ratingFields)
+    .from(fixturePlayerStats)
+    .innerJoin(ratingFixtures, eq(ratingFixtures.id, fixturePlayerStats.fixtureId))
+    .innerJoin(ratedPlayers, eq(ratedPlayers.id, fixturePlayerStats.playerId))
+    .where(ratingScope(competitionId, seasonYear, fixtureIds));
+}
+
+function fixtureRatings(db: DB, competitionId: number, seasonYear: number, fixtureIds: number[]) {
   return db
     .select({
-      fixtureId: fixturePlayerStats.fixtureId,
-      teamId: fixturePlayerStats.teamId,
-      playerId: fixturePlayerStats.playerId,
-      rating: fixturePlayerStats.rating,
-      minutes: fixturePlayerStats.minutesPlayed,
-      position: fixturePlayerStats.position,
-      slug: players.slug,
-      first: players.firstname,
-      last: players.lastname,
-      names: players.name,
-      birthDate: players.birthDate,
+      ...ratingFields,
+      slug: ratedPlayers.slug,
+      birthDate: ratedPlayers.birthDate,
     })
     .from(fixturePlayerStats)
-    .innerJoin(fixtures, eq(fixtures.id, fixturePlayerStats.fixtureId))
-    .innerJoin(players, eq(players.id, fixturePlayerStats.playerId))
-    .where(
-      and(
-        eq(fixtures.competitionId, PREMIER_LEAGUE_ID),
-        eq(fixtures.seasonYear, seasonYear),
-        inArray(fixturePlayerStats.fixtureId, fixtureIds),
-        isNotNull(fixturePlayerStats.rating),
-      ),
-    );
+    .innerJoin(ratingFixtures, eq(ratingFixtures.id, fixturePlayerStats.fixtureId))
+    .innerJoin(ratedPlayers, eq(ratedPlayers.id, fixturePlayerStats.playerId))
+    .where(ratingScope(competitionId, seasonYear, fixtureIds));
 }
 
 function fixtureLineups(db: DB, fixtureIds: number[]) {
@@ -213,7 +244,12 @@ function normalizedPosition(position: string | null) {
   return POSITIONS.find((candidate) => candidate === normalized) ?? null;
 }
 
-function compareRated(a: MatchweekRatedPlayer, b: MatchweekRatedPlayer) {
+type RatedAppearance = Pick<
+  MatchweekRatedPlayer,
+  'playerId' | 'fixtureId' | 'position' | 'rating' | 'minutesPlayed'
+>;
+
+function compareRated(a: RatedAppearance, b: RatedAppearance) {
   return (
     b.rating - a.rating ||
     b.minutesPlayed - a.minutesPlayed ||
@@ -222,16 +258,21 @@ function compareRated(a: MatchweekRatedPlayer, b: MatchweekRatedPlayer) {
   );
 }
 
-interface RatingObservation {
-  row: RatingRow;
+type RatingEvidence = Omit<RatingRow, 'slug' | 'birthDate'>;
+
+interface RatingObservation<Row extends RatingEvidence = RatingRow> {
+  row: Row;
   fixture: PlayedFixture;
   rating: number;
 }
 
-function fixtureRatingCoverage(rows: RatingRow[], completed: PlayedFixture[]) {
+function fixtureRatingCoverage<Row extends RatingEvidence>(
+  rows: Row[],
+  completed: PlayedFixture[],
+) {
   const fixturesById = new Map(completed.map((fixture) => [fixture.id, fixture]));
   const ratedTeams = new Set<string>();
-  const observations: RatingObservation[] = [];
+  const observations: RatingObservation<Row>[] = [];
   for (const row of rows) {
     const fixture = fixturesById.get(row.fixtureId);
     const rating = Number(row.rating);
@@ -311,13 +352,13 @@ function selectXI<Player extends { playerId: number }>(positions: Record<Positio
 
 type PositionCounts = Readonly<Record<Position, number>>;
 
-interface RatedSelection {
-  players: MatchweekRatedPlayer[];
+interface RatedSelection<Player extends RatedAppearance> {
+  players: Player[];
   ratingTenths: number;
   minutes: number;
 }
 
-function scoreSelection(players: MatchweekRatedPlayer[]): RatedSelection {
+function scoreSelection<Player extends RatedAppearance>(players: Player[]): RatedSelection<Player> {
   return {
     players: players.sort(compareRated),
     ratingTenths: players.reduce((sum, player) => sum + Math.round(player.rating * 10), 0),
@@ -325,11 +366,11 @@ function scoreSelection(players: MatchweekRatedPlayer[]): RatedSelection {
   };
 }
 
-function compareTotals(a: RatedSelection, b: RatedSelection) {
+function compareTotals(a: RatedSelection<RatedAppearance>, b: RatedSelection<RatedAppearance>) {
   return b.ratingTenths - a.ratingTenths || b.minutes - a.minutes;
 }
 
-function compareSelections(a: RatedSelection, b: RatedSelection) {
+function compareSelections(a: RatedSelection<RatedAppearance>, b: RatedSelection<RatedAppearance>) {
   const totals = compareTotals(a, b);
   if (totals) return totals;
   for (const [index, player] of a.players.entries()) {
@@ -339,14 +380,14 @@ function compareSelections(a: RatedSelection, b: RatedSelection) {
   return 0;
 }
 
-function bestForFormation(
+function bestForFormation<Player extends RatedAppearance>(
   slots: PositionCounts,
-  fixed: Record<Position, MatchweekRatedPlayer[]>,
-  flexible: MatchweekRatedPlayer[][],
+  fixed: Record<Position, Player[]>,
+  flexible: Player[][],
 ) {
-  type PartialSelection = RatedSelection & { used: PositionCounts };
+  type PartialSelection = RatedSelection<Player> & { used: PositionCounts };
   let partials = new Map<string, PartialSelection>([
-    ['0:0:0:0', { ...scoreSelection([]), used: { G: 0, D: 0, M: 0, F: 0 } }],
+    ['0:0:0:0', { ...scoreSelection<Player>([]), used: { G: 0, D: 0, M: 0, F: 0 } }],
   ]);
 
   // Visit each flexible player once. For each occupied-slot pattern, keep the best
@@ -367,7 +408,7 @@ function bestForFormation(
     partials = next;
   }
 
-  let best: RatedSelection | null = null;
+  let best: RatedSelection<Player> | null = null;
   for (const partial of partials.values()) {
     if (
       POSITIONS.some(
@@ -385,24 +426,25 @@ function bestForFormation(
   return best;
 }
 
-function selectMatchweekXI(
-  positions: Record<Position, MatchweekRatedPlayer[]>,
-): MatchweekEleven | null {
-  const byPlayer = new Map<number, MatchweekRatedPlayer[]>();
+function selectMatchweekXI<Player extends RatedAppearance>(
+  positions: Record<Position, Player[]>,
+): MatchweekEleven<Player> | null {
+  const byPlayer = new Map<number, Player[]>();
   for (const player of Object.values(positions).flat()) {
     const appearances = byPlayer.get(player.playerId);
     if (appearances) appearances.push(player);
     else byPlayer.set(player.playerId, [player]);
   }
-  const fixed = emptyPositions<MatchweekRatedPlayer>();
-  const flexible: MatchweekRatedPlayer[][] = [];
+  const fixed = emptyPositions<Player>();
+  const flexible: Player[][] = [];
   for (const appearances of byPlayer.values()) {
     if (appearances.length === 1) fixed[appearances[0].position].push(appearances[0]);
     else flexible.push(appearances);
   }
 
-  let best: (RatedSelection & { formation: NonNullable<MatchweekEleven['formation']> }) | null =
-    null;
+  let best:
+    | (RatedSelection<Player> & { formation: NonNullable<MatchweekEleven['formation']> })
+    | null = null;
   for (const { label, slots } of MATCHWEEK_FORMATIONS) {
     const candidate = bestForFormation(slots, fixed, flexible);
     if (candidate && (!best || compareTotals(candidate, best) < 0)) {
@@ -411,7 +453,7 @@ function selectMatchweekXI(
   }
   if (!best) return null;
 
-  const selected = emptyPositions<MatchweekRatedPlayer>();
+  const selected = emptyPositions<Player>();
   for (const player of best.players) selected[player.position].push(player);
   return {
     formation: best.formation,
@@ -469,6 +511,7 @@ function seasonCandidates(
   observations: RatingObservation[],
   fullyRatedIds: Set<number>,
   locale: string,
+  minimumMinutes: number,
 ) {
   const players = new Map<number, SeasonCandidate>();
   for (const observation of observations) {
@@ -507,10 +550,7 @@ function seasonCandidates(
 
   const positions = emptyPositions<SeasonCandidate>();
   for (const player of players.values()) {
-    if (
-      player.minutes < SEASON_MINIMUM_MINUTES ||
-      !displayPlayerName(player.representative.row, locale)
-    )
+    if (player.minutes < minimumMinutes || !displayPlayerName(player.representative.row, locale))
       continue;
     const primary = POSITIONS.reduce((best, position) =>
       player.minutesByPosition[position] > player.minutesByPosition[best] ? position : best,
@@ -527,12 +567,15 @@ function seasonCandidates(
 
 async function getSeasonXI(
   db: DB,
+  competitionId: number,
   seasonYear: number,
   completed: PlayedFixture[],
   locale: string,
+  minimumMinutes = SEASON_MINIMUM_MINUTES,
 ): Promise<PremierLeagueXIView> {
   const rows = await fixtureRatings(
     db,
+    competitionId,
     seasonYear,
     completed.map(({ id }) => id),
   );
@@ -547,7 +590,7 @@ async function getSeasonXI(
   };
   if (ratedMatches < totalMatches * SEASON_RATING_COVERAGE) return unavailable;
 
-  const positions = seasonCandidates(observations, fullyRatedIds, locale);
+  const positions = seasonCandidates(observations, fullyRatedIds, locale, minimumMinutes);
   const line = selectXI(positions);
   if (!line) return unavailable;
   const appearances = [line.goalkeeper, ...line.defenders, ...line.midfielders, ...line.forwards];
@@ -609,7 +652,7 @@ export async function getPremierLeagueXI(
     return applyHomeKitFallback(
       db,
       seasonYear,
-      await getSeasonXI(db, seasonYear, completed, locale),
+      await getSeasonXI(db, PREMIER_LEAGUE_ID, seasonYear, completed, locale),
     );
   }
   if (!isLeagueRound(period)) return null;
@@ -618,7 +661,7 @@ export async function getPremierLeagueXI(
   if (completed.length === 0) return null;
   const fixtureIds = completed.map(({ id }) => id);
   const [ratings, lineups] = await Promise.all([
-    fixtureRatings(db, seasonYear, fixtureIds),
+    fixtureRatings(db, PREMIER_LEAGUE_ID, seasonYear, fixtureIds),
     fixtureLineups(db, fixtureIds),
   ]);
   return applyHomeKitFallback(db, seasonYear, {
@@ -640,4 +683,217 @@ export async function getPremierLeagueMatchweek(
 
   const xi = await getPremierLeagueXI(db, seasonYear, fixtures, roundNumber, locale);
   return xi ? { roundNumber, ...xi } : null;
+}
+
+function numberedLeagueRound(fixture: FixtureWithTeams): number | null {
+  const { roundNumber, round } = fixture;
+  if (
+    roundNumber == null ||
+    !Number.isInteger(roundNumber) ||
+    roundNumber < 1 ||
+    roundNumber > 99
+  ) {
+    return null;
+  }
+  // Phase numbers such as "Promotion Play-offs - 1" can reuse a regular matchweek.
+  return round == null ||
+    /^(?:(?:Regular(?: Season)?|Matchweek|Matchday|Round)\s*[-–]?\s*)?\d+$/i.test(round.trim())
+    ? roundNumber
+    : null;
+}
+
+function completedDoubleRoundRobin(fixtures: FixtureWithTeams[]) {
+  const completed = fixtures.filter(hasResult);
+  if (!completed.length || completed.length !== fixtures.length) return null;
+  const teams = new Set<number>();
+  const pairs = new Set<string>();
+  const matchIds = new Set<number>();
+  for (const { id, homeTeamId, awayTeamId } of completed) {
+    if (homeTeamId == null || awayTeamId == null || homeTeamId === awayTeamId) return null;
+    teams.add(homeTeamId);
+    teams.add(awayTeamId);
+    pairs.add(`${homeTeamId}:${awayTeamId}`);
+    matchIds.add(id);
+  }
+  return teams.size > 1 &&
+    completed.length === teams.size * (teams.size - 1) &&
+    pairs.size === completed.length &&
+    matchIds.size === completed.length
+    ? { completed, minimumMinutes: (teams.size - 1) * 90 }
+    : null;
+}
+
+function hasMatchweekRatingCoverage(
+  competitionId: number,
+  ratedMatches: number,
+  completedMatches: number,
+  scheduledMatches: number,
+) {
+  if (competitionId === PREMIER_LEAGUE_ID) return ratedMatches > 0;
+  const minimum = scheduledMatches === 1 ? 1 : 2;
+  return ratedMatches >= Math.max(minimum, Math.ceil(completedMatches / 2));
+}
+
+function hasMatchweekXI(
+  competitionId: number,
+  rows: RatingEvidence[],
+  matches: FixtureWithTeams[],
+  locale: string,
+) {
+  const completed = matches.filter(hasResult);
+  const { observations, fullyRatedIds } = fixtureRatingCoverage(rows, completed);
+  if (
+    !hasMatchweekRatingCoverage(competitionId, fullyRatedIds.size, completed.length, matches.length)
+  ) {
+    return false;
+  }
+  const positions = emptyPositions<RatedAppearance>();
+  for (const { row, rating, fixture } of observations) {
+    const position = normalizedPosition(row.position);
+    const minutesPlayed = row.minutes ?? 0;
+    if (!position || minutesPlayed < 60 || !displayPlayerName(row, locale)) continue;
+    positions[position].push({
+      playerId: row.playerId,
+      fixtureId: fixture.id,
+      rating,
+      position,
+      minutesPlayed,
+    });
+  }
+  for (const position of POSITIONS) {
+    const seen = new Set<number>();
+    positions[position] = positions[position].sort(compareRated).filter(({ playerId }) => {
+      if (seen.has(playerId)) return false;
+      seen.add(playerId);
+      return true;
+    });
+  }
+  return selectMatchweekXI(positions) != null;
+}
+
+export async function getLeagueXI(
+  db: DB,
+  competitionId: number,
+  seasonYear: number,
+  fixtures: FixtureWithTeams[],
+  period: number | 'season',
+  locale: string,
+): Promise<PremierLeagueXIView | null> {
+  const published = fixtures.filter((fixture) => numberedLeagueRound(fixture) != null);
+  if (period === 'season') {
+    const season =
+      competitionId === PREMIER_LEAGUE_ID
+        ? { completed: completeSeasonFixtures(published), minimumMinutes: SEASON_MINIMUM_MINUTES }
+        : completedDoubleRoundRobin(fixtures);
+    if (!season?.completed) return null;
+    const view = await getSeasonXI(
+      db,
+      competitionId,
+      seasonYear,
+      season.completed,
+      locale,
+      season.minimumMinutes,
+    );
+    if (!view.eleven) return null;
+    return competitionId === PREMIER_LEAGUE_ID ? applyHomeKitFallback(db, seasonYear, view) : view;
+  }
+
+  const roundFixtures = published.filter((fixture) => numberedLeagueRound(fixture) === period);
+  const completed = roundFixtures.filter(hasResult);
+  if (!completed.length) return null;
+  const fixtureIds = completed.map(({ id }) => id);
+  const [ratings, lineups] = await Promise.all([
+    fixtureRatings(db, competitionId, seasonYear, fixtureIds),
+    fixtureLineups(db, fixtureIds),
+  ]);
+  const result = matchweekRatings(ratings, lineups, completed, locale);
+  if (
+    !result.eleven ||
+    !hasMatchweekRatingCoverage(
+      competitionId,
+      result.ratedMatches,
+      completed.length,
+      roundFixtures.length,
+    )
+  )
+    return null;
+  const view = { totalMatches: roundFixtures.length, ...result };
+  return competitionId === PREMIER_LEAGUE_ID ? applyHomeKitFallback(db, seasonYear, view) : view;
+}
+
+export async function getLeagueXIOverview(
+  db: DB,
+  competitionId: number,
+  seasonYear: number,
+  fixtures: FixtureWithTeams[],
+  currentRound: number | null | undefined,
+  locale: string,
+): Promise<LeagueXIOverview | null> {
+  const completed = fixtures
+    .filter(hasResult)
+    .filter((fixture) => numberedLeagueRound(fixture) != null);
+  if (!completed.length) return null;
+
+  const rows = await fixtureRatingAvailability(
+    db,
+    competitionId,
+    seasonYear,
+    completed.map(({ id }) => id),
+  );
+  if (!rows.length) return null;
+
+  const fixturesByRound = new Map<number, FixtureWithTeams[]>();
+  const rowsByRound = new Map<number, RatingEvidence[]>();
+  const rounds = new Map<number, number>();
+  for (const fixture of fixtures) {
+    const round = numberedLeagueRound(fixture);
+    if (round == null) continue;
+    const group = fixturesByRound.get(round) ?? [];
+    group.push(fixture);
+    fixturesByRound.set(round, group);
+    rounds.set(fixture.id, round);
+  }
+  for (const row of rows) {
+    const round = rounds.get(row.fixtureId);
+    if (round == null) continue;
+    const group = rowsByRound.get(round) ?? [];
+    group.push(row);
+    rowsByRound.set(round, group);
+  }
+  const matchweeks = [...fixturesByRound]
+    .filter(([round, matches]) =>
+      hasMatchweekXI(competitionId, rowsByRound.get(round) ?? [], matches, locale),
+    )
+    .map(([round]) => round)
+    .sort((a, b) => b - a);
+  const mostlyPlayedWeek = matchweeks.find((round) => {
+    const matches = fixturesByRound.get(round) ?? [];
+    return matches.filter(hasResult).length >= Math.ceil(matches.length / 2);
+  });
+  const preferred =
+    competitionId === PREMIER_LEAGUE_ID
+      ? getRound(
+          completed.filter((fixture) => matchweeks.includes(fixture.roundNumber ?? 0)),
+          currentRound,
+        )
+      : // A small set of rearranged matches can make the provider report a different round.
+        (mostlyPlayedWeek ?? matchweeks[0]);
+  if (preferred == null) return null;
+
+  const week = await getLeagueXI(db, competitionId, seasonYear, fixtures, preferred, locale);
+  if (!week) return null;
+
+  const seasonFixtures =
+    competitionId === PREMIER_LEAGUE_ID
+      ? completeSeasonFixtures(fixtures)
+      : completedDoubleRoundRobin(fixtures)?.completed;
+  const seasonComplete =
+    seasonFixtures != null &&
+    fixtureRatingCoverage(rows, seasonFixtures).fullyRatedIds.size >=
+      seasonFixtures.length * SEASON_RATING_COVERAGE;
+
+  return {
+    week: { roundNumber: preferred, ...week },
+    periods: { matchweeks, seasonComplete },
+  };
 }

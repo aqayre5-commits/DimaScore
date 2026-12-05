@@ -49,7 +49,7 @@ describe('competition routing before streaming', () => {
     expect(await resolve(`${BOTOLA}/2026`)).toBeNull();
   });
 
-  it('serves the tracker only for the Premier League and keeps the season on aliases', async () => {
+  it('routes published leagues to the tracker and keeps the season on aliases', async () => {
     expect(
       await resolve('/en/competition/england/premier-league/tracker', 'season=2024'),
     ).toBeNull();
@@ -61,8 +61,12 @@ describe('competition routing before streaming', () => {
       dropSeasonQuery: false,
       status: 301,
     });
-    expect(await resolve('/en/competition/france/ligue-1/tracker')).toEqual({ kind: 'missing' });
-    expect(await resolve(`${BOTOLA}/tracker`)).toEqual({ kind: 'missing' });
+    expect(await resolve('/en/competition/france/ligue-1/tracker')).toBeNull();
+    expect(await resolve('/en/competition/saudi-arabia/saudi-pro-league/tracker')).toBeNull();
+    expect(await resolve(`${BOTOLA}/tracker`)).toBeNull();
+    expect(await resolve('/en/competition/morocco/coupe-du-trone/tracker')).toEqual({
+      kind: 'missing',
+    });
     expect(await resolve(`${UCL}/tracker`)).toEqual({ kind: 'missing' });
   });
 

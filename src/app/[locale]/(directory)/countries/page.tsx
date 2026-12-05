@@ -1,11 +1,9 @@
 import { Suspense } from 'react';
-import Link from 'next/link';
 import { connection } from 'next/server';
-import { ChevronRight } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import { CountriesDirectoryHeader } from '@/components/directory/CountriesDirectoryHeader';
 import type { DirectoryPageParams } from '@/components/directory/CountryDirectoryPage';
-import { DirectoryFlag } from '@/components/directory/DirectoryFlag';
+import { CountryIndex } from '@/components/directory/CountryIndex';
 import { FifaRankingTable } from '@/components/fifa/FifaRankingTable';
 import { getFullFifaRanking, FIFA_RANKING_META } from '@/lib/constants/fifa-ranking';
 import { getDirectoryCountries } from '@/lib/directory/country';
@@ -21,33 +19,27 @@ export async function generateMetadata({ params }: { params: DirectoryPageParams
 async function CountryList({ locale }: { locale: Locale }) {
   // Resolve coverage from stored competitions, including on builds without a database.
   await connection();
-  const [countries, t] = await Promise.all([
+  const [countries, t, home] = await Promise.all([
     getDirectoryCountries(locale),
     getTranslations({ locale, namespace: 'countryDirectory' }),
+    getTranslations({ locale, namespace: 'homepage' }),
   ]);
   if (!countries.length) return <p className="country-empty">{t('noCountries')}</p>;
 
   return (
-    <ul className="country-index country-list">
-      {countries.map((country) => (
-        <li className="country-panel" key={country.code}>
-          <Link
-            className="country-directory-row"
-            href={countryDirectoryPath(locale, country.code)}
-            prefetch={false}
-          >
-            <DirectoryFlag
-              country={country}
-              className="country-squad-flag"
-              width={25}
-              height={18}
-            />
-            <strong className="country-row-copy">{country.name}</strong>
-            <ChevronRight aria-hidden="true" className="country-chevron" />
-          </Link>
-        </li>
-      ))}
-    </ul>
+    <CountryIndex
+      entries={countries.map((country) => ({
+        ...country,
+        href: countryDirectoryPath(locale, country.code),
+      }))}
+      labels={{
+        label: t('countries'),
+        search: home('findCountry'),
+        clear: t('clearCountrySearch'),
+        noResults: home('noResults'),
+        rankings: t('rankings'),
+      }}
+    />
   );
 }
 
@@ -69,7 +61,7 @@ async function CountryRankings({ locale }: { locale: Locale }) {
       className="country-index-ranking"
       aria-labelledby="fifa-rankings-heading"
     >
-      <div className="country-block-head">
+      <div className="pl-head country-block-head">
         <div>
           <h2 id="fifa-rankings-heading">{directory('rankings')}</h2>
           <p>{directory('fifaMenWorldRanking')}</p>
@@ -100,7 +92,7 @@ async function CountryRankings({ locale }: { locale: Locale }) {
 export default async function CountriesPage({ params }: { params: DirectoryPageParams }) {
   const locale = requireLocale((await params).locale);
   return (
-    <div className="country-directory">
+    <div className="pl pl-page country-directory country-index-page">
       <CountriesDirectoryHeader locale={locale} />
       <div className="country-index-content">
         <Suspense fallback={<div aria-hidden="true" className="country-body-placeholder" />}>

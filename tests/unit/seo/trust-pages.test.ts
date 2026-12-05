@@ -7,6 +7,7 @@ import { execSync } from 'node:child_process';
 import { buildFounder, buildOrganization } from '@/lib/seo/jsonld';
 import { routing } from '@/lib/i18n/routing';
 import { scheduledJobs } from '@/lib/ops/ingestion-policy';
+import { countryFlagSrc } from '@/lib/logos/flag-src';
 
 // About, privacy and cookie copy (Revamp R7) states facts about the code. These tests pin each fact
 // to its source, so changing the behaviour without changing the copy (or the reverse) fails here.
@@ -118,10 +119,10 @@ describe('facts the copy relies on', () => {
   });
 
   it('hosting lines match the current hosts (update all 3 languages if the site moves)', () => {
-    // Vercel: the app ships with a vercel.json (crons). Railway: the Soketi realtime server.
-    expect(read('vercel.json')).toContain('"crons"');
+    expect(read('wrangler.jsonc')).toMatch(/"main": "cf\/worker.ts"/);
+    expect(read('package.json')).toContain('opennextjs-cloudflare build');
     expect(read('next.config.ts')).toMatch(/Soketi \(Railway\)[\s\S]*NEXT_PUBLIC_PUSHER_HOST/);
-    expect(HOSTING).toEqual({ site: 'Vercel', realtime: 'Railway' });
+    expect(HOSTING).toEqual({ site: 'Cloudflare', realtime: 'Railway' });
     for (const locale of LOCALES) {
       expect(text(locale, 'privacy')).toContain(HOSTING.site);
       expect(text(locale, 'privacy')).toContain(HOSTING.realtime);
@@ -135,8 +136,12 @@ describe('facts the copy relies on', () => {
     );
   });
 
-  it('"flags load from media.api-sports.io"', () => {
-    expect(read('src/components/shared/Flag.tsx')).toContain('https://media.api-sports.io/flags/');
+  it('serves selected flags locally and discloses the provider used for other flags', () => {
+    expect(countryFlagSrc('MA')).toBe('/flags/ma.svg');
+    expect(countryFlagSrc('FR')).toBe('https://media.api-sports.io/flags/fr.svg');
+    for (const locale of LOCALES) {
+      expect(text(locale, 'privacy')).toContain('media.api-sports.io');
+    }
   });
 
   it('refresh cadence: live 15 s; fixtures and standings 30 min; scorers daily; squads weekly', () => {

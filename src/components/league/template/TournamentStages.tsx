@@ -240,6 +240,7 @@ export function GroupSummary({
         }
         locale={locale}
         caption={groupOptionLabel(group, tT)}
+        rowLimit={6}
       />
     </section>
   );
@@ -359,7 +360,6 @@ export function TournamentStages({
 
   const rules = model.rulesFor(group);
   const rulesPanel = <RulesPanel rules={rules} text={model.ruleText} title={tCup('whatNext')} />;
-  const todayLabel = t('today');
 
   let main: ReactNode;
   let side: ReactNode = null;
@@ -399,7 +399,7 @@ export function TournamentStages({
             {days.map((d) => (
               <div key={d.key} className="cup-date-group">
                 <h3 className="ghead cup-day-head">
-                  <strong>{formatDateLabel(d.key, locale, todayLabel, timeZone)}</strong>
+                  <strong>{formatDateLabel(d.key, locale, '', timeZone)}</strong>
                 </h3>
                 {d.fixtures.map((f) => (
                   <CompetitionMatchRow key={f.id} fixture={f} locale={locale} />
@@ -480,9 +480,7 @@ export function TournamentStages({
                       x.qualifies && x.rank === thirdsAdvance ? 'last-qualifier' : undefined
                     }
                   >
-                    <td
-                      aria-label={`${x.rank} · ${x.qualifies ? tT('qualifies') : tT('eliminated')}`}
-                    >
+                    <td aria-label={x.qualifies ? `${x.rank} · ${tT('qualifies')}` : undefined}>
                       {x.rank}
                     </td>
                     <th scope="row">

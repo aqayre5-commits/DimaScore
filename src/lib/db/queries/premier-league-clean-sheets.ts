@@ -1,6 +1,5 @@
 import { sql } from 'drizzle-orm';
 import type { NeonHttpDatabase } from 'drizzle-orm/neon-http';
-import { PREMIER_LEAGUE_ID } from '@/lib/competitions/premier-league-featured';
 import { resolveTeamLogo } from '@/lib/constants/team-logos';
 import { teamLabel } from '@/lib/i18n/localized-names';
 import type { Locale } from '@/lib/i18n/config';
@@ -27,6 +26,7 @@ type FixtureSideRow = {
   goals_against: number | null;
   player_id: string | null;
   minutes_played: number | null;
+  match_duration: number | null;
   was_replaced_or_sent_off: boolean;
   player_slug: string | null;
   first_name: string | null;
@@ -38,14 +38,21 @@ type FixtureSideRow = {
 };
 
 /** Official-style goalkeeper clean sheets require a full match with no goals conceded. */
-export async function getPremierLeagueCleanSheets(
+export async function getCompetitionCleanSheets(
   db: NeonHttpDatabase<typeof schema>,
+  competitionId: number,
   seasonYear: number,
   locale: Locale,
 ): Promise<PremierLeagueCleanSheets> {
   const { rows } = await db.execute<FixtureSideRow>(sql`
     SELECT f.id AS fixture_id, side.team_id, side.goals_for, side.goals_against,
       p.id AS player_id, keeper.minutes_played, p.slug AS player_slug,
+      CASE
+        WHEN f.status_code = 'AET'
+          OR (f.status_code = 'PEN' AND (f.home_score_et IS NOT NULL OR f.away_score_et IS NOT NULL))
+        THEN 120
+        ELSE 90
+      END AS match_duration,
       p.firstname AS first_name, p.lastname AS last_name, p.name AS player_name,
       t.name AS team_name, t.logo_url AS team_logo, t.logo_status AS team_logo_status,
       EXISTS (
@@ -69,9 +76,9 @@ export async function getPremierLeagueCleanSheets(
       AND keeper.minutes_played > 0
     LEFT JOIN players p ON p.id = keeper.player_id
     LEFT JOIN teams t ON t.id = keeper.team_id
-    WHERE f.competition_id = ${PREMIER_LEAGUE_ID}
+    WHERE f.competition_id = ${competitionId}
       AND f.season_year = ${seasonYear}
-      AND f.status_code = 'FT'
+      AND f.status_code IN ('FT', 'AET', 'PEN')
     ORDER BY f.kickoff_at DESC, f.id DESC, side.team_id, p.id
   `);
 
@@ -96,7 +103,7 @@ export async function getPremierLeagueCleanSheets(
       continue;
     }
     const keeper = appearances[0];
-    if (!keeper || (keeper.minutes_played ?? 0) < 90) {
+    if (!keeper || (keeper.minutes_played ?? 0) < (keeper.match_duration ?? 90)) {
       complete = false;
       continue;
     }

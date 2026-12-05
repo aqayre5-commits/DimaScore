@@ -1,4 +1,5 @@
 import type { StandingRow } from '@/lib/db/queries';
+import { getCompetitionFormat } from '@/lib/competitions/formats';
 import { applyResult } from './apply-result';
 import { isStandingsFixture, rankProvisionalStandings, type RankingFixture } from './ranking';
 
@@ -11,13 +12,45 @@ export interface ComputeFixture extends RankingFixture {
 
 const FINISHED = new Set(['FT', 'AET', 'PEN', 'WO', 'AWD']);
 
+function reconcileLeagueRanks(rows: StandingRow[], seasonYear: number): StandingRow[] {
+  const competitionId = rows[0]?.competitionId;
+  if (competitionId == null || getCompetitionFormat(competitionId, seasonYear)?.kind !== 'league')
+    return rows;
+
+  const teams = rows.filter(({ teamId }) => teamId != null);
+  const pointsByRank = new Map<number, number>();
+  const mixedPointRank = teams.some((row) => {
+    const points = pointsByRank.get(row.rank);
+    pointsByRank.set(row.rank, row.points);
+    return points != null && points !== row.points;
+  });
+  if (!mixedPointRank) return rows;
+
+  // A stale provider rank cannot place clubs with different points in the same
+  // position. Keep provider tie-breaks within a given points total.
+  const ordered = teams.sort((a, b) => b.points - a.points || a.rank - b.rank);
+  const tied: StandingRow[][] = [];
+  for (const row of ordered) {
+    const bucket = tied.at(-1);
+    if (bucket?.[0].points === row.points && bucket[0].rank === row.rank) bucket.push(row);
+    else tied.push([row]);
+  }
+  let nextRank = 1;
+  const ranked = tied.flatMap((bucket) => {
+    const rank = nextRank;
+    nextRank += bucket.length;
+    return bucket.map((row) => ({ ...row, rank, rankEnd: nextRank - 1, provisional: true }));
+  });
+  return [...ranked, ...rows.filter(({ teamId }) => teamId == null)];
+}
+
 /**
  * Fallback group-standings computation. When a group's API standings don't yet reflect all of its
  * finished fixtures — `sum(played) < 2 × finishedFixtures`, i.e. the feed is empty, stale, or only
  * partially synced — rebuild the whole group from those results: aggregate P/W/D/L/GF/GA/GD/Pts
  * (+ a W/D/L form string) and apply the edition ranking policy. Groups whose API table already accounts
- * for every finished fixture, or that have no finished fixtures, are returned unchanged — so
- * competitions with a working `/standings` feed keep their official tables (and correct tiebreakers).
+ * for every finished fixture, or that have no finished fixtures, keep their provider totals and
+ * tie-breaks. League positions are reconciled only when a provider rank spans different points.
  *
  * Used to fix cases where the upstream standings feed is empty/stale but the fixture results are
  * correct (e.g. the WC 2026 origin-cache gap). The team→group mapping comes from the standings rows
@@ -117,5 +150,7 @@ export function applyComputedStandings(
     byGroup.set(group, rankProvisionalStandings(groupRows, groupFinished));
   }
 
-  return [...byGroup].sort(([a], [b]) => a.localeCompare(b)).flatMap(([, rows]) => rows);
+  return [...byGroup]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .flatMap(([, rows]) => reconcileLeagueRanks(rows, seasonYear));
 }

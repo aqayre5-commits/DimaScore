@@ -43,8 +43,8 @@ export function rankingPolicy(competitionId?: number, edition?: number): Policy 
     return 'uefaLeague';
   if (competitionId === 39 && [2025, 2026].includes(edition)) return 'premier';
   if (competitionId === 61 && [2025, 2026].includes(edition)) return 'ligue1';
-  if (competitionId === 135 && edition === 2025) return 'serieA';
-  if (competitionId === 78 && [2024, 2025].includes(edition)) return 'bundesliga';
+  if (competitionId === 135 && [2025, 2026].includes(edition)) return 'serieA';
+  if (competitionId === 78 && [2024, 2025, 2026].includes(edition)) return 'bundesliga';
   if (competitionId === 140 && [2024, 2025, 2026].includes(edition)) return 'laliga';
   return null;
 }
@@ -137,9 +137,10 @@ function byHeadToHead(
   keys: ('points' | 'diff' | 'goals' | 'away')[],
   fallback: (tied: Row[]) => Row[][],
   reapply: 'none' | 'two' | 'any' = 'none',
+  incomplete: (tied: Row[]) => Row[][] = (tied) => [tied],
 ): Row[][] {
   const mini = miniTable(rows, fixtures, legs);
-  if (!mini) return [rows];
+  if (!mini) return incomplete(rows);
   return partition(
     rows,
     keys.map((key) => (r) => mini.get(r.teamId)![key]),
@@ -148,7 +149,7 @@ function byHeadToHead(
         tied.length < rows.length &&
         (reapply === 'any' || (reapply === 'two' && tied.length === 2))
       ) {
-        return byHeadToHead(tied, fixtures, legs, keys, fallback, reapply);
+        return byHeadToHead(tied, fixtures, legs, keys, fallback, reapply, incomplete);
       }
       return fallback(tied);
     },
@@ -242,9 +243,17 @@ export function rankProvisionalStandings(
         0,
       );
     };
+  const recordedFixtures = fixtures.filter(isRecordedStandingResult);
   const laliga = (tied: Row[]): Row[][] =>
-    byHeadToHead(tied, fixtures, 2, tied.length === 2 ? ['diff'] : ['points', 'diff'], (level) =>
-      level.length < tied.length ? laliga(level) : totals(level),
+    byHeadToHead(
+      tied,
+      recordedFixtures,
+      2,
+      tied.length === 2 ? ['diff'] : ['points', 'diff'],
+      (level) => (level.length < tied.length ? laliga(level) : totals(level)),
+      'none',
+      // Until both legs are final, use the current table's measurable totals.
+      totals,
     );
   const criteria = (tied: Row[]): Row[][] => {
     switch (policy) {
@@ -270,24 +279,33 @@ export function rankProvisionalStandings(
       case 'frmf': {
         const final = (level: Row[]) => partition(level, [wins, gf], unresolved);
         return tied.length === 2
-          ? byHeadToHead(tied, fixtures, 2, ['diff'], final)
+          ? byHeadToHead(tied, recordedFixtures, 2, ['diff'], final, 'none', final)
           : partition(tied, [gd], final);
       }
       case 'premier':
         return partition(tied, overall, (level) =>
           byHeadToHead(level, fixtures, 2, ['points', 'away'], unresolved),
         );
-      case 'ligue1':
+      case 'ligue1': {
+        const remaining = (level: Row[]) =>
+          partition(level, [gf, wins, awayTotal('wins')], unresolved);
         return partition(tied, [gd], (level) =>
-          byHeadToHead(level, fixtures, 2, ['points', 'diff'], (other) =>
-            partition(other, [gf, wins, awayTotal('wins')], unresolved),
+          byHeadToHead(
+            level,
+            recordedFixtures,
+            2,
+            ['points', 'diff'],
+            remaining,
+            'none',
+            remaining,
           ),
         );
+      }
       case 'serieA':
-        return byHeadToHead(tied, fixtures, 2, ['points', 'diff'], totals);
+        return byHeadToHead(tied, recordedFixtures, 2, ['points', 'diff'], totals, 'none', totals);
       case 'bundesliga':
         return partition(tied, overall, (level) =>
-          byHeadToHead(level, fixtures, 2, ['diff', 'away'], (other) =>
+          byHeadToHead(level, recordedFixtures, 2, ['diff', 'away'], (other) =>
             partition(other, [awayTotal('goals')], unresolved),
           ),
         );

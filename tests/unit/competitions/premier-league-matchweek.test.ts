@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  getLeagueXI,
+  getLeagueXIOverview,
   getPremierLeagueMatchweek,
   getPremierLeagueXI,
   getPremierLeagueXIPeriods,
@@ -565,5 +567,88 @@ describe('Premier League XI periods', () => {
     );
     expect(view?.eleven?.forwards[2]?.minutesPlayed).toBe(1710);
     expect(view?.ratingLeaders).toEqual({ G: [], D: [], M: [], F: [] });
+  });
+});
+
+describe('shared league matchweek XI', () => {
+  it('lists only regular rounds with a complete XI and verified ratings from both clubs', async () => {
+    const positions = ['G', 'D', 'D', 'D', 'D', 'M', 'M', 'M', 'F', 'F', 'F'];
+    const valid = positions.map((position, index) =>
+      rating(1, index % 2 === 0 ? 41 : 42, index + 1, position),
+    );
+    const oneSide = positions.map((position, index) => rating(3, 41, index + 15, position));
+    const playOff = positions.map((position, index) =>
+      rating(4, index % 2 === 0 ? 41 : 42, index + 30, position),
+    );
+    const fixtures = [
+      fixture(1, 41),
+      fixture(2, 42),
+      fixture(3, 40),
+      fixture(4, 41, { round: 'Promotion Play-offs - 41' }),
+    ];
+    const db = mockDB([...valid, ...oneSide, ...playOff]);
+
+    expect(await getLeagueXIOverview(db, 140, 2026, fixtures, 42, 'en')).toMatchObject({
+      week: { roundNumber: 41, ratedMatches: 1, totalMatches: 1, eleven: { formation: '4-3-3' } },
+      periods: { matchweeks: [41], seasonComplete: false },
+    });
+    await expect(getLeagueXI(db, 140, 2026, fixtures, 40, 'en')).resolves.toBeNull();
+    await expect(getLeagueXI(db, 140, 2026, fixtures, 42, 'en')).resolves.toBeNull();
+    await expect(getLeagueXI(db, 140, 2026, fixtures, 'season', 'en')).resolves.toBeNull();
+  });
+
+  it('requires at least half of completed matches and two rated fixtures in multi-match rounds', async () => {
+    const positions = ['G', 'D', 'D', 'D', 'D', 'M', 'M', 'M', 'F', 'F', 'F'];
+    const rated = [1, 2].flatMap((fixtureId) =>
+      positions.map((position, index) =>
+        rating(fixtureId, index % 2 === 0 ? 41 : 42, index + 1, position),
+      ),
+    );
+    const db = mockDB(rated);
+    const completed = [1, 2, 3, 4].map((id) => fixture(id, 10));
+    const pending = fixture(5, 10, { statusCode: 'NS', homeScore: null, awayScore: null });
+
+    await expect(getLeagueXI(db, 140, 2026, [completed[0], pending], 10, 'en')).resolves.toBeNull();
+    await expect(
+      getLeagueXIOverview(db, 140, 2026, [...completed, pending], 10, 'en'),
+    ).resolves.toMatchObject({
+      week: { roundNumber: 10, ratedMatches: 2, totalMatches: 5 },
+      periods: { matchweeks: [10] },
+    });
+    await expect(
+      getLeagueXIOverview(db, 140, 2026, [...completed, fixture(5, 10)], 10, 'en'),
+    ).resolves.toBeNull();
+    await expect(
+      getPremierLeagueXI(db, 2026, [completed[0], pending], 10, 'en'),
+    ).resolves.toMatchObject({ ratedMatches: 1, totalMatches: 2 });
+  });
+
+  it('defaults to a mostly played matchweek before a future rearranged week', async () => {
+    const positions = ['G', 'D', 'D', 'D', 'D', 'M', 'M', 'M', 'F', 'F', 'F'];
+    const ratings = [1, 2, 5, 6].flatMap((fixtureId) =>
+      positions.map((position, index) =>
+        rating(fixtureId, index % 2 === 0 ? 41 : 42, index + 1, position),
+      ),
+    );
+    const fixtures = [
+      ...[1, 2, 3, 4].map((id) => fixture(id, 14)),
+      ...[5, 6].map((id) => fixture(id, 23)),
+      ...[7, 8, 9, 10].map((id) =>
+        fixture(id, 23, { statusCode: 'NS', homeScore: null, awayScore: null }),
+      ),
+    ];
+
+    await expect(
+      getLeagueXIOverview(mockDB(ratings), 140, 2026, fixtures, 23, 'en'),
+    ).resolves.toMatchObject({
+      week: { roundNumber: 14 },
+      periods: { matchweeks: [23, 14] },
+    });
+  });
+
+  it('does not create a Team of the Week from a completed but unrated fixture', async () => {
+    await expect(
+      getLeagueXIOverview(mockDB(), 200, 2026, [fixture(1, 1)], 1, 'en'),
+    ).resolves.toBeNull();
   });
 });

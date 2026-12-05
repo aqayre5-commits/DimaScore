@@ -6,8 +6,10 @@ import { useFormatter, useTranslations } from 'next-intl';
 import { PitchField, PitchGraphics, PitchShirt } from '@/components/match/centre/PitchGraphics';
 import { IntentLink } from '@/components/shared/IntentLink';
 import { TeamMark } from '@/components/shared/TeamMark';
+import { PREMIER_LEAGUE_ID } from '@/lib/competitions/premier-league-featured';
 import type { FixtureWithTeams } from '@/lib/db/queries';
 import type {
+  LeagueXIPeriods,
   MatchweekRatedPlayer,
   PremierLeagueMatchweek,
   PremierLeagueXIView,
@@ -52,16 +54,18 @@ function FixtureResult({ fixture, locale }: { fixture: FixtureWithTeams; locale:
 
 export function PremierLeagueXI({
   week,
+  competitionId = PREMIER_LEAGUE_ID,
   fixtures,
   locale,
   seasonYear,
   periods,
 }: {
   week: PremierLeagueMatchweek;
+  competitionId?: number;
   fixtures: FixtureWithTeams[];
   locale: Locale;
   seasonYear: number;
-  periods: { matchweeks: number[]; seasonComplete: boolean };
+  periods: LeagueXIPeriods;
 }) {
   const t = useTranslations('premierLeagueMatchweek');
   const tMatch = useTranslations('matchDetail');
@@ -72,17 +76,18 @@ export function PremierLeagueXI({
   const fullSeason = period === 'season';
   const matchweeks = [...new Set([week.roundNumber, ...periods.matchweeks])].sort((a, b) => b - a);
   const query = useQuery({
-    queryKey: ['premier-league-xi', seasonYear, locale, period],
+    queryKey: ['league-xi', competitionId, seasonYear, locale, period],
     enabled: !isDefault,
     retry: false,
     queryFn: async ({ signal }): Promise<PremierLeagueXIView> => {
       const params = new URLSearchParams({
+        competition: String(competitionId),
         season: String(seasonYear),
         period: String(period),
         locale,
       });
-      const response = await fetch(`/api/v1/premier-league/xi?${params}`, { signal });
-      if (!response.ok) throw new Error('Unable to load Premier League XI');
+      const response = await fetch(`/api/v1/league/xi?${params}`, { signal });
+      if (!response.ok) throw new Error('Unable to load league XI');
       return response.json();
     },
   });

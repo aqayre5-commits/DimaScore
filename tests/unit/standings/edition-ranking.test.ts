@@ -123,6 +123,83 @@ describe('verified ranking rules', () => {
     },
   );
 
+  it('uses La Liga overall goal difference until both direct games are final', () => {
+    const table = [
+      ...[1, 2, 3, 4].map((teamId) => row(teamId, 140, 2026, { points: 30 - teamId })),
+      row(5, 140, 2026, { points: 22, goalDiff: 0 }),
+      row(6, 140, 2026, { points: 22, goalDiff: -6 }),
+    ];
+    const firstLeg = game(1, 6, 5, 2, 0, 'Regular Season - 5');
+    const returnLeg = game(2, 5, 6, 1, 0, 'Regular Season - 24');
+    expect(
+      ranks(rankProvisionalStandings(table, [firstLeg, { ...returnLeg, statusCode: '2H' }])).slice(
+        -2,
+      ),
+    ).toEqual([
+      [5, 5, 5],
+      [6, 6, 6],
+    ]);
+    expect(ranks(rankProvisionalStandings(table, [firstLeg, returnLeg])).slice(-2)).toEqual([
+      [6, 5, 5],
+      [5, 6, 6],
+    ]);
+  });
+
+  it('uses goals scored for an incomplete La Liga tie and keeps indistinguishable ranks shared', () => {
+    const moreGoals = row(2, 140, 2026, { goalsFor: 8 });
+    expect(ranks(rankProvisionalStandings([row(1, 140, 2026), moreGoals], []))).toEqual([
+      [2, 1, 1],
+      [1, 2, 2],
+    ]);
+    expect(ranks(rankProvisionalStandings([row(1, 140, 2026), row(2, 140, 2026)], []))).toEqual([
+      [1, 1, 2],
+      [2, 1, 2],
+    ]);
+  });
+
+  it('uses overall goal difference and goals in Serie A until direct fixtures are recorded', () => {
+    const table = [row(1, 135, 2026), row(2, 135, 2026, { goalDiff: 4 })];
+    const firstLeg = game(1, 1, 2, 2, 0, 'Regular Season - 5');
+    const returnLeg = game(2, 2, 1, 1, 0, 'Regular Season - 24');
+    expect(ranks(rankProvisionalStandings(table, [firstLeg]))).toEqual([
+      [2, 1, 1],
+      [1, 2, 2],
+    ]);
+    expect(
+      rankProvisionalStandings(table, [firstLeg, returnLeg]).map(({ teamId }) => teamId),
+    ).toEqual([1, 2]);
+    expect(
+      rankProvisionalStandings([row(1, 135, 2026), row(2, 135, 2026, { goalsFor: 8 })], []).map(
+        ({ teamId }) => teamId,
+      ),
+    ).toEqual([2, 1]);
+  });
+
+  it('uses scoring and win totals before an incomplete Ligue 1 or Botola tie', () => {
+    for (const competitionId of [61, 200, 201]) {
+      const table = [row(1, competitionId, 2026), row(2, competitionId, 2026, { goalsFor: 8 })];
+      const firstLeg = game(1, 1, 2, 2, 0, 'Regular Season - 5');
+      expect(ranks(rankProvisionalStandings(table, [firstLeg]))).toEqual([
+        [2, 1, 1],
+        [1, 2, 2],
+      ]);
+    }
+  });
+
+  it('keeps a Bundesliga tie shared when both overall measures and a direct result remain unresolved', () => {
+    const table = [row(1, 78, 2026), row(2, 78, 2026)];
+    const firstLeg = game(1, 1, 2, 2, 0, 'Regular Season - 5');
+    const returnLeg = { ...game(2, 2, 1, 1, 0, 'Regular Season - 24'), statusCode: '2H' };
+    expect(ranks(rankProvisionalStandings(table, [firstLeg, returnLeg]))).toEqual([
+      [1, 1, 2],
+      [2, 1, 2],
+    ]);
+    expect(ranks(rankProvisionalStandings([table[0], { ...table[1], goalDiff: 4 }], []))).toEqual([
+      [2, 1, 1],
+      [1, 2, 2],
+    ]);
+  });
+
   it('uses UEFA away goals, shares equal live ranks and keeps unknown criteria unresolved', () => {
     const table = [row(1, 2, 2026, { played: 1 }), row(2, 2, 2026, { played: 1 })];
     const noGoals = game(1, 1, 2, 0, 0, 'League Stage - 1');
@@ -165,6 +242,35 @@ describe('stage and archive isolation', () => {
       2026,
     );
     expect(rebuilt[0]).toMatchObject({ teamId: 1, points: 5, played: 2, provisional: true });
+  });
+
+  it('repairs an impossible stored league rank without overriding points or provider tie-breaks', () => {
+    const table = [
+      row(1, 135, 2026, { rank: 1, points: 35 }),
+      row(2, 135, 2026, { rank: 2, points: 30, won: 10, drawn: 2 }),
+      row(3, 135, 2026, { rank: 2, points: 29, goalDiff: 4 }),
+      row(4, 135, 2026, { rank: 4, points: 29, goalDiff: 6 }),
+      row(5, 135, 2026, { rank: 5, points: 25 }),
+      row(6, 135, 2026, { rank: 5, points: 25 }),
+    ];
+    const repaired = applyComputedStandings(table, [], 2026);
+    expect(ranks(repaired)).toEqual([
+      [1, 1, 1],
+      [2, 2, 2],
+      [3, 3, 3],
+      [4, 4, 4],
+      [5, 5, 6],
+      [6, 5, 6],
+    ]);
+    expect(repaired.map(({ points }) => points)).toEqual([35, 30, 29, 29, 25, 25]);
+    expect(repaired[1]).toMatchObject({ points: 30, won: 10, drawn: 2, provisional: true });
+    expect(
+      applyComputedStandings(
+        table.map((r, i) => ({ ...r, rank: i + 1 })),
+        [],
+        2026,
+      ),
+    ).toEqual(table.map((r, i) => ({ ...r, rank: i + 1 })));
   });
 
   it('withholds an unresolved best-third qualification cut', () => {

@@ -55,8 +55,8 @@ function NationalTeams({
     { key: 'women', members: teams.filter((team) => team.isWomen && team.category !== 'senior') },
   ] as const;
   return (
-    <section className="country-block" aria-labelledby="country-teams-title">
-      <div className="country-block-head">
+    <section className="country-block country-teams" aria-labelledby="country-teams-title">
+      <div className="pl-head country-block-head">
         <h2 id="country-teams-title">{t('teams')}</h2>
       </div>
       {teams.length ? (
@@ -153,8 +153,8 @@ function DomesticCompetitions({
   t: Labels;
 }) {
   return (
-    <section className="country-block" aria-labelledby="country-domestic-title">
-      <div className="country-block-head">
+    <section className="country-block country-domestic" aria-labelledby="country-domestic-title">
+      <div className="pl-head country-block-head">
         <h2 id="country-domestic-title">{t('domestic')}</h2>
       </div>
       {competitions.length ? (
@@ -196,7 +196,7 @@ function InternationalCompetitions({
   }
   return (
     <section className="country-block" aria-labelledby="country-international-title">
-      <div className="country-block-head">
+      <div className="pl-head country-block-head">
         <h2 id="country-international-title">{t('international')}</h2>
       </div>
       {editions.size ? (
@@ -239,7 +239,7 @@ function Rankings({
 
   return (
     <section className="country-block" aria-labelledby="country-rankings-title">
-      <div className="country-block-head">
+      <div className="pl-head country-block-head">
         <h2 id="country-rankings-title">{t('rankings')}</h2>
       </div>
       <Rows>
@@ -323,10 +323,11 @@ function DirectoryTabs({
   t: Labels;
 }) {
   return (
-    <nav className="country-tabs" aria-label={t('sections', { country: country.name })}>
+    <nav className="pl-tabs country-tabs" aria-label={t('sections', { country: country.name })}>
       {tabs.map((tab) => (
         <Link
           key={tab}
+          className="pl-tab"
           href={countryDirectoryHref(
             basePath,
             tab,
@@ -395,16 +396,21 @@ export async function CountryDirectoryContent({
           country={country}
           t={t}
         />
-        <div className="country-layout">
+        <div className="country-layout country-overview">
           <div className="country-column">
+            <Suspense>
+              {teams.then((rows) => (
+                <NationalTeams teams={rows} country={country} t={t} />
+              ))}
+            </Suspense>
             <Suspense fallback={<div className="country-feature-placeholder" aria-hidden="true" />}>
               {highlights.then((props) => (
                 <CountryHighlights {...props} section="feature" />
               ))}
             </Suspense>
             <Suspense>
-              {teams.then((rows) => (
-                <NationalTeams teams={rows} country={country} t={t} />
+              {highlights.then((props) => (
+                <CountryHighlights {...props} section="recent" />
               ))}
             </Suspense>
           </div>
@@ -412,11 +418,6 @@ export async function CountryDirectoryContent({
             <Suspense>
               {domestic.then((rows) => (
                 <DomesticCompetitions competitions={rows} t={t} />
-              ))}
-            </Suspense>
-            <Suspense>
-              {highlights.then((props) => (
-                <CountryHighlights {...props} section="recent" />
               ))}
             </Suspense>
             <Suspense>

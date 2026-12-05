@@ -17,6 +17,7 @@ import {
   getStandingsTrackerEdition,
   getStandingsTrackerSeasons,
 } from '@/lib/competitions/standings-tracker-data';
+import { supportsLeagueStandingsTracker } from '@/lib/competitions/standings-tracker-policy';
 import { canonicalCompetitionPath } from '@/lib/seo/competition-canonical';
 import { CompetitionIdentity } from '@/components/league/template/CompetitionBits';
 import { LeagueNavigation } from '@/components/league/template/LeagueNavigation';
@@ -40,12 +41,12 @@ async function TrackerContent({ params, searchParams }: { params: Params; search
   if (!hasLocale(locales, locale)) notFound();
   setRequestLocale(locale);
   const entry = resolveCompetitionEntry(tournament);
-  if (entry?.competitionId !== PREMIER_LEAGUE_ID) notFound();
+  if (!entry || !supportsLeagueStandingsTracker(entry.competitionId)) notFound();
   const id = entry.competitionId;
   const [search, competition, trackerYears, season, menu] = await Promise.all([
     searchParams,
     getCachedCompetition(id),
-    getStandingsTrackerSeasons(),
+    getStandingsTrackerSeasons(id),
     resolveCompetitionSeason(id),
     getTranslations({ locale, namespace: 'megaMenu' }),
   ]);
@@ -67,13 +68,17 @@ async function TrackerContent({ params, searchParams }: { params: Params; search
       ? Number(search.season)
       : null;
   const hasLeaguePage = (year: number) => season.seasons.some((item) => item.year === year);
+  const defaultYear =
+    id === PREMIER_LEAGUE_ID
+      ? (trackerYears[0] ?? season.seasonYear)
+      : (season.seasonYear ?? trackerYears[0] ?? null);
   const year =
     requestedYear != null && (trackerYears.includes(requestedYear) || hasLeaguePage(requestedYear))
       ? requestedYear
-      : (trackerYears[0] ?? season.seasonYear);
+      : defaultYear;
   const edition =
     year != null && trackerYears.includes(year)
-      ? await getStandingsTrackerEdition(year, locale)
+      ? await getStandingsTrackerEdition(id, year, locale)
       : null;
   const availableSeasons = [...new Set(year == null ? trackerYears : [...trackerYears, year])].map(
     (editionYear) => ({
@@ -93,7 +98,11 @@ async function TrackerContent({ params, searchParams }: { params: Params; search
   return (
     <div className={`mc ${mcFont.variable}`}>
       <div className="mc-mainarea">
-        <div className="pl pl-page" data-pl-root data-premier-league>
+        <div
+          className="pl pl-page"
+          data-pl-root
+          data-premier-league={id === PREMIER_LEAGUE_ID || undefined}
+        >
           <CompetitionIdentity
             competitionId={id}
             name={name}
