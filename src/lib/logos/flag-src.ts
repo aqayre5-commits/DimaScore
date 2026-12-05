@@ -2,7 +2,7 @@ import type { LogoStatus } from './status';
 import { providerTeamId, resolveTeamLogo } from '@/lib/constants/team-logos';
 
 const PROVIDER_FLAGS = 'https://media.api-sports.io/flags/';
-const LOCAL_FLAGS = new Set(['ba', 'bq', 'gb-eng', 'ma', 'mq', 'nc']);
+const LOCAL_FLAGS = new Set(['ba', 'bq', 'dz', 'gb-eng', 'ma', 'mq', 'nc']);
 
 // Verified national sides whose provider record lacks or misidentifies the country.
 const NATIONAL_COUNTRY_OVERRIDES: Readonly<Partial<Record<number, string>>> = {
