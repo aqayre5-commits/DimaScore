@@ -187,6 +187,39 @@ describe('Standings tracker', () => {
     ]);
   });
 
+  it('accounts for odd-team byes and ranks late results in Egypt’s final regular-phase cutoff', () => {
+    expect(trackerTeamCount(233, 2023)).toBeNull();
+    expect(trackerTeamCount(233, 2024)).toBe(18);
+    expect(trackerSeasonRounds(233, 18)).toBe(17);
+    expect(trackerTeamCount(233, 2025)).toBe(21);
+    expect(trackerSeasonRounds(233, 21)).toBe(21);
+    const edition = buildStandingsTrackerEdition({
+      competitionId: 233,
+      seasonYear: 2025,
+      teams,
+      today: '2026-03-20',
+      fixtures: [
+        game(1, 1, '2026-03-01', 2, 3, 1, 2),
+        game(4, 1, '2026-03-01', 1, 4, 1, 0),
+        game(2, 2, '2026-03-11', 1, 3, 2, 1),
+        game(5, 2, '2026-03-04', 4, 2, 1, 0),
+        game(3, 3, '2026-03-07', 2, 1, 2, 1),
+        game(6, 3, '2026-03-07', 3, 4, 1, 0),
+      ],
+    });
+    expect(edition.weeks.at(-1)).toMatchObject({
+      number: 3,
+      cutoff: '2026-03-11',
+      results: [{ id: 3 }, { id: 6 }, { id: 2 }],
+      rows: [
+        { teamId: 3, rank: 1, played: 3, points: 6 },
+        { teamId: 1, rank: 2, played: 3, points: 6 },
+        { teamId: 2, rank: 3, played: 3, points: 3 },
+        { teamId: 4, rank: 4, played: 3, points: 3 },
+      ],
+    });
+  });
+
   it('uses later recorded results after an interrupted match without scoring the interruption', () => {
     const edition = buildStandingsTrackerEdition({
       competitionId: 140,

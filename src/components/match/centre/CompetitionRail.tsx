@@ -2,8 +2,8 @@
 
 import { useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { usePathname } from 'next/navigation';
-import { useTranslations } from 'next-intl';
-import { Globe, Search, X } from 'lucide-react';
+import { useLocale, useTranslations } from 'next-intl';
+import { Globe, Search, UserRound, X } from 'lucide-react';
 import { IntentLink } from '@/components/shared/IntentLink';
 import { TeamMark } from '@/components/shared/TeamMark';
 import { useFollows } from '@/hooks/useFollows';
@@ -187,7 +187,8 @@ export function CompetitionCategoryList({
 export function CompetitionFavourites({ groups }: { groups: RailGroup[] }) {
   const t = useTranslations('matchCentre.rail');
   const path = normalisePath(usePathname());
-  const { followedComps } = useFollows();
+  const locale = useLocale();
+  const { followedComps, savedPlayers } = useFollows();
   const entries = groups.flatMap((group) => group.entries);
   const favourites = Array.from(followedComps, (competitionId) =>
     entries.find((entry) => entry.id === competitionId),
@@ -195,9 +196,38 @@ export function CompetitionFavourites({ groups }: { groups: RailGroup[] }) {
 
   return (
     <nav className="competition-rail" data-competition-favourites aria-label={t('favourites')}>
-      {favourites.length > 0 ? (
-        <CompetitionList entries={favourites} path={path} />
-      ) : (
+      {favourites.length > 0 && (
+        <section className="competition-rail-group">
+          <h2 className="competition-rail-group-heading">{t('competitions')}</h2>
+          <CompetitionList entries={favourites} path={path} />
+        </section>
+      )}
+      {savedPlayers.length > 0 && (
+        <section className="competition-rail-group">
+          <h2 className="competition-rail-group-heading">{t('players')}</h2>
+          <ul>
+            {savedPlayers.map((player) => {
+              const href = `/${locale}/joueur/${encodeURIComponent(player.slug ?? String(player.id))}`;
+              return (
+                <li key={player.id}>
+                  <IntentLink
+                    href={href}
+                    className="competition-rail-row"
+                    aria-current={path === normalisePath(href) ? 'page' : undefined}
+                  >
+                    <UserRound
+                      className="competition-rail-icon justify-self-center"
+                      aria-hidden="true"
+                    />
+                    <bdi>{player.n ?? t('playerById', { id: player.id })}</bdi>
+                  </IntentLink>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+      {favourites.length === 0 && savedPlayers.length === 0 && (
         <p className="competition-rail-empty" role="status">
           {t('noFavourites')}
         </p>

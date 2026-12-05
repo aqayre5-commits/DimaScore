@@ -1,6 +1,18 @@
 .player-page .player-identity {
-  gap: clamp(12px, 2vw, 22px);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto;
+  gap: clamp(8px, 2vw, 22px);
   margin-block-start: 4px;
+}
+
+.player-page .player-identity > .player-identity-copy {
+  grid-area: 1 / 2;
+}
+
+.player-page .player-identity > .player-follow {
+  grid-area: 1 / 3;
+  align-self: start;
 }
 
 .player-portrait {

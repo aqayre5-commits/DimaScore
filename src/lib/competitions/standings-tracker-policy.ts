@@ -32,6 +32,11 @@ export function supportsLeagueStandingsTracker(competitionId: number): boolean {
 }
 
 export function trackerTeamCount(competitionId: number, seasonYear?: number): number | null {
+  if (competitionId === 233) {
+    // Verified regular-phase schedules. Egypt used byes with 21 clubs in 2025/26.
+    if (seasonYear === 2024) return 18;
+    if (seasonYear === 2025) return 21;
+  }
   const currentTeamCount = CURRENT_TEAM_COUNTS[competitionId];
   if (currentTeamCount && (seasonYear === 2026 || seasonYear == null)) {
     return currentTeamCount;
@@ -44,8 +49,8 @@ export function trackerTeamCount(competitionId: number, seasonYear?: number): nu
 }
 
 export function trackerSeasonRounds(competitionId: number, teamCount: number): number {
-  // Egypt's current first phase plays each opponent once before splitting the table.
-  return competitionId === 233 ? teamCount - 1 : 2 * (teamCount - 1);
+  // Each Egyptian club plays every other club once. Odd schedules require one bye per round.
+  return competitionId === 233 ? teamCount - 1 + (teamCount % 2) : 2 * (teamCount - 1);
 }
 
 export function datedTrackerAdjustments(

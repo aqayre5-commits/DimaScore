@@ -1,5 +1,10 @@
 import { and, eq, inArray, isNotNull } from 'drizzle-orm';
 import type { NeonHttpDatabase } from 'drizzle-orm/neon-http';
+import {
+  cupXIRounds,
+  type CupXIRoundKey,
+  type CupXIRoundOption,
+} from '@/lib/competitions/competition-xi-rounds';
 import { PREMIER_LEAGUE_ID } from '@/lib/competitions/premier-league-featured';
 import { teamLabel } from '@/lib/i18n/localized-names';
 import type { ResolvedKitPalette } from '@/lib/match/kit-colours';
@@ -72,10 +77,24 @@ export interface LeagueXIOverview {
   periods: LeagueXIPeriods;
 }
 
+export interface CupXIOverview {
+  selected: CupXIRoundKey;
+  view: PremierLeagueXIView | null;
+  rounds: CupXIRoundOption[];
+}
+
 type PlayedFixture = FixtureWithTeams & { homeScore: number; awayScore: number };
 
 function hasResult(fixture: FixtureWithTeams): fixture is PlayedFixture {
   return fixture.statusCode === 'FT' && fixture.homeScore != null && fixture.awayScore != null;
+}
+
+function hasCupResult(fixture: FixtureWithTeams): fixture is PlayedFixture {
+  return (
+    ['FT', 'AET', 'PEN'].includes(fixture.statusCode) &&
+    fixture.homeScore != null &&
+    fixture.awayScore != null
+  );
 }
 
 function isLeagueRound(round: number | null): round is number {
@@ -739,16 +758,24 @@ function hasMatchweekXI(
   rows: RatingEvidence[],
   matches: FixtureWithTeams[],
   locale: string,
+  cupRound = false,
 ) {
-  const completed = matches.filter(hasResult);
+  const completed = matches.filter(cupRound ? hasCupResult : hasResult);
   const { observations, fullyRatedIds } = fixtureRatingCoverage(rows, completed);
-  if (
-    !hasMatchweekRatingCoverage(competitionId, fullyRatedIds.size, completed.length, matches.length)
-  ) {
+  const hasCoverage = cupRound
+    ? fullyRatedIds.size >= Math.min(2, completed.length)
+    : hasMatchweekRatingCoverage(
+        competitionId,
+        fullyRatedIds.size,
+        completed.length,
+        matches.length,
+      );
+  if (!hasCoverage) {
     return false;
   }
   const positions = emptyPositions<RatedAppearance>();
   for (const { row, rating, fixture } of observations) {
+    if (cupRound && !fullyRatedIds.has(fixture.id)) continue;
     const position = normalizedPosition(row.position);
     const minutesPlayed = row.minutes ?? 0;
     if (!position || minutesPlayed < 60 || !displayPlayerName(row, locale)) continue;
@@ -895,5 +922,79 @@ export async function getLeagueXIOverview(
   return {
     week: { roundNumber: preferred, ...week },
     periods: { matchweeks, seasonComplete },
+  };
+}
+
+async function getRatedCupXI(
+  db: DB,
+  competitionId: number,
+  seasonYear: number,
+  fixtures: FixtureWithTeams[],
+  locale: string,
+): Promise<PremierLeagueXIView | null> {
+  const completed = fixtures.filter(hasCupResult);
+  if (!completed.length) return null;
+  const fixtureIds = completed.map(({ id }) => id);
+  const [ratings, lineups] = await Promise.all([
+    fixtureRatings(db, competitionId, seasonYear, fixtureIds),
+    fixtureLineups(db, fixtureIds),
+  ]);
+  const { fullyRatedIds } = fixtureRatingCoverage(ratings, completed);
+  if (fullyRatedIds.size < Math.min(2, completed.length)) return null;
+  const result = matchweekRatings(
+    ratings.filter(({ fixtureId }) => fullyRatedIds.has(fixtureId)),
+    lineups,
+    completed,
+    locale,
+  );
+  return result.eleven ? { ...result, totalMatches: fixtures.length } : null;
+}
+
+export async function getCupXI(
+  db: DB,
+  competitionId: number,
+  seasonYear: number,
+  fixtures: FixtureWithTeams[],
+  period: CupXIRoundKey,
+  locale: string,
+): Promise<PremierLeagueXIView | null> {
+  const round = cupXIRounds(competitionId, seasonYear, fixtures).find(({ key }) => key === period);
+  return round ? getRatedCupXI(db, competitionId, seasonYear, round.fixtures, locale) : null;
+}
+
+export async function getCupXIOverview(
+  db: DB,
+  competitionId: number,
+  seasonYear: number,
+  fixtures: FixtureWithTeams[],
+  locale: string,
+): Promise<CupXIOverview | null> {
+  const rounds = cupXIRounds(competitionId, seasonYear, fixtures).filter((round) =>
+    round.fixtures.some(hasCupResult),
+  );
+  if (!rounds.length) return null;
+  const completed = rounds.flatMap((round) => round.fixtures.filter(hasCupResult));
+  const rows = await fixtureRatingAvailability(
+    db,
+    competitionId,
+    seasonYear,
+    completed.map(({ id }) => id),
+  );
+  const rowsByFixture = Map.groupBy(rows, ({ fixtureId }) => fixtureId);
+  const available = rounds.find((round) =>
+    hasMatchweekXI(
+      competitionId,
+      round.fixtures.flatMap(({ id }) => rowsByFixture.get(id) ?? []),
+      round.fixtures,
+      locale,
+      true,
+    ),
+  );
+  return {
+    selected: (available ?? rounds[0]).key,
+    view: available
+      ? await getRatedCupXI(db, competitionId, seasonYear, available.fixtures, locale)
+      : null,
+    rounds: rounds.map(({ key, label, matchday }) => ({ key, label, matchday })),
   };
 }

@@ -30,12 +30,11 @@ import { arabicCompetitionName, teamLabel } from '@/lib/i18n/localized-names';
 import { buildCompetitionHubHref } from '@/lib/competitions/paths';
 import { localizeRound } from '@/lib/i18n/feed-labels';
 import { formatSeason } from '@/lib/utils/date';
-import { getTeamTopMatches } from '@/lib/top-matches/cached';
-import { toCardFixture } from '@/lib/top-matches/load';
 import {
   buildTallies,
   hubName as nameOfRecord,
   teamFixtureScope,
+  teamMatchView,
   scorerLines,
   squadPosition,
   type PlayerTally,
@@ -91,9 +90,8 @@ export interface TeamHubData {
   seasonLabel: string;
   seasonYear: number;
   asOf: string;
+  renderNow: number;
   fixtures: HubFixture[];
-  /** Up to 2 top matches besides the team's own game (see src/lib/top-matches), best first. */
-  topMatches: HubFixture[];
   competitions: { id: number; name: string; href: string | null }[];
   standings: {
     competitionId: number;
@@ -106,7 +104,7 @@ export interface TeamHubData {
   squadCaption: string | null;
   tallies: PlayerTally[];
   playerSlugs: Record<string, string>;
-  latestScorers: { home: string[]; away: string[] } | null;
+  latestScorers: { fixtureId: number; home: string[]; away: string[] } | null;
   progress: HubProgressRow[];
   details: {
     coach: string | null;
@@ -172,12 +170,8 @@ export async function loadTeamHub(teamSlug: string, locale: Locale): Promise<Tea
   const thisYear = new Date(now).getUTCFullYear();
   const window = await getTeamWindowFixtures(db, team.id, thisYear - 2);
   const national = !!team.isNational;
-  const { season, fixtures, finished, tallyScope } = teamFixtureScope(
-    window.fixtures,
-    national,
-    now,
-  );
-  const latest = finished.at(-1) ?? null;
+  const { season, fixtures, tallyScope } = teamFixtureScope(window.fixtures, national, now);
+  const latest = teamMatchView(fixtures, team.id, now).results[0];
   const sheetIds = [...new Set([...tallyScope.map((f) => f.id), ...(latest ? [latest.id] : [])])];
 
   const [sheets, squadRows, tournamentSquad, allStandings, primaryComp, transferRows] =
@@ -215,21 +209,6 @@ export async function loadTeamHub(teamSlug: string, locale: Locale): Promise<Tea
     competitionName: compName(competition),
     roundLabel: f.round ? localizeRound(f.round, locale) : null,
   }));
-
-  // Top matches for the "next" box: the team's league first, then anywhere (never its own games).
-  const topCards = await getTeamTopMatches(team.id, primaryComp?.id ?? null);
-  const topMatches: HubFixture[] = topCards.map(({ fixture, competition }) => {
-    const f = toCardFixture(fixture);
-    return {
-      ...f,
-      competitionId: fixture.competitionId,
-      competitionName: competition
-        ? (arabicCompetitionName({ id: competition.id, name: competition.name }, locale) ??
-          competitionDisplayName(competition.name, locale))
-        : '',
-      roundLabel: f.round ? localizeRound(f.round, locale) : null,
-    };
-  });
 
   // Competitions, league first, then by number of matches.
   const counts = new Map<number, number>();
@@ -330,6 +309,7 @@ export async function loadTeamHub(teamSlug: string, locale: Locale): Promise<Tea
 
   const latestScorers = latest
     ? {
+        fixtureId: latest.id,
         home: scorerLines(
           sheets.events,
           latest.id,
@@ -429,8 +409,8 @@ export async function loadTeamHub(teamSlug: string, locale: Locale): Promise<Tea
     seasonLabel: national ? String(season) : formatSeason(season),
     seasonYear: season,
     asOf: (latest ? new Date(latest.kickoffAt) : new Date(now)).toISOString(),
+    renderNow: now,
     fixtures: hubFixtures,
-    topMatches,
     competitions,
     standings,
     squad,

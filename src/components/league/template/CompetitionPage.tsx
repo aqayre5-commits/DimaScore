@@ -44,9 +44,8 @@ import {
   usePatchedFixtures,
   useCompetitionOverview,
 } from './CompetitionBits';
-import { PremierLeagueXI } from './PremierLeagueMatchweek';
+import { CompetitionXI } from './PremierLeagueMatchweek';
 import '../competition-page.css';
-import '../premier-league-matchweek.css';
 import '@/components/home/home-page.css';
 
 export type { CompetitionHomeCards } from './CompetitionBits';
@@ -350,17 +349,14 @@ export function CompetitionPage({
                   <p className="pl-empty">{t('comingSoon')}</p>
                 )}
               </section>
-              {matchweek && xiPeriods && (
-                <PremierLeagueXI
-                  key={`${seasonYear}-xi-${matchweek.roundNumber}`}
-                  week={matchweek}
-                  competitionId={competitionId}
-                  seasonYear={seasonYear}
-                  periods={xiPeriods}
-                  fixtures={fixtures}
-                  locale={locale}
-                />
-              )}
+              <CompetitionXI
+                key={`${competitionId}-${seasonYear}-${matchweek?.roundNumber ?? ''}`}
+                league={matchweek && xiPeriods ? { week: matchweek, periods: xiPeriods } : null}
+                competitionId={competitionId}
+                seasonYear={seasonYear}
+                fixtures={fixtures}
+                locale={locale}
+              />
             </div>
           </div>
         </div>

@@ -4,6 +4,7 @@ import {
   LIMITS,
   addComp,
   addMatch,
+  addPlayer,
   addTeam,
   indexOf,
   migrate,
@@ -63,6 +64,26 @@ describe('favourites store: migration', () => {
       l: 'https://x/y.png',
     });
     expect(f.matches).toEqual([{ id: 9, t: 8 }]);
+  });
+
+  it('defaults existing stores to no players and round-trips a followed player', () => {
+    const existing = migrate({ v: 2, teams: [{ id: 85, t: 1 }] });
+    const profile = { n: 'Achraf Hakimi', slug: 'a-hakimi-9' };
+    const followed = addPlayer(existing, 9, 20, profile).state;
+    expect(existing.players).toEqual([]);
+    expect(parseStored(serialise(followed))).toEqual({
+      ...existing,
+      players: [{ id: 9, t: 20, ...profile }],
+    });
+    expect(restore(remove(followed, 'players', 9), 'players', followed.players[0], 0)).toEqual(
+      followed,
+    );
+  });
+
+  it('keeps an ID-only favourite if its saved profile slug is invalid', () => {
+    expect(migrate({ v: 2, players: [{ id: 9, t: 20, slug: '..' }] }).players).toEqual([
+      { id: 9, t: 20 },
+    ]);
   });
 
   it('never throws on junk and returns an empty store', () => {

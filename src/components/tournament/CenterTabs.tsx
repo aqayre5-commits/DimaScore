@@ -48,7 +48,7 @@ interface CenterTabsProps {
 function TabIcon({ name }: { name?: string }) {
   if (!name || !ICON_MAP[name]) return null;
   const Icon = ICON_MAP[name];
-  return <Icon className="mr-1.5 inline-block size-3.5 align-[-2px]" />;
+  return <Icon className="me-1.5 inline-block size-3.5 align-[-2px]" />;
 }
 
 export function CenterTabs({ tabs, competitionStyle = false, initialTab }: CenterTabsProps) {
@@ -81,9 +81,11 @@ export function CenterTabs({ tabs, competitionStyle = false, initialTab }: Cente
 
   function handleKeyDown(e: KeyboardEvent, index: number) {
     let nextIndex: number | null = null;
-    if (e.key === 'ArrowRight') nextIndex = (index + 1) % tabs.length;
-    else if (e.key === 'ArrowLeft') nextIndex = (index - 1 + tabs.length) % tabs.length;
-    else if (e.key === 'Home') nextIndex = 0;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      const inlineDirection = getComputedStyle(e.currentTarget).direction === 'rtl' ? -1 : 1;
+      const step = e.key === 'ArrowRight' ? inlineDirection : -inlineDirection;
+      nextIndex = (index + step + tabs.length) % tabs.length;
+    } else if (e.key === 'Home') nextIndex = 0;
     else if (e.key === 'End') nextIndex = tabs.length - 1;
 
     if (nextIndex != null) {

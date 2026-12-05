@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import type { NeonHttpDatabase } from 'drizzle-orm/neon-http';
+import { supportsCompetitionXI } from '@/lib/competitions/competition-xi-rounds';
 import { PREMIER_LEAGUE_ID } from '@/lib/competitions/premier-league-featured';
 import { ALL_ENTRIES } from '@/lib/constants/competitions-mega-menu';
 import type { DataProvider } from '@/lib/data/provider';
@@ -15,14 +16,16 @@ type FixtureRow = {
 };
 
 const RATINGS_BATCH_LIMIT = 10;
-const publishedCompetitions = [...new Set(ALL_ENTRIES.map(({ competitionId }) => competitionId))];
+const publishedCompetitions = [
+  ...new Set(ALL_ENTRIES.map(({ competitionId }) => competitionId)),
+].filter((id) => supportsCompetitionXI(id));
 
 async function findFixturesMissingRatings(
   db: DB,
-  includeOtherLeagues: boolean,
+  includeOtherCompetitions: boolean,
   fixtureIds?: number[],
 ) {
-  const competition = includeOtherLeagues
+  const competition = includeOtherCompetitions
     ? sql`(
         f.competition_id = ${PREMIER_LEAGUE_ID}
         OR (
@@ -34,8 +37,10 @@ async function findFixturesMissingRatings(
             SELECT 1 FROM league_coverage AS coverage
             INNER JOIN competitions AS c ON c.id = coverage.league_id
             WHERE coverage.league_id = f.competition_id AND coverage.season = f.season_year
-              AND coverage.statistics_players = true AND c.type = 'League'
+              AND coverage.statistics_players = true AND c.type IN ('League', 'Cup')
           )
+          AND COALESCE(f.round_number, 0) >= 0
+          AND COALESCE(f.round, '') !~* '(qualifying|qualification|preliminary)'
         )
       )`
     : sql`f.competition_id = ${PREMIER_LEAGUE_ID}`;
@@ -45,14 +50,14 @@ async function findFixturesMissingRatings(
         sql`, `,
       )})`
     : sql`${competition}
-        AND f.status_code = 'FT'
+        AND ${includeOtherCompetitions ? sql`f.status_code IN ('FT', 'AET', 'PEN')` : sql`f.status_code = 'FT'`}
         AND f.kickoff_at > NOW() - INTERVAL '48 hours'
         AND f.kickoff_at <= NOW()
         AND COALESCE(f.home_score_ft, f.home_score) IS NOT NULL
         AND COALESCE(f.away_score_ft, f.away_score) IS NOT NULL
         AND f.home_team_id <> f.away_team_id`;
   const premierPriority =
-    includeOtherLeagues && !fixtureIds
+    includeOtherCompetitions && !fixtureIds
       ? sql`(f.competition_id = ${PREMIER_LEAGUE_ID}) DESC,`
       : sql``;
   // Match the XI's coverage rule: a valid rating for at least one player on each side.
@@ -82,12 +87,12 @@ async function findFixturesMissingRatings(
  * Retry ratings independently of detailsSyncedAt. Other fixture details can land before
  * API-Football publishes player ratings, and a one-sided response still needs a retry.
  */
-export async function syncMissingLeagueRatings(
+export async function syncMissingCompetitionRatings(
   provider: Pick<DataProvider, 'getFixturePlayers'>,
   db: DB,
-  includeOtherLeagues = true,
+  includeOtherCompetitions = true,
 ) {
-  const fixtures = await findFixturesMissingRatings(db, includeOtherLeagues);
+  const fixtures = await findFixturesMissingRatings(db, includeOtherCompetitions);
   let playerStats = 0;
   let failed = 0;
 
@@ -113,7 +118,7 @@ export async function syncMissingLeagueRatings(
     playerStats > 0
       ? await findFixturesMissingRatings(
           db,
-          includeOtherLeagues,
+          includeOtherCompetitions,
           fixtures.map(({ id }) => id),
         )
       : fixtures;
@@ -131,5 +136,5 @@ export function syncMissingPremierLeagueRatings(
   provider: Pick<DataProvider, 'getFixturePlayers'>,
   db: DB,
 ) {
-  return syncMissingLeagueRatings(provider, db, false);
+  return syncMissingCompetitionRatings(provider, db, false);
 }

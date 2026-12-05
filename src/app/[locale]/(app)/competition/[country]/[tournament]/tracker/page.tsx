@@ -6,7 +6,7 @@ import { locales } from '@/lib/i18n/config';
 import { getCachedCompetition } from '@/lib/competitions/cached-competition';
 import { resolveCompetitionSeason } from '@/lib/competitions/league-season-query';
 import { resolveCompetitionEntry } from '@/lib/competitions/resolve-competition';
-import { competitionDisplayName } from '@/lib/competitions/display-name';
+import { competitionHubDisplayName } from '@/lib/competitions/display-name';
 import { DARK_LOGOS } from '@/lib/competitions/artwork';
 import { countryFlagSrc } from '@/lib/logos/flag-src';
 import { PREMIER_LEAGUE_ID } from '@/lib/competitions/premier-league-featured';
@@ -52,7 +52,8 @@ async function TrackerContent({ params, searchParams }: { params: Params; search
   ]);
 
   const name = competition
-    ? competitionDisplayName(
+    ? competitionHubDisplayName(
+        id,
         competition.name,
         locale,
         menu.has(entry.labelKey) ? menu(entry.labelKey) : null,
@@ -131,6 +132,7 @@ async function TrackerContent({ params, searchParams }: { params: Params; search
               key={`${id}:${year}`}
               locale={locale}
               edition={edition}
+              regularPhaseOnly={id === 233 && (year === 2024 || year === 2025)}
               tableHref={`${leagueHref}#${hashes.standings}`}
             />
           </div>

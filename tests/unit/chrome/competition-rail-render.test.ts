@@ -9,11 +9,13 @@ import {
 } from '@/components/match/centre/CompetitionRail';
 import type { CompetitionRailProps } from '@/components/match/centre/competition-rail-data';
 import en from '@/lib/i18n/messages/en.json';
+import type { FavPlayer } from '@/lib/favourites/store';
 
 const followedComps = vi.hoisted(() => new Set<number>());
+const savedPlayers = vi.hoisted(() => [] as FavPlayer[]);
 
 vi.mock('@/hooks/useFollows', () => ({
-  useFollows: () => ({ followedComps }),
+  useFollows: () => ({ followedComps, savedPlayers }),
 }));
 
 vi.mock('next/navigation', () => ({
@@ -135,8 +137,11 @@ describe('shared competition rail navigation', () => {
   });
 });
 
-describe('standalone competition favourites', () => {
-  beforeEach(() => followedComps.clear());
+describe('standalone favourites', () => {
+  beforeEach(() => {
+    followedComps.clear();
+    savedPlayers.length = 0;
+  });
 
   it('preserves the saved order and ignores unavailable competitions', () => {
     followedComps.add(822).add(99999).add(200);
@@ -148,10 +153,20 @@ describe('standalone competition favourites', () => {
     expect(saved.indexOf(throneCup.label)).toBeLessThan(saved.indexOf(botola.label));
   });
 
-  it('shows the existing empty state when no saved competition is available', () => {
+  it('lists a followed player by canonical profile and supports ID-only entries', () => {
+    savedPlayers.push({ id: 9, t: 1, n: 'Achraf Hakimi', slug: 'a-hakimi-9' }, { id: 10, t: 2 });
+    const saved = renderWithIntl(createElement(CompetitionFavourites, { groups: props.groups }));
+    expect(saved).toContain('>Players</h2>');
+    expect(saved).toContain('href="/en/joueur/a-hakimi-9"');
+    expect(saved).toContain('>Achraf Hakimi</bdi>');
+    expect(saved).toContain('href="/en/joueur/10"');
+    expect(saved).not.toContain('No saved competitions or players');
+  });
+
+  it('shows the empty state when no saved competition or player is available', () => {
     followedComps.add(99999);
     const saved = renderWithIntl(createElement(CompetitionFavourites, { groups: props.groups }));
-    expect(saved).toContain('No saved competitions');
+    expect(saved).toContain('No saved competitions or players');
     expect(saved).not.toContain('href=');
   });
 });

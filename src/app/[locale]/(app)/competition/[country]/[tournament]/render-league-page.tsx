@@ -37,7 +37,7 @@ import {
   competitionHomeCards,
   getCompetitionMatchCardLabels,
 } from '@/lib/competitions/match-card-labels';
-import { competitionDisplayName, competitionHeading } from '@/lib/competitions/display-name';
+import { competitionHubDisplayName, competitionHeading } from '@/lib/competitions/display-name';
 import { getLeagueCountryName } from '@/lib/constants/league-content';
 import { teamLabel } from '@/lib/i18n/localized-names';
 import { mcFont } from '@/components/match/centre/font';
@@ -140,7 +140,8 @@ export async function renderLeaguePage(
   const basePath = `/${rawLocale}/competition/${rawCountry}/${rawTournament}`;
 
   if (!seasonYear) {
-    const name = competitionDisplayName(
+    const name = competitionHubDisplayName(
+      competition.id,
       competition.name,
       locale,
       tMenu.has(entry.labelKey) ? tMenu(entry.labelKey) : null,
@@ -187,7 +188,8 @@ export async function renderLeaguePage(
       }).format(new Date(statsMeta.throughAt))
     : null;
 
-  const competitionName = competitionDisplayName(
+  const competitionName = competitionHubDisplayName(
+    competition.id,
     competition.name,
     locale,
     tMenu.has(entry.labelKey) ? tMenu(entry.labelKey) : null,

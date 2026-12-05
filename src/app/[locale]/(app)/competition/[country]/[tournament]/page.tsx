@@ -8,7 +8,7 @@ import { getCachedCompetition } from '@/lib/competitions/cached-competition';
 import { resolveCompetitionSeason } from '@/lib/competitions/league-season-query';
 import { formatSeasonLabel } from '@/lib/competitions/league-season';
 import { editionYearLabel, SINGLE_YEAR_EDITION_IDS } from '@/lib/competitions/group-stage';
-import { competitionDisplayName } from '@/lib/competitions/display-name';
+import { competitionHubDisplayName } from '@/lib/competitions/display-name';
 import { BASE_URL } from '@/lib/constants/site';
 import { buildLeagueMeta } from '@/lib/seo/hub-metadata';
 import {
@@ -101,7 +101,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       getCachedCompetition(entry.competitionId),
       getTranslations({ locale, namespace: 'megaMenu' }),
     ]);
-    const localName = competitionDisplayName(
+    const localName = competitionHubDisplayName(
+      entry.competitionId,
       competition?.name,
       typedLocale,
       tMenu.has(entry.labelKey) ? tMenu(entry.labelKey) : null,

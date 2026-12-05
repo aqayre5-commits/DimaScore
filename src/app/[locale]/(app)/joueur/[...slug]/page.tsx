@@ -9,7 +9,8 @@ import { PlayerPageHeader } from '@/components/player/PlayerPageHeader';
 import { PlayerInfoCard } from '@/components/player/PlayerInfoCard';
 import { PlayerSeasonStats, PlayerStatSummary } from '@/components/player/PlayerSeasonStats';
 import { PlayerRecentMatches } from '@/components/player/PlayerRecentMatches';
-import { orderedPlayerStats } from '@/components/player/player-stat-labels';
+import { orderedPlayerStats, playerSeasonHighlight } from '@/components/player/player-stat-labels';
+import { verifiedPlayerProfile } from '@/lib/player/profile-facts';
 import { PlayerCareerTable } from '@/components/player/PlayerCareerTable';
 import { PlayerTransfers } from '@/components/player/PlayerTransfers';
 import { PlayerTrophies } from '@/components/player/PlayerTrophies';
@@ -152,13 +153,15 @@ export default async function PlayerPage({ params }: PageProps) {
   ]);
 
   const ordered = orderedPlayerStats(
-    seasonStats.filter((stat) => stat.seasonYear <= maxSeasonYear),
+    seasonStats.filter(
+      (stat) =>
+        stat.seasonYear <= maxSeasonYear ||
+        (stat.seasonStartDate != null && new Date(stat.seasonStartDate) <= now),
+    ),
     club?.id,
   );
-  const statsSummary =
-    ordered.find((stat) => !stat.teamIsNational && stat.metrics.appearances != null) ??
-    ordered.find((stat) => stat.metrics.appearances != null) ??
-    ordered[0];
+  const statsSummary = playerSeasonHighlight(ordered, club?.id);
+  const profile = verifiedPlayerProfile(player, maxSeasonYear);
 
   const availableFixtures = clubRows.filter(
     (row) => row.homeTeamId != null && row.awayTeamId != null,
@@ -294,16 +297,21 @@ export default async function PlayerPage({ params }: PageProps) {
               buildBreadcrumbList(breadcrumbs, pageUrl, baseUrl),
             )}
           />
-          <PlayerPageHeader player={player} locale={typedLocale} />
+          <PlayerPageHeader player={player} locale={typedLocale} profile={profile} />
           <div className="pl-layout player-layout">
             <div className="player-content">
               <CenterTabs tabs={tabs} competitionStyle />
             </div>
             <aside className="pl-side player-rail" aria-label={tPlayer('playerInfo')}>
-              <PlayerInfoCard player={player} locale={typedLocale} lastRatings={lastRatings} />
+              <PlayerInfoCard
+                player={player}
+                locale={typedLocale}
+                lastRatings={lastRatings}
+                preferredFoot={profile.preferredFoot}
+              />
               {featured && (
                 <section className="player-section">
-                  <h2>{liveFixture ? tLeague('featuredMatch') : tPlayer('nextMatch')}</h2>
+                  <h2>{tPlayer(liveFixture ? 'liveClubMatch' : 'nextClubMatch')}</h2>
                   <div className="pl-coming">
                     <div className="upgrid">
                       <UpcomingCard

@@ -16,6 +16,7 @@ interface TrackerProps {
   locale: Locale;
   edition: TrackerEdition | null;
   tableHref: string;
+  regularPhaseOnly?: boolean;
 }
 
 type View = 'top' | 'bottom';
@@ -26,7 +27,7 @@ function ClubMark({ team }: { team: TrackerTeam }) {
   return <TeamMark className="mark" src={team.logo} name={team.name} teamId={team.id} />;
 }
 
-export function StandingsTracker({ locale, edition, tableHref }: TrackerProps) {
+export function StandingsTracker({ locale, edition, tableHref, regularPhaseOnly }: TrackerProps) {
   const t = useTranslations('standingsTracker');
   const titleId = useId();
 
@@ -36,7 +37,10 @@ export function StandingsTracker({ locale, edition, tableHref }: TrackerProps) {
         {t('title')}
       </h2>
       {edition?.weeks.length ? (
-        <TrackerEditionView edition={edition} locale={locale} />
+        <>
+          {regularPhaseOnly && <p className="tracker-phase-note">{t('regularPhaseOnly')}</p>}
+          <TrackerEditionView edition={edition} locale={locale} />
+        </>
       ) : (
         <div className="tracker-empty">
           <p>{t('empty')}</p>

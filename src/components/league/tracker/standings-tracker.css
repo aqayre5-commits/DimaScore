@@ -256,6 +256,12 @@
   --m: 20px;
 }
 
+.tracker-phase-note {
+  color: var(--muted);
+  font-size: var(--row-size, 14px);
+  margin-block: 0 12px;
+}
+
 .tracker-empty {
   display: flex;
   flex-wrap: wrap;

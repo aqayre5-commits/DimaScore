@@ -6,6 +6,7 @@ import { mcFont } from '@/components/match/centre/font';
 import type { FixtureWithTeams } from '@/lib/db/queries';
 import type { TopPlayerRow, RoundInfo } from '@/lib/db/queries/league';
 import type { PremierLeagueCleanSheets } from '@/lib/db/queries/premier-league-clean-sheets';
+import type { CupXIOverview } from '@/lib/db/queries/premier-league-matchweek';
 import type { Locale } from '@/lib/i18n/config';
 import { localizeRound } from '@/lib/i18n/feed-labels';
 import { formatDateLabel } from '@/lib/utils/date';
@@ -50,6 +51,7 @@ import {
   useCompetitionOverview,
 } from './CompetitionBits';
 import { DrawWindow, TieCard } from './CupDraw';
+import { CompetitionXI } from './PremierLeagueMatchweek';
 import { StagePicker } from './StagePicker';
 import { GroupSummary, TournamentStages, type GroupStageInput } from './TournamentStages';
 import { GROUPS_SLUG, isGroupRound, KNOCKOUT_OPEN_SLUG } from '@/lib/competitions/group-stage';
@@ -101,6 +103,7 @@ export interface DomesticCupPageProps {
   homeCards: CompetitionHomeCards;
   statsPlayerCount?: number;
   statsThroughLabel?: string | null;
+  xi?: CupXIOverview | null;
   initialRoundSlug?: string | null;
   /** UEFA single-table league phase (CL / EL / ECL). Absent for domestic cups. */
   leaguePhase?: { standings: StandingRow[]; zones: ZoneBand[] } | null;
@@ -158,6 +161,7 @@ export function DomesticCupPage({
   homeCards,
   statsPlayerCount = 0,
   statsThroughLabel = null,
+  xi,
   initialRoundSlug = null,
   leaguePhase = null,
   groupStage = null,
@@ -599,7 +603,7 @@ export function DomesticCupPage({
           ))}
         </nav>
 
-        <div data-pl-panel="overview">
+        <div data-pl-panel="overview" className={xi?.view ? 'pl-matchweek-panel' : undefined}>
           <div className="pl-layout pl-overview">
             <section className="pl-feature">
               {featured ? (
@@ -665,7 +669,22 @@ export function DomesticCupPage({
                 )}
               </section>
             </div>
-            {phaseSummary && <div className="pl-side">{phaseSummary}</div>}
+            {(phaseSummary || xi !== undefined) && (
+              <div className="pl-side">
+                {phaseSummary}
+                {xi !== undefined && (
+                  <CompetitionXI
+                    key={`${competitionId}-${seasonYear}-${xi?.selected ?? ''}`}
+                    cup={xi}
+                    isCup
+                    competitionId={competitionId}
+                    seasonYear={seasonYear}
+                    fixtures={fixtures}
+                    locale={locale}
+                  />
+                )}
+              </div>
+            )}
           </div>
         </div>
 

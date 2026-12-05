@@ -128,7 +128,12 @@ describe('fixture details cron ratings recovery', () => {
     expect(mocks.syncFixtureDetailsBatch).toHaveBeenCalledBefore(mocks.execute);
     expect(mocks.getFixturePlayers).not.toHaveBeenCalled();
     const query = dialect.sqlToQuery(mocks.execute.mock.calls[0][0]);
-    expect(query.sql).toContain("coverage.statistics_players = true AND c.type = 'League'");
+    expect(query.sql).toContain(
+      "coverage.statistics_players = true AND c.type IN ('League', 'Cup')",
+    );
+    expect(query.sql).toContain("f.status_code IN ('FT', 'AET', 'PEN')");
+    expect(query.params).toContain(2);
+    expect(query.params).not.toContain(36);
     expect(query.sql).toContain('coverage.season = f.season_year');
     expect(query.params.at(-1)).toBe(10);
   });

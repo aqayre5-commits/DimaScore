@@ -20,6 +20,8 @@ import { LocalTime, useViewerTimeZone } from '@/components/shared/LocalTime';
 import { kickoffDayKey } from '@/lib/utils/local-time';
 import { getTeamDisplayName } from '@/lib/utils/team-name';
 import { useLiveFixtures } from '@/hooks/useLiveFixtures';
+import { useMounted } from '@/hooks/useMounted';
+import { useRenderNow } from '@/hooks/useRenderNow';
 import { overlayLiveStandings } from '@/lib/standings/overlay-live';
 import { getMatchState } from '@/lib/match-status';
 import { useFollows } from '@/hooks/useFollows';
@@ -36,6 +38,7 @@ import {
   SQUAD_POSITIONS,
   TALLY_METRICS,
   rankTallies,
+  teamMatchView,
   type SquadPosition,
   type TallyMetric,
 } from '@/lib/team/page-model';
@@ -148,6 +151,7 @@ export function TeamHub({
   const controlsId = useId();
   const liveFixtures = usePatchedFixtures(data.fixtures);
   const livePatches = useLiveFixtures();
+  const mounted = useMounted();
   const { team } = data;
   const national = team.isNational;
   const rootRef = useRef<HTMLDivElement>(null);
@@ -237,55 +241,21 @@ export function TeamHub({
     </a>
   );
 
-  const now = Date.now();
-  const state = (f: HubFixture) =>
-    getMatchState(f.statusCode, new Date(f.kickoffAt), new Date(now));
-  const finished = useMemo(
-    () =>
-      liveFixtures
-        .filter((f) => getMatchState(f.statusCode, new Date(f.kickoffAt)) === 'finished')
-        .reverse(),
-    [liveFixtures],
+  const now = useRenderNow(data.renderNow);
+  const { featured, recent, live, upcoming, results, other } = useMemo(
+    () => teamMatchView(liveFixtures, team.id, now),
+    [liveFixtures, team.id, now],
   );
-  const upcoming = useMemo(
-    () =>
-      liveFixtures.filter((f) =>
-        ['upcoming', 'live'].includes(getMatchState(f.statusCode, new Date(f.kickoffAt))),
-      ),
-    [liveFixtures],
-  );
-  const latest = finished[0] ?? null;
-  const active = upcoming.find((f) => state(f) === 'live');
   const compName = (id: number | null) => data.competitions.find((c) => c.id === id)?.name ?? '';
   const playerHref = (slug: string | null | undefined) =>
     slug ? `/${locale}/joueur/${slug}` : null;
   const timeZone = useViewerTimeZone();
-  const featured = active ?? latest ?? upcoming[0];
-  const latestSource = data.fixtures.findLast((fixture) => state(fixture) === 'finished');
   const featuredScorers =
-    featured && featured.id === latestSource?.id && !featured.awaitingUpdate
+    featured && featured.id === data.latestScorers?.fixtureId && !featured.awaitingUpdate
       ? data.latestScorers
       : null;
   const venue = featured?.venue?.name;
-
-  // The team's own next game, then the 2 best-ranked matches (its league first, then anywhere),
-  // then the team's later games when fewer than 2 top matches qualify.
-  const nextList = useMemo(() => {
-    const future = upcoming.filter(
-      (f) => getMatchState(f.statusCode, new Date(f.kickoffAt)) === 'upcoming',
-    );
-    const own = future[0];
-    if (!own) return [];
-    const top = (data.topMatches ?? []).filter(
-      (f) => f.id !== own.id && getMatchState(f.statusCode, new Date(f.kickoffAt)) === 'upcoming',
-    );
-    const picked = [own, ...top.slice(0, 2)];
-    for (const f of future.slice(1)) {
-      if (picked.length >= 3) break;
-      if (!picked.some((p) => p.id === f.id)) picked.push(f);
-    }
-    return picked;
-  }, [upcoming, data.topMatches]);
+  const nextList = upcoming.slice(0, 3);
 
   const nextCards = () => (
     <UpcomingRail
@@ -376,12 +346,14 @@ export function TeamHub({
           t('Pts'),
         ]
       : ['#', t(national ? 'teamNameNational' : 'teamName'), t('P'), t('GD'), t('Pts')];
-    const { rows: provisional } = overlayLiveStandings(
-      s.rows,
-      [...livePatches.values()].filter(
-        (f) => f.competitionId === s.competitionId && f.seasonYear === s.seasonYear,
-      ),
-    );
+    const provisional = mounted
+      ? overlayLiveStandings(
+          s.rows,
+          [...livePatches.values()].filter(
+            (f) => f.competitionId === s.competitionId && f.seasonYear === s.seasonYear,
+          ),
+        ).rows
+      : s.rows;
     const rows = provisional.map((r, index) => (
       <tr
         key={`${r.groupLabel}-${r.teamId}`}
@@ -565,7 +537,6 @@ export function TeamHub({
 
   // ── Tabs ──
   const scorers = rankTable('all', 'goals', 10);
-  const recent = finished.length > 1 ? finished.slice(1, 5) : [];
   const overview = (
     <div className="nt-overview">
       {featured && (
@@ -624,16 +595,19 @@ export function TeamHub({
   // Matches
   const compKeys = ['all', ...data.competitions.map((c) => String(c.id))];
   const compLabel = (k: string) => (k === 'all' ? t('all') : compName(Number(k)));
-  const base =
-    comp === 'all' ? liveFixtures : liveFixtures.filter((f) => String(f.competitionId) === comp);
-  const ns = base.filter((f) => state(f) !== 'finished');
-  const rs = base.filter((f) => state(f) === 'finished').reverse();
-  const blocks = (
-    [
-      [ns, 'upcoming'],
-      [rs, 'results'],
-    ] as const
-  ).filter(([, k]) => status === 'allStatus' || status === k);
+  const matchSections = [
+    { key: 'live', title: tMatch('live'), fixtures: live },
+    { key: 'upcoming', title: t('upcoming'), fixtures: upcoming },
+    { key: 'results', title: t('results'), fixtures: results },
+    { key: 'other', title: tLeague('fixtures'), fixtures: other },
+  ].filter(({ key }) => status === 'allStatus' || status === key);
+  const filteredSections = matchSections.map((section) => ({
+    ...section,
+    fixtures:
+      comp === 'all'
+        ? section.fixtures
+        : section.fixtures.filter((fixture) => String(fixture.competitionId) === comp),
+  }));
   const matchesPanel = withSide(
     <>
       <div className="nt-tools">
@@ -666,15 +640,15 @@ export function TeamHub({
           ))}
         </PeriodSelect>
       </div>
-      {blocks.map(([list, key]) =>
+      {filteredSections.map(({ key, title, fixtures: list }) =>
         list.length ? (
           status === 'allStatus' ? (
-            <Section key={key} title={t(key)}>
-              {listGames([...list])}
+            <Section key={key} title={title}>
+              {listGames(list)}
             </Section>
           ) : (
             <div key={key} className="nt-fixture-list">
-              {listGames([...list])}
+              {listGames(list)}
             </div>
           )
         ) : status !== 'allStatus' ? (
@@ -811,8 +785,11 @@ export function TeamHub({
   const [full, setFull] = useState(false);
   const ranked = rankTable(statKey, metric, full ? 0 : 20);
   const inScope = new Set(data.stats.fixtureIds);
-  const scopeMatches = finished.filter(
-    (f) => inScope.has(f.id) && (statKey === 'all' || f.competitionId === statKey),
+  const scopeMatches = liveFixtures.filter(
+    (f) =>
+      inScope.has(f.id) &&
+      (statKey === 'all' || f.competitionId === statKey) &&
+      getMatchState(f.statusCode, new Date(f.kickoffAt), new Date(now)) === 'finished',
   ).length;
   const throughLabel = data.stats.through
     ? formatDateLabel(toSiteDateKey(new Date(data.stats.through)), locale, '')

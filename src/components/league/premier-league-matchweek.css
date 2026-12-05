@@ -58,11 +58,17 @@
 
 .pl-matchweek-xi-head .ds-period {
   color: var(--pl-active-ink, var(--ink));
+  max-inline-size: 55%;
+  min-inline-size: 0;
 }
 
 .pl-matchweek-xi-head .ds-period > bdi {
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+.pl-matchweek-xi-status.pl-matchweek-formation {
+  margin-block: 0 8px;
 }
 
 .pl-matchweek-pitch-message {

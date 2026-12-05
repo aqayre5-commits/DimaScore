@@ -335,8 +335,13 @@ type UpcomingFixture = FixtureWithTeams & { competitionId?: number | null };
 const upcomingCompetitionKeys: Record<number, string | undefined> = {
   2: 'championsLeague',
   6: 'afcon',
+  20: 'cafConfederationCup',
   36: 'afconQualifications',
   233: 'egyptPremierLeague',
+  525: 'womensChampionsLeague',
+  538: 'afconU20',
+  973: 'afconU17',
+  1015: 'afconU23',
 };
 
 export function UpcomingCard({
@@ -399,7 +404,11 @@ export function UpcomingCard({
     >
       {homeLayout ? (
         <div className="upcoming-context">
-          {competitionLabel && <bdi className="cardkind">{competitionLabel}</bdi>}
+          {competitionLabel && (
+            <bdi className="cardkind" title={kind}>
+              {competitionLabel}
+            </bdi>
+          )}
           <div className="cardtop">{day}</div>
         </div>
       ) : (
@@ -442,10 +451,12 @@ export function UpcomingCard({
         <div className="when">
           {awaiting ? (
             <>
-              {t('awaitingUpdate')}{' '}
-              {fixture.homeScore != null &&
-                fixture.awayScore != null &&
-                `${fixture.homeScore}–${fixture.awayScore}`}
+              <span title={t('awaitingUpdate')}>{t('awaitingUpdateCompact')}</span>
+              {fixture.homeScore != null && fixture.awayScore != null && (
+                <bdi className="when-score">
+                  {fixture.homeScore}–{fixture.awayScore}
+                </bdi>
+              )}
             </>
           ) : isLive(fixture.statusCode) ? (
             <>

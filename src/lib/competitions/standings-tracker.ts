@@ -170,6 +170,32 @@ function trackerOrder(rows: Tally[], results: MatchResult[], seasonFinished: boo
   });
 }
 
+function rankEgyptRegularPhase(rows: Tally[], results: MatchResult[]) {
+  const awayGoals = new Map<number, number>();
+  for (const { awayTeamId, awayScore } of results) {
+    awayGoals.set(awayTeamId, (awayGoals.get(awayTeamId) ?? 0) + awayScore);
+  }
+  // Egyptian Pro League regulations, Article 15.1 (2024/25 and 2025/26).
+  // The recorded fixtures do not establish disciplinary totals or a drawing of lots.
+  function compare(a: Tally, b: Tally) {
+    return (
+      b.points - a.points ||
+      (b.goalDiff ?? 0) - (a.goalDiff ?? 0) ||
+      (b.goalsFor ?? 0) - (a.goalsFor ?? 0) ||
+      (awayGoals.get(b.teamId) ?? 0) - (awayGoals.get(a.teamId) ?? 0)
+    );
+  }
+  const sorted = rows.sort(
+    (a, b) => compare(a, b) || ENGLISH.compare(a.sortName, b.sortName) || a.teamId - b.teamId,
+  );
+  let rank = 1;
+  return sorted.map((row, index) => {
+    const previous = sorted[index - 1];
+    if (previous && compare(previous, row) !== 0) rank = index + 1;
+    return { ...row, rank };
+  });
+}
+
 export function buildStandingsTrackerEdition({
   competitionId,
   seasonYear,
@@ -220,7 +246,15 @@ export function buildStandingsTrackerEdition({
   const played = schedule
     .filter(isTrackerResult)
     .sort((a, b) => a.kickoffAt.localeCompare(b.kickoffAt) || a.id - b.id);
+  const egyptArchive = competitionId === 233 && (seasonYear === 2024 || seasonYear === 2025);
   const cutoffByWeek = roundCutoffs(competitionId, seasonYear, schedule);
+  const finalRound = cutoffByWeek.at(-1);
+  const finalResultDay = played.at(-1)?.day;
+  // An earlier round can finish after the final scheduled round. Count these results at
+  // the end of the regular phase, where the next scheduled cutoff would ordinarily exist.
+  if (egyptArchive && finalRound && finalResultDay && finalResultDay > finalRound.cutoff) {
+    finalRound.cutoff = finalResultDay;
+  }
   const unresolvedDay = schedule
     .filter(
       (fixture) =>
@@ -281,15 +315,17 @@ export function buildStandingsTrackerEdition({
     const recorded = played.slice(0, nextMatch);
     const ordered = isPremierLeague
       ? trackerOrder(totals, recorded, seasonFinished)
-      : rankProvisionalStandings(
-          totals
-            .sort((a, b) => ENGLISH.compare(a.sortName, b.sortName) || a.teamId - b.teamId)
-            .map((row, index) => ({ ...row, rank: index + 1 })),
-          recorded.map(({ status, ...fixture }) => ({ ...fixture, statusCode: status })),
-        );
+      : egyptArchive
+        ? rankEgyptRegularPhase(totals, recorded)
+        : rankProvisionalStandings(
+            totals
+              .sort((a, b) => ENGLISH.compare(a.sortName, b.sortName) || a.teamId - b.teamId)
+              .map((row, index) => ({ ...row, rank: index + 1 })),
+            recorded.map(({ status, ...fixture }) => ({ ...fixture, statusCode: status })),
+          );
     const rows = ordered.map<TrackerRow>((row, index) => ({
       teamId: row.teamId!,
-      rank: index + 1,
+      rank: egyptArchive ? row.rank : index + 1,
       played: row.played,
       points: row.points,
       goalDifference: row.goalDiff ?? 0,

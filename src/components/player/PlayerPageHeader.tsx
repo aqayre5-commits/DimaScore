@@ -10,10 +10,13 @@ import type { Locale } from '@/lib/i18n/config';
 import { teamLabel } from '@/lib/i18n/localized-names';
 import { teamHref } from '@/lib/team/hub-paths';
 import { isUnderage } from '@/lib/utils/age';
+import type { verifiedPlayerProfile } from '@/lib/player/profile-facts';
+import { PlayerFollowButton } from './PlayerFollowButton';
 
 interface PlayerPageHeaderProps {
   player: PlayerDetail;
   locale: Locale;
+  profile: ReturnType<typeof verifiedPlayerProfile>;
 }
 
 const positionKeys = {
@@ -24,8 +27,9 @@ const positionKeys = {
   Forward: 'role3',
 } as const;
 
-export function PlayerPageHeader({ player, locale }: PlayerPageHeaderProps) {
+export function PlayerPageHeader({ player, locale, profile }: PlayerPageHeaderProps) {
   const t = useTranslations('matchCentre.lineups');
+  const tPlayer = useTranslations('playerPage');
   const name =
     [player.firstname, player.lastname].filter(Boolean).join(' ') ||
     player.name[locale] ||
@@ -34,13 +38,16 @@ export function PlayerPageHeader({ player, locale }: PlayerPageHeaderProps) {
   const underage = isUnderage(player.birthDate);
   const nationalityName = getLocalizedCountryName(player.nationalityCode, locale);
   const team = player.currentClub;
-  const clubShirt =
-    !underage && team?.id === player.currentTeam?.id && team != null ? player.shirtNumber : null;
+  const { clubShirt } = profile;
   const teamName = team ? teamLabel(team, locale, team.code ?? '—') : null;
   const positionKey = player.position
     ? positionKeys[player.position as keyof typeof positionKeys]
     : null;
-  const position = positionKey ? t(positionKey) : player.position;
+  const position = profile.position
+    ? tPlayer(profile.position)
+    : positionKey
+      ? t(positionKey)
+      : player.position;
 
   return (
     <header className="pl-identity player-identity">
@@ -67,7 +74,7 @@ export function PlayerPageHeader({ player, locale }: PlayerPageHeaderProps) {
         {(position || clubShirt != null) && (
           <div className="player-position">
             {position && <bdi>{position}</bdi>}
-            {clubShirt != null && <bdi>#{clubShirt}</bdi>}
+            {clubShirt != null && <bdi dir="ltr">#{clubShirt}</bdi>}
           </div>
         )}
         {(teamName || nationalityName) && (
@@ -95,6 +102,7 @@ export function PlayerPageHeader({ player, locale }: PlayerPageHeaderProps) {
           </div>
         )}
       </div>
+      <PlayerFollowButton playerId={player.id} name={name} slug={player.slug} />
     </header>
   );
 }

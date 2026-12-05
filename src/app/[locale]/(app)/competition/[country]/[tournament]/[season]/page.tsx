@@ -4,7 +4,7 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { type Locale } from '@/lib/i18n/config';
 import { getCachedCompetition } from '@/lib/competitions/cached-competition';
 import { buildLeagueMeta } from '@/lib/seo/hub-metadata';
-import { competitionDisplayName } from '@/lib/competitions/display-name';
+import { competitionHubDisplayName } from '@/lib/competitions/display-name';
 import {
   BOTOLA_2_COMPETITION_ID,
   botola2CompetitionMetaDescription,
@@ -49,7 +49,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     getCachedCompetition(entry.competitionId),
     getTranslations({ locale, namespace: 'megaMenu' }),
   ]);
-  const displayName = competitionDisplayName(
+  const displayName = competitionHubDisplayName(
+    entry.competitionId,
     competition?.name,
     typedLocale,
     tMenu.has(entry.labelKey) ? tMenu(entry.labelKey) : null,

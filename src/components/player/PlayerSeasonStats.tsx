@@ -64,7 +64,8 @@ export function PlayerStatSummary({
           { label: t('goals'), value: metrics.goals },
           { label: t('assists'), value: metrics.assists },
         ]),
-  ].filter(({ value }) => value != null);
+  ];
+  const hasHeadline = headline.some(({ value }) => value != null);
   const details = [
     { label: t('minutes'), value: metrics.minutes },
     { label: t('rating'), value: metrics.rating?.toFixed(1) },
@@ -72,7 +73,7 @@ export function PlayerStatSummary({
     { label: t('yellowCards'), value: metrics.yellowCards },
     { label: t('redCards'), value: metrics.redCards },
   ].filter(({ value }) => value != null);
-  const primary = compact && headline.length === 0 ? details.slice(0, 3) : headline;
+  const primary = hasHeadline ? headline : compact ? details.slice(0, 3) : [];
 
   return (
     <div className="player-data-card player-stat-summary">
@@ -110,7 +111,14 @@ export function PlayerStatSummary({
             <div key={label}>
               <dt>{label}</dt>
               <dd>
-                <bdi>{value}</bdi>
+                {value != null ? (
+                  <bdi>{value}</bdi>
+                ) : (
+                  <>
+                    <span aria-hidden="true">—</span>
+                    <span className="sr-only">{t('notReported')}</span>
+                  </>
+                )}
               </dd>
             </div>
           ))}
@@ -128,9 +136,7 @@ export function PlayerStatSummary({
           ))}
         </dl>
       )}
-      {headline.length === 0 && details.length === 0 && (
-        <p className="player-empty">{t('noSeasonData')}</p>
-      )}
+      {!hasHeadline && details.length === 0 && <p className="player-empty">{t('noSeasonData')}</p>}
     </div>
   );
 }

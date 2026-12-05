@@ -1,11 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  getCupXI,
+  getCupXIOverview,
   getLeagueXI,
   getLeagueXIOverview,
   getPremierLeagueMatchweek,
   getPremierLeagueXI,
   getPremierLeagueXIPeriods,
 } from '@/lib/db/queries/premier-league-matchweek';
+import { cupXIRounds } from '@/lib/competitions/competition-xi-rounds';
 import type { FixtureWithTeams } from '@/lib/db/queries';
 import { fixtureLineups, fixturePlayerStats } from '@/lib/db/schema';
 
@@ -65,6 +68,57 @@ function fixture(
     ...changes,
   };
 }
+
+describe('cup round XI', () => {
+  it('follows UEFA matchdays and excludes qualifying rounds and standalone qualifiers', () => {
+    const fixtures = [
+      fixture(1, -38, { round: '2nd Qualifying Round' }),
+      fixture(2, 0, { round: 'Play-offs' }),
+      fixture(3, 4, { round: 'League Stage - 4' }),
+      fixture(4, 5, { round: 'League Stage - 5' }),
+      fixture(5, 4, { round: 'League Stage - 4' }),
+      fixture(6, 0, { round: 'Knockout Round Play-offs' }),
+    ];
+
+    expect(
+      cupXIRounds(2, 2026, fixtures).map(({ key, fixtures: matches }) => ({
+        key,
+        ids: matches.map(({ id }) => id),
+      })),
+    ).toEqual([
+      { key: 'round:knockout-round-play-offs', ids: [6] },
+      { key: 'round:league-stage-5', ids: [4] },
+      { key: 'round:league-stage-4', ids: [3, 5] },
+    ]);
+    expect(cupXIRounds(36, 2027, fixtures)).toEqual([]);
+  });
+
+  it('uses both extra-time and shootout results for their published knockout round', async () => {
+    const fixtures = [
+      fixture(1, 0, { round: '8th Finals', statusCode: 'AET' }),
+      fixture(2, 0, { round: 'Round of 16', statusCode: 'PEN' }),
+      fixture(3, 0, { round: 'Quarter-finals', statusCode: 'NS' }),
+    ];
+    const positions = ['G', 'D', 'D', 'D', 'D', 'M', 'M', 'M', 'F', 'F', 'F'];
+    const rows = [1, 2].flatMap((fixtureId) =>
+      positions.map((position, index) =>
+        rating(fixtureId, index % 2 === 0 ? 41 : 42, fixtureId * 100 + index, position),
+      ),
+    );
+    const db = mockDB(rows);
+
+    expect(await getCupXIOverview(db, 45, 2026, fixtures, 'en')).toMatchObject({
+      selected: 'round:round-of-16',
+      view: { ratedMatches: 2, totalMatches: 2, eleven: { formation: '4-3-3' } },
+      rounds: [{ key: 'round:round-of-16', label: 'Round of 16' }],
+    });
+    expect(await getCupXI(db, 45, 2026, fixtures, 'round:quarter-finals', 'en')).toBeNull();
+    expect(await getCupXIOverview(mockDB(), 45, 2026, fixtures, 'en')).toMatchObject({
+      selected: 'round:round-of-16',
+      view: null,
+    });
+  });
+});
 
 describe('Premier League matchweek XI', () => {
   it('prefers the active played week and falls back to the latest finished match', async () => {

@@ -27,8 +27,11 @@ import {
   getLeagueStatsMeta,
 } from '@/lib/db/queries/league';
 import { getCompetitionCleanSheets } from '@/lib/db/queries/premier-league-clean-sheets';
+import { getCupXIOverview } from '@/lib/db/queries/premier-league-matchweek';
 import { getStandings } from '@/lib/db/queries';
+import { supportsCompetitionXI } from '@/lib/competitions/competition-xi-rounds';
 import { getCompetitionFormat } from '@/lib/competitions/formats';
+import { verifiedFifaU20GroupStandings } from '@/lib/competitions/fifa-u20-group-standings';
 import {
   competitionHomeCards,
   getCompetitionMatchCardLabels,
@@ -42,7 +45,7 @@ import { resolveCompetitionSeason } from '@/lib/competitions/league-season-query
 import { cacheCompetitionData } from '@/lib/competitions/cache-life';
 import { formatSeasonLabel } from '@/lib/competitions/league-season';
 import { toSiteDateKey, INTL_LOCALE, SITE_TZ } from '@/lib/utils/date';
-import { competitionDisplayName, competitionHeading } from '@/lib/competitions/display-name';
+import { competitionHubDisplayName, competitionHeading } from '@/lib/competitions/display-name';
 import { getLeagueCountryName } from '@/lib/constants/league-content';
 import { teamLabel } from '@/lib/i18n/localized-names';
 import { mcFont } from '@/components/match/centre/font';
@@ -59,6 +62,12 @@ async function getCachedCupData(
 ) {
   'use cache';
   cacheCompetitionData(finishedSeason);
+  const fixturesRead = getLeagueFixtures(db, competitionId, seasonYear);
+  const xiRead = supportsCompetitionXI(competitionId, seasonYear)
+    ? fixturesRead.then((fixtures) =>
+        getCupXIOverview(db, competitionId, seasonYear, fixtures, locale),
+      )
+    : undefined;
   const [
     rounds,
     fixtures,
@@ -68,15 +77,17 @@ async function getCachedCupData(
     competitionTeams,
     statsMeta,
     standings,
+    xi,
   ] = await Promise.all([
     getLeagueRounds(db, competitionId, seasonYear),
-    getLeagueFixtures(db, competitionId, seasonYear),
+    fixturesRead,
     getResolvedTopScorers(db, competitionId, seasonYear, locale, 200),
     getResolvedTopAssists(db, competitionId, seasonYear, locale, 200),
     getCompetitionCleanSheets(db, competitionId, seasonYear, locale),
     getCompetitionTeams(db, competitionId, seasonYear),
     getLeagueStatsMeta(db, competitionId, seasonYear),
     withStandings ? getStandings(db, competitionId, seasonYear) : Promise.resolve([]),
+    xiRead,
   ]);
   return {
     rounds,
@@ -87,6 +98,7 @@ async function getCachedCupData(
     competitionTeams,
     statsMeta,
     standings,
+    xi,
   };
 }
 
@@ -157,7 +169,8 @@ export async function renderDomesticCupPage(
   const todayKey = toSiteDateKey(new Date(snapshotTime));
   const { seasonYear, seasons: availableSeasons, currentSeasonYear } = season;
 
-  const competitionName = competitionDisplayName(
+  const competitionName = competitionHubDisplayName(
+    competition.id,
     competition.name,
     locale,
     tMenu.has(entry.labelKey) ? tMenu(entry.labelKey) : null,
@@ -214,7 +227,12 @@ export async function renderDomesticCupPage(
     competitionTeams,
     statsMeta,
     standings,
+    xi,
   } = cupData;
+  const groupStandings =
+    standings.length > 0
+      ? standings
+      : verifiedFifaU20GroupStandings(competition.id, seasonYear, fixtures);
 
   const statsThroughLabel = statsMeta.throughAt
     ? new Intl.DateTimeFormat(INTL_LOCALE[locale], {
@@ -336,9 +354,10 @@ export async function renderDomesticCupPage(
             )}
             statsPlayerCount={statsMeta.playerCount}
             statsThroughLabel={statsThroughLabel}
+            xi={xi}
             initialRoundSlug={initialRoundSlug ?? null}
             leaguePhase={phaseFormat ? { standings, zones: phaseFormat.zones } : null}
-            groupStage={groupMode ? { standings, format: editionFormat } : null}
+            groupStage={groupMode ? { standings: groupStandings, format: editionFormat } : null}
             legacyStageTabs={options.legacyGroupStage}
           />
         </div>

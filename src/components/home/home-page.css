@@ -678,9 +678,9 @@
 
 .mc :is(.ds-home, .pl-home-cards) .sooncard-home .upcoming-context {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) fit-content(48%);
+  grid-template-columns: minmax(0, 1fr) max-content;
   align-items: baseline;
-  column-gap: 10px;
+  column-gap: clamp(5px, 0.7vw, 10px);
 }
 
 .mc :is(.ds-home .soon, .pl-page.pl-home-cards .pl-coming) .sooncard.sooncard-home :is(.cardkind, .cardtop) {
@@ -700,10 +700,11 @@
 .mc :is(.ds-home .soon, .pl-page.pl-home-cards .pl-coming) .sooncard.sooncard-home .cardtop {
   grid-column: 2;
   text-align: end;
+  white-space: nowrap;
 }
 
 .mc :is(.ds-home, .pl-home-cards) .sooncard-home .upcoming-match {
-  grid-template-columns: minmax(0, 1fr) fit-content(40%);
+  grid-template-columns: minmax(0, 1fr) fit-content(35%);
   align-items: center;
   column-gap: 10px;
 }

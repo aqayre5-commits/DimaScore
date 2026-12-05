@@ -4,7 +4,6 @@ import type { PlayerSeasonStat } from '@/lib/db/queries/player';
 import type { Locale } from '@/lib/i18n/config';
 import { teamHref } from '@/lib/team/hub-paths';
 import {
-  orderedPlayerStats,
   playerStatEdition,
   playerStatCompetition,
   playerStatKey,
@@ -21,10 +20,43 @@ export function PlayerCareerTable({ stats, locale }: PlayerCareerTableProps) {
 
   if (stats.length === 0) return <p className="player-empty">{t('noSeasonData')}</p>;
 
-  const rows = orderedPlayerStats(stats);
+  return (
+    <>
+      {[
+        { title: t('clubCareer'), national: false },
+        { title: t('internationalCareer'), national: true },
+      ].map(({ title, national }) => {
+        const rows = stats.filter((stat) => stat.teamIsNational === national);
+        return (
+          <section key={title} className="player-section">
+            <h2>{title}</h2>
+            {rows.length > 0 ? (
+              <CareerTable rows={rows} locale={locale} title={title} />
+            ) : (
+              <p className="player-empty">{t('noSeasonData')}</p>
+            )}
+          </section>
+        );
+      })}
+    </>
+  );
+}
+
+function CareerTable({
+  rows,
+  locale,
+  title,
+}: {
+  rows: PlayerSeasonStat[];
+  locale: Locale;
+  title: string;
+}) {
+  const t = useTranslations('playerPage');
+
   return (
     <div className="player-data-card player-table-scroll">
       <table className="player-career-table">
+        <caption className="sr-only">{title}</caption>
         <thead>
           <tr>
             <th scope="col">{t('season')}</th>
@@ -52,14 +84,14 @@ export function PlayerCareerTable({ stats, locale }: PlayerCareerTableProps) {
                         isNational: record.teamIsNational,
                       })}
                     >
-                      <bdi>{team ?? '—'}</bdi>
+                      <bdi>{team || '—'}</bdi>
                     </IntentLink>
                   ) : (
-                    <bdi>{team ?? '—'}</bdi>
+                    <bdi>{team || '—'}</bdi>
                   )}
                 </td>
                 <td>
-                  <bdi>{playerStatCompetition(record, locale) ?? '—'}</bdi>
+                  <bdi>{playerStatCompetition(record, locale) || '—'}</bdi>
                 </td>
                 <td>
                   <bdi>{record.metrics.appearances ?? '—'}</bdi>

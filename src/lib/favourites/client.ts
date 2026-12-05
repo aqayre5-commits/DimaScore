@@ -10,6 +10,7 @@ import {
   STORAGE_KEY,
   addComp,
   addMatch,
+  addPlayer,
   addTeam,
   indexOf,
   move,
@@ -18,8 +19,10 @@ import {
   restore,
   setCollapsed,
   serialise,
+  type AddResult,
   type FavKind,
   type Favourites,
+  type PlayerSnapshot,
   type TeamSnapshot,
 } from './store';
 
@@ -72,7 +75,7 @@ export interface FavEvent {
   kind: FavKind;
   id: number;
   action: 'added' | 'removed' | 'full';
-  /** Team name snapshot, when known (competition names are resolved by the toast). */
+  /** Team or player name snapshot, when known. */
   name?: string;
   /** Position the removed entry had, for Undo. */
   index?: number;
@@ -91,20 +94,22 @@ function emit(e: Omit<FavEvent, 'seq'>) {
   eventListeners.forEach((l) => l(ev));
 }
 
+type FavouriteSnapshot = TeamSnapshot & PlayerSnapshot;
+
+const addByKind: Record<
+  FavKind,
+  (state: Favourites, id: number, now: number, snap?: FavouriteSnapshot) => AddResult
+> = { comps: addComp, teams: addTeam, matches: addMatch, players: addPlayer };
+
 export function addFav(
   kind: FavKind,
   id: number,
-  snap?: TeamSnapshot,
+  snap?: FavouriteSnapshot,
   opts?: { silent?: boolean },
 ) {
   const cur = getSnapshot();
   const now = Date.now();
-  const res =
-    kind === 'comps'
-      ? addComp(cur, id, now)
-      : kind === 'teams'
-        ? addTeam(cur, id, now, snap)
-        : addMatch(cur, id, now);
+  const res = addByKind[kind](cur, id, now, snap);
   if (!res.ok) {
     emit({ kind, id, action: 'full' });
     return false;
@@ -120,13 +125,13 @@ export function removeFav(kind: FavKind, id: number) {
   const cur = getSnapshot();
   const index = indexOf(cur, kind, id);
   if (index < 0) return;
-  const name = kind === 'teams' ? cur.teams.find((t) => t.id === id)?.n : undefined;
+  const name = kind === 'teams' || kind === 'players' ? cur[kind][index].n : undefined;
   removedEntries.set(`${kind}:${id}`, cur[kind][index]);
   commit(remove(cur, kind, id));
   emit({ kind, id, action: 'removed', name, index });
 }
 
-export function toggleFav(kind: FavKind, id: number, snap?: TeamSnapshot) {
+export function toggleFav(kind: FavKind, id: number, snap?: FavouriteSnapshot) {
   if (indexOf(getSnapshot(), kind, id) >= 0) removeFav(kind, id);
   else addFav(kind, id, snap);
 }

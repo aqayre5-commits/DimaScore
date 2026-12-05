@@ -3,7 +3,11 @@ import { getPathMatch } from 'next/dist/shared/lib/router/utils/path-match';
 import { COMPETITION_TAB_REDIRECT, isSeasonSegment } from '@/lib/seo/competition-tab-redirects';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { competitionDisplayName, competitionHeading } from '@/lib/competitions/display-name';
+import {
+  competitionDisplayName,
+  competitionHeading,
+  competitionHubDisplayName,
+} from '@/lib/competitions/display-name';
 import { buildLeagueMeta } from '@/lib/seo/hub-metadata';
 import ar from '@/lib/i18n/messages/ar.json';
 import en from '@/lib/i18n/messages/en.json';
@@ -58,6 +62,18 @@ describe('accidental competition tab URLs (R6)', () => {
 });
 
 describe('competition display name', () => {
+  it('distinguishes ambiguous competition names on their hubs', () => {
+    expect(
+      competitionHubDisplayName(233, { en: 'Premier League' }, 'en', 'Egyptian Premier League'),
+    ).toBe('Egyptian Premier League');
+    expect(competitionHubDisplayName(39, { en: 'Premier League' }, 'en', 'Premier League')).toBe(
+      'Premier League',
+    );
+    expect(competitionHubDisplayName(822, { fr: 'Cup' }, 'fr', 'Coupe du Trône')).toBe(
+      'Coupe du Trône',
+    );
+  });
+
   it('prefers a stored name for the locale, then the menu label, then English', () => {
     expect(competitionDisplayName({ en: 'Premier League', ar: 'البريميرليغ' }, 'ar', 'x')).toBe(
       'البريميرليغ',

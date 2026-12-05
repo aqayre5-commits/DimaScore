@@ -6,14 +6,21 @@ import type { Locale } from '@/lib/i18n/config';
 import { getLocalizedCountryName } from '@/lib/constants/country-names-i18n';
 import { computeAge, isUnderage } from '@/lib/utils/age';
 import { INTL_LOCALE } from '@/lib/utils/date';
+import type { verifiedPlayerProfile } from '@/lib/player/profile-facts';
 
 interface PlayerInfoCardProps {
   player: PlayerDetail;
   locale: Locale;
   lastRatings: number[];
+  preferredFoot: ReturnType<typeof verifiedPlayerProfile>['preferredFoot'];
 }
 
-export function PlayerInfoCard({ player, locale, lastRatings }: PlayerInfoCardProps) {
+export function PlayerInfoCard({
+  player,
+  locale,
+  lastRatings,
+  preferredFoot,
+}: PlayerInfoCardProps) {
   const t = useTranslations('playerPage');
   const tMatch = useTranslations('matchDetail');
   const age = computeAge(player.birthDate);
@@ -54,6 +61,8 @@ export function PlayerInfoCard({ player, locale, lastRatings }: PlayerInfoCardPr
       value: player.weight.includes('kg') ? player.weight : `${player.weight} kg`,
     });
   }
+
+  if (preferredFoot) rows.push({ label: t('preferredFoot'), value: t(preferredFoot) });
 
   const ratings = lastRatings.filter((rating) => Number.isFinite(rating) && rating > 0);
   const average = ratings.length

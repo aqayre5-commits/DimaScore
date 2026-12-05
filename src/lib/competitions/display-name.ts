@@ -20,6 +20,21 @@ export function competitionDisplayName(
   return storedName?.en?.trim() || fallback;
 }
 
+// Keep these hub names distinct from other competitions with the same provider name.
+const PREFER_CATALOG_NAME = new Set([142, 186, 201, 202, 233, 301, 307]);
+
+export function competitionHubDisplayName(
+  competitionId: number,
+  storedName: Partial<Record<string, string>> | null | undefined,
+  locale: Locale,
+  menuLabel?: string | null,
+  fallback = '',
+): string {
+  if (competitionId === 822 && locale !== 'ar') return 'Coupe du Trône';
+  if (PREFER_CATALOG_NAME.has(competitionId) && menuLabel?.trim()) return menuLabel.trim();
+  return competitionDisplayName(storedName, locale, menuLabel, fallback);
+}
+
 /** H1 / CollectionPage name for a league hub: "Premier League 2026/27". */
 export function competitionHeading(displayName: string, seasonLabel: string): string {
   return seasonLabel ? `${displayName} ${seasonLabel}` : displayName;

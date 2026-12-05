@@ -6,25 +6,27 @@ import { useFormatter, useTranslations } from 'next-intl';
 import { PitchField, PitchGraphics, PitchShirt } from '@/components/match/centre/PitchGraphics';
 import { IntentLink } from '@/components/shared/IntentLink';
 import { TeamMark } from '@/components/shared/TeamMark';
-import { PREMIER_LEAGUE_ID } from '@/lib/competitions/premier-league-featured';
+import type { CupXIRoundKey } from '@/lib/competitions/competition-xi-rounds';
 import type { FixtureWithTeams } from '@/lib/db/queries';
 import type {
-  LeagueXIPeriods,
+  CupXIOverview,
+  LeagueXIOverview,
   MatchweekRatedPlayer,
-  PremierLeagueMatchweek,
   PremierLeagueXIView,
 } from '@/lib/db/queries/premier-league-matchweek';
 import type { Locale } from '@/lib/i18n/config';
+import { localizeRound } from '@/lib/i18n/feed-labels';
 import { teamLabel } from '@/lib/i18n/localized-names';
 import { kitCssVars } from '@/lib/match/kit-colours';
 import { shortName, slotPosition } from '@/lib/match/match-centre';
 import { PeriodSelect } from './CompetitionBits';
+import '../premier-league-matchweek.css';
 
 const POSITIONS = { G: 'goalkeeper', D: 'defender', M: 'midfielder', F: 'forward' } as const;
 const DEFAULT_FORMATION = '4-3-3';
 const SEASON_ROWS = [1, 4, 3, 3];
 const RATING_FORMAT = { minimumFractionDigits: 1, maximumFractionDigits: 1 };
-type XIPeriod = number | 'season';
+type XIPeriod = number | 'season' | CupXIRoundKey;
 
 function FixtureResult({ fixture, locale }: { fixture: FixtureWithTeams; locale: Locale }) {
   const format = useFormatter();
@@ -52,34 +54,55 @@ function FixtureResult({ fixture, locale }: { fixture: FixtureWithTeams; locale:
   );
 }
 
-export function PremierLeagueXI({
-  week,
-  competitionId = PREMIER_LEAGUE_ID,
+export function CompetitionXI({
+  league,
+  cup,
+  isCup = false,
+  competitionId,
   fixtures,
   locale,
   seasonYear,
-  periods,
 }: {
-  week: PremierLeagueMatchweek;
-  competitionId?: number;
+  league?: LeagueXIOverview | null;
+  cup?: CupXIOverview | null;
+  isCup?: boolean;
+  competitionId: number;
   fixtures: FixtureWithTeams[];
   locale: Locale;
   seasonYear: number;
-  periods: LeagueXIPeriods;
 }) {
   const t = useTranslations('premierLeagueMatchweek');
   const tMatch = useTranslations('matchDetail');
   const titleId = useId();
   const selectionId = useId();
-  const [period, setPeriod] = useState<XIPeriod>(week.roundNumber);
-  const isDefault = period === week.roundNumber;
+  const initialPeriod = league?.week.roundNumber ?? cup?.selected ?? null;
+  const [period, setPeriod] = useState<XIPeriod | null>(initialPeriod);
+  const isDefault = period === initialPeriod;
   const fullSeason = period === 'season';
-  const matchweeks = [...new Set([week.roundNumber, ...periods.matchweeks])].sort((a, b) => b - a);
+  const options: { value: XIPeriod; label: string; accessibleLabel?: string }[] = [];
+  if (league?.periods.seasonComplete) options.push({ value: 'season', label: t('fullSeason') });
+  for (const round of league?.periods.matchweeks ?? []) {
+    options.push({
+      value: round,
+      label: t('shortMatchweekOption', { round }),
+      accessibleLabel: t('matchweekOption', { round }),
+    });
+  }
+  for (const round of cup?.rounds ?? []) {
+    options.push({
+      value: round.key,
+      label:
+        round.matchday == null
+          ? localizeRound(round.label, locale)
+          : t('matchdayOption', { round: round.matchday }),
+    });
+  }
+  const label = options.find((option) => option.value === period)?.label ?? '';
   const query = useQuery({
-    queryKey: ['league-xi', competitionId, seasonYear, locale, period],
-    enabled: !isDefault,
+    queryKey: ['competition-xi', competitionId, seasonYear, locale, period],
+    enabled: period != null && !isDefault,
     retry: false,
-    queryFn: async ({ signal }): Promise<PremierLeagueXIView> => {
+    queryFn: async ({ signal }): Promise<PremierLeagueXIView | null> => {
       const params = new URLSearchParams({
         competition: String(competitionId),
         season: String(seasonYear),
@@ -87,29 +110,26 @@ export function PremierLeagueXI({
         locale,
       });
       const response = await fetch(`/api/v1/league/xi?${params}`, { signal });
+      if (isCup && response.status === 404) return null;
       if (!response.ok) throw new Error('Unable to load league XI');
       return response.json();
     },
   });
-  const view = isDefault ? week : query.data;
+  const view = isDefault ? (league?.week ?? cup?.view) : query.data;
   const formation =
     !fullSeason && view?.eleven ? (view.eleven.formation ?? DEFAULT_FORMATION) : null;
-  const label = fullSeason ? t('fullSeason') : t('shortMatchweekOption', { round: period });
-
   function selectPeriod(value: string) {
-    if (value === 'season' && periods.seasonComplete) {
-      setPeriod('season');
-    } else {
-      const round = Number(value);
-      if (matchweeks.includes(round)) setPeriod(round);
-    }
+    const option = options.find((option) => String(option.value) === value);
+    if (option) setPeriod(option.value);
   }
 
   return (
     <section className="pl-matchweek-xi" aria-labelledby={titleId} data-xi-period={period}>
       <div className="pl-head pl-matchweek-xi-head">
         <div className="pl-matchweek-xi-title">
-          <h2 id={titleId}>{t(fullSeason ? 'seasonXI' : 'teamOfTheWeek')}</h2>
+          <h2 id={titleId}>
+            {t(fullSeason ? 'seasonXI' : isCup ? 'teamOfTheRound' : 'teamOfTheWeek')}
+          </h2>
           <div className="pl-matchweek-formation" aria-live="polite">
             {formation && (
               <>
@@ -119,24 +139,32 @@ export function PremierLeagueXI({
             )}
           </div>
         </div>
-        <span id={selectionId} className="sr-only">
-          {t('selectXIPeriod')}
-        </span>
-        <PeriodSelect
-          value={String(period)}
-          onChange={selectPeriod}
-          labelledBy={selectionId}
-          display={label}
-        >
-          {periods.seasonComplete && <option value="season">{t('fullSeason')}</option>}
-          {matchweeks.map((round) => (
-            <option key={round} value={round} aria-label={t('matchweekOption', { round })}>
-              {t('shortMatchweekOption', { round })}
-            </option>
-          ))}
-        </PeriodSelect>
+        {options.length > 0 && (
+          <>
+            <span id={selectionId} className="sr-only">
+              {t('selectXIPeriod')}
+            </span>
+            <PeriodSelect
+              value={String(period)}
+              onChange={selectPeriod}
+              labelledBy={selectionId}
+              display={label}
+            >
+              {options.map((option) => (
+                <option key={option.value} value={option.value} aria-label={option.accessibleLabel}>
+                  {option.label}
+                </option>
+              ))}
+            </PeriodSelect>
+          </>
+        )}
       </div>
-      {view ? (
+      {isCup && view?.eleven && view.ratedMatches < view.totalMatches && (
+        <p className="pl-matchweek-xi-status pl-matchweek-formation">
+          {t('roundRatingsCoverage', { rated: view.ratedMatches, total: view.totalMatches })}
+        </p>
+      )}
+      {view && period != null ? (
         <PremierLeagueXIPitch
           key={period}
           view={view}
@@ -144,17 +172,27 @@ export function PremierLeagueXI({
           fixtures={fixtures}
           locale={locale}
         />
-      ) : (
+      ) : !isDefault && query.isPending ? (
         <PitchGraphics>
           <div className="lu-pitch pl-matchweek-pitch pl-matchweek-pitch-placeholder">
-            <div aria-busy={!query.isError}>
+            <div aria-busy="true">
               <PitchField />
             </div>
             <p role="status" className="pl-matchweek-pitch-message">
-              {t(query.isError ? 'xiLoadError' : 'xiLoading')}
+              {t('xiLoading')}
             </p>
           </div>
         </PitchGraphics>
+      ) : (
+        <p role="status" className="pl-empty pl-matchweek-xi-status">
+          {t(
+            query.isError
+              ? 'xiLoadError'
+              : period == null
+                ? 'editionRatingsUnavailable'
+                : 'roundXIUnavailable',
+          )}
+        </p>
       )}
     </section>
   );

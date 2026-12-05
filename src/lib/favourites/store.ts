@@ -5,24 +5,24 @@
  *
  * Storage key `dimascore:follows` is the one the site already uses. v1 was
  * `{ teams: number[], comps: number[], matches: number[] }`; v2 is
- * `{ v: 2, comps: [{id,t}], teams: [{id,t,n?,h?,l?}], matches: [{id,t}] }`. The array order of
- * `comps` and `teams` IS the user's order (reordering moves entries inside the array).
+ * `{ v: 2, comps: [{id,t}], teams: [{id,t,n?,h?,l?}], matches: [{id,t}], players?: [{id,t,n?,slug?}] }`.
+ * A missing players list in an existing v2 value means no followed players.
  */
 
 export const STORAGE_KEY = 'dimascore:follows';
 export const SCHEMA_VERSION = 2;
 
-/** Limits: competitions and teams are refused past the cap; matches prune the oldest first. */
-export const LIMITS = { comps: 50, teams: 100, matches: 200 } as const;
+/** Matches prune the oldest first. The other lists refuse additions past their cap. */
+export const LIMITS = { comps: 50, teams: 100, matches: 200, players: 100 } as const;
 
-export interface FavComp {
+interface TimedFavourite {
   id: number;
   /** Time added (ms since epoch). 0 = migrated from the earlier shape. */
   t: number;
 }
-export interface FavTeam {
-  id: number;
-  t: number;
+export type FavComp = TimedFavourite;
+
+export interface FavTeam extends TimedFavourite {
   /** Name snapshot, taken when the team was starred (so the rail needs no lookup). */
   n?: string;
   /** Team page path snapshot, e.g. /en/club/renaissance-berkane-962. */
@@ -30,9 +30,11 @@ export interface FavTeam {
   /** Crest URL snapshot. */
   l?: string;
 }
-export interface FavMatch {
-  id: number;
-  t: number;
+export type FavMatch = TimedFavourite;
+
+export interface FavPlayer extends TimedFavourite {
+  n?: string;
+  slug?: string;
 }
 
 export interface Favourites {
@@ -40,6 +42,7 @@ export interface Favourites {
   comps: FavComp[];
   teams: FavTeam[];
   matches: FavMatch[];
+  players: FavPlayer[];
   /**
    * Rail groups the visitor collapsed (ids such as "cups"). Kept in this same stored value so the
    * site's local storage still holds just the theme and this one key.
@@ -47,13 +50,14 @@ export interface Favourites {
   collapsed: string[];
 }
 
-export type FavKind = 'comps' | 'teams' | 'matches';
+export type FavKind = 'comps' | 'teams' | 'matches' | 'players';
 
 export const EMPTY: Favourites = {
   v: SCHEMA_VERSION,
   comps: [],
   teams: [],
   matches: [],
+  players: [],
   collapsed: [],
 };
 
@@ -80,12 +84,20 @@ export function migrate(raw: unknown): Favourites {
   let comps: FavComp[];
   let teams: FavTeam[];
   let matches: FavMatch[];
+  let players: FavPlayer[] = [];
   if (o.v === SCHEMA_VERSION) {
     const entry = (x: unknown): Record<string, unknown> | null =>
       x && typeof x === 'object' ? (x as Record<string, unknown>) : null;
-    comps = list(o.comps).flatMap((x) => {
+    const timed = (value: unknown): TimedFavourite[] =>
+      list(value).flatMap((x) => {
+        const e = entry(x);
+        return e && isId(e.id) ? [{ id: e.id, t: time(e.t) }] : [];
+      });
+    comps = timed(o.comps);
+    players = list(o.players).flatMap((x) => {
       const e = entry(x);
-      return e && isId(e.id) ? [{ id: e.id, t: time(e.t) }] : [];
+      if (!e || !isId(e.id)) return [];
+      return [{ id: e.id, t: time(e.t), ...playerSnapshot(e) }];
     });
     teams = list(o.teams).flatMap((x) => {
       const e = entry(x);
@@ -99,10 +111,7 @@ export function migrate(raw: unknown): Favourites {
       if (l) team.l = l;
       return [team];
     });
-    matches = list(o.matches).flatMap((x) => {
-      const e = entry(x);
-      return e && isId(e.id) ? [{ id: e.id, t: time(e.t) }] : [];
-    });
+    matches = timed(o.matches);
   } else {
     comps = list(o.comps)
       .filter(isId)
@@ -119,6 +128,7 @@ export function migrate(raw: unknown): Favourites {
     comps: dedupe(comps).slice(0, LIMITS.comps),
     teams: dedupe(teams).slice(0, LIMITS.teams),
     matches: pruneMatches(dedupe(matches)),
+    players: dedupe(players).slice(0, LIMITS.players),
     collapsed: Array.isArray(o.collapsed)
       ? [
           ...new Set(
@@ -204,6 +214,28 @@ export function addMatch(f: Favourites, id: number, now: number): AddResult {
   return { state: { ...f, matches: pruneMatches([...f.matches, { id, t: now }]) }, ok: true };
 }
 
+export type PlayerSnapshot = Pick<FavPlayer, 'n' | 'slug'>;
+
+function playerSnapshot(input: { n?: unknown; slug?: unknown }): PlayerSnapshot {
+  const n = str(input.n, 80);
+  const slug = str(input.slug, 150);
+  return { ...(n && { n }), ...(slug && /^[\p{L}\p{M}\p{N}-]+$/u.test(slug) && { slug }) };
+}
+
+export function addPlayer(
+  f: Favourites,
+  id: number,
+  now: number,
+  snap?: PlayerSnapshot,
+): AddResult {
+  if (has(f, 'players', id)) return { state: f, ok: true };
+  if (f.players.length >= LIMITS.players) return { state: f, ok: false };
+  return {
+    state: { ...f, players: [...f.players, { id, t: now, ...playerSnapshot(snap ?? {}) }] },
+    ok: true,
+  };
+}
+
 export function remove(f: Favourites, kind: FavKind, id: number): Favourites {
   if (!has(f, kind, id)) return f;
   return { ...f, [kind]: (f[kind] as { id: number }[]).filter((x) => x.id !== id) } as Favourites;
@@ -230,7 +262,7 @@ export function move(
 }
 
 /** Re-inserts an entry at a given index (used by Undo of a removal). */
-export function restore<K extends 'comps' | 'teams'>(
+export function restore<K extends 'comps' | 'teams' | 'players'>(
   f: Favourites,
   kind: K,
   entry: Favourites[K][number],

@@ -11,12 +11,14 @@ import {
 import { TEAM_IDS } from '@/lib/constants/canonical-ids';
 import { getCupContent, getCupContentForSeason } from '@/lib/constants/cup-content';
 import { CompetitionIdentity } from '@/components/league/template/CompetitionBits';
+import { CompetitionXI } from '@/components/league/template/PremierLeagueMatchweek';
 import { mcFont } from '@/components/match/centre/font';
 import { DARK_LOGOS } from '@/lib/competitions/artwork';
 import { resolveCompetitionHeaderLogo } from '@/lib/constants/competition-logos';
 import { getLocalizedCountryName } from '@/lib/constants/country-names-i18n';
 import { formatDateRange } from '@/lib/utils/date-range';
 import { countryFlagSrc } from '@/lib/logos/flag-src';
+import { supportsCompetitionXI } from '@/lib/competitions/competition-xi-rounds';
 import '@/components/match/centre/match-centre.css';
 import '@/components/league/competition-page.css';
 import { CenterTabs } from '@/components/tournament/CenterTabs';
@@ -48,6 +50,7 @@ import {
   type StandingRow,
 } from '@/lib/db/queries';
 import { getLeagueFixtures, getAvailableSeasons } from '@/lib/db/queries/league';
+import { getCupXIOverview } from '@/lib/db/queries/premier-league-matchweek';
 import { LIVE_CODES_ARRAY } from '@/lib/match-status';
 import { formatMatchDate } from '@/lib/utils/date';
 import { teamLabel } from '@/lib/i18n/localized-names';
@@ -86,20 +89,26 @@ function deriveGroupsFromStandings(standings: StandingRow[]): GroupDefinition[] 
   }));
 }
 
-async function getCachedCupData(competitionId: number, seasonYear: number) {
+async function getCachedCupData(competitionId: number, seasonYear: number, locale: Locale) {
   'use cache';
   cacheLife('minutes');
-  const [standings, knockoutFixtures, allCupFixtures, availableSeasons] = await Promise.all([
+  const fixtures = getLeagueFixtures(db, competitionId, seasonYear);
+  const xiRead = supportsCompetitionXI(competitionId, seasonYear)
+    ? fixtures.then((matches) => getCupXIOverview(db, competitionId, seasonYear, matches, locale))
+    : undefined;
+  const [standings, knockoutFixtures, allCupFixtures, availableSeasons, xi] = await Promise.all([
     getStandings(db, competitionId, seasonYear),
     getKnockoutFixtures(db, competitionId, seasonYear),
-    getLeagueFixtures(db, competitionId, seasonYear),
+    fixtures,
     getAvailableSeasons(db, competitionId),
+    xiRead,
   ]);
   return {
     standings,
     knockoutFixtures,
     allCupFixtures,
     availableSeasons,
+    xi,
   };
 }
 
@@ -285,10 +294,8 @@ export async function renderCupPage(
     getCupContentForSeason(competitionId, seasonYear) ??
     (requestedYear ? undefined : getCupContent(competitionId));
 
-  const { standings, knockoutFixtures, allCupFixtures, availableSeasons } = await getCachedCupData(
-    competitionId,
-    seasonYear,
-  );
+  const { standings, knockoutFixtures, allCupFixtures, availableSeasons, xi } =
+    await getCachedCupData(competitionId, seasonYear, locale);
 
   // AFCON (6) has fragmentary early editions (2021/2019/2015) — hide them from the edition selector,
   // keeping only the current edition and seasons with a full tournament's worth of fixtures (a
@@ -367,18 +374,32 @@ export async function renderCupPage(
       hash: hashes.overview,
       labelKey: 'overview',
       icon: 'home',
-      content: allCupFixtures.length ? (
-        <OverviewTab
-          fixtures={allCupFixtures}
-          standings={standings}
-          metadata={metadataWithGroups}
-          locale={locale}
-          facts={facts}
-          historicalTeamNames={historicalTeamNames}
-          standingsHash={hashes.standings}
-        />
-      ) : (
-        <p className="pl-empty">{tTournament('noMatches')}</p>
+      content: (
+        <>
+          {allCupFixtures.length > 0 ? (
+            <OverviewTab
+              fixtures={allCupFixtures}
+              standings={standings}
+              metadata={metadataWithGroups}
+              locale={locale}
+              facts={facts}
+              historicalTeamNames={historicalTeamNames}
+              standingsHash={hashes.standings}
+            />
+          ) : (
+            <p className="pl-empty">{tTournament('noMatches')}</p>
+          )}
+          {xi !== undefined && (
+            <CompetitionXI
+              cup={xi}
+              isCup
+              competitionId={competitionId}
+              seasonYear={seasonYear}
+              fixtures={allCupFixtures}
+              locale={locale}
+            />
+          )}
+        </>
       ),
     },
     {

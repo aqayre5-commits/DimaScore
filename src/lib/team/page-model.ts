@@ -3,7 +3,7 @@
  * squad positions and the per-competition player tallies built from match sheets.
  */
 import type { TeamLineupPlayer, TeamMatchEvent } from '@/lib/db/queries/team-page';
-import { isFinished } from '@/lib/match-status';
+import { isFinished, isLive, isScoredResult, presentMatchStatus } from '@/lib/match-status';
 
 export type SquadPosition = 'GK' | 'DF' | 'MF' | 'FW';
 export const SQUAD_POSITIONS: readonly SquadPosition[] = ['GK', 'DF', 'MF', 'FW'];
@@ -48,6 +48,58 @@ export function teamFixtureScope<
   const finished = window.filter((f) => isFinished(f.statusCode, new Date(f.kickoffAt)));
   const tallyScope = finished.filter((f) => national || f.seasonYear === season);
   return { season, fixtures: window, finished, tallyScope };
+}
+
+type TeamMatch = {
+  id: number;
+  homeTeamId: number | null;
+  awayTeamId: number | null;
+  kickoffAt: Date | string;
+  statusCode: string;
+  homeScore: number | null;
+  awayScore: number | null;
+};
+
+export function teamMatchView<T extends TeamMatch>(
+  fixtures: readonly T[],
+  teamId: number,
+  now: number,
+) {
+  const live: T[] = [];
+  const upcoming: T[] = [];
+  const results: T[] = [];
+  const other: T[] = [];
+  const matches = fixtures
+    .filter((fixture) => fixture.homeTeamId === teamId || fixture.awayTeamId === teamId)
+    .map((fixture) => ({ fixture, kickoff: new Date(fixture.kickoffAt).getTime() }))
+    .filter(({ kickoff }) => Number.isFinite(kickoff))
+    .sort((a, b) => a.kickoff - b.kickoff || a.fixture.id - b.fixture.id);
+
+  for (const { fixture, kickoff } of matches) {
+    const code = fixture.statusCode.trim().toUpperCase();
+    if (isLive(code)) {
+      live.push(fixture);
+    } else if (
+      code === 'NS' &&
+      kickoff > now &&
+      fixture.homeTeamId != null &&
+      fixture.awayTeamId != null
+    ) {
+      upcoming.push(fixture);
+    } else if (
+      kickoff <= now &&
+      isScoredResult(presentMatchStatus(code, { home: fixture.homeScore, away: fixture.awayScore }))
+    ) {
+      results.push(fixture);
+    } else {
+      other.push(fixture);
+    }
+  }
+
+  results.reverse();
+  const featured = live[0] ?? results[0] ?? upcoming[0];
+  const recent = results.filter((fixture) => fixture.id !== featured?.id).slice(0, 4);
+  return { featured, recent, live, upcoming, results, other };
 }
 
 /** Use the requested translation, falling back to any nonempty provider name. */
