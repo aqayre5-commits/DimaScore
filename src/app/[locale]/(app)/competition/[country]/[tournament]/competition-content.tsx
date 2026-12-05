@@ -16,7 +16,7 @@ import { renderGenericCupPage } from './render-generic-cup-page';
 import { renderDomesticCupPage } from './render-domestic-cup-page';
 import { getCompetitionFormat } from '@/lib/competitions/formats';
 import { GROUP_STAGE_TEMPLATE_IDS } from '@/lib/competitions/group-stage';
-import { resolveCompetitionHeaderLogo } from '@/lib/constants/competition-logos';
+import { AFCON_2027_LOGO, resolveCompetitionHeaderLogo } from '@/lib/constants/competition-logos';
 import { DARK_LOGOS } from '@/lib/competitions/artwork';
 import { CompetitionUnavailable } from './CompetitionUnavailable';
 
@@ -196,15 +196,16 @@ async function ComingSoon({
     getTranslations({ locale, namespace: 'megaMenu' }),
   ]);
   const competitionId = entry?.competitionId;
+  const logoSrc = resolveCompetitionHeaderLogo(competitionId, null);
   return (
     <CompetitionUnavailable
       locale={locale}
       basePath={basePath}
       competitionId={competitionId}
-      logoSrc={
-        competitionId == null ? null : resolveCompetitionHeaderLogo(competitionId, null, null)
+      logoSrc={logoSrc}
+      invertLogo={
+        competitionId != null && DARK_LOGOS.has(competitionId) && logoSrc !== AFCON_2027_LOGO
       }
-      invertLogo={competitionId != null && DARK_LOGOS.has(competitionId)}
       name={entry && tMenu.has(entry.labelKey) ? tMenu(entry.labelKey) : name.replace(/-/g, ' ')}
       message={tPlaceholder('competitionComingSoon')}
     />

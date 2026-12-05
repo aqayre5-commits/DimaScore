@@ -186,6 +186,7 @@ function mapToRightRailFixture(
     compSlug: string;
     compCountryCode: string | null;
     compLogoUrl: string | null;
+    seasonYear?: number | null;
     venueName?: string | null;
     venueCity?: string | null;
     groupLabel?: string | null;
@@ -212,7 +213,7 @@ function mapToRightRailFixture(
       name: r.compName,
       slug: r.compSlug,
       countryCode: r.compCountryCode,
-      logoUrl: resolveCompetitionLogo(r.compId, r.compLogoUrl),
+      logoUrl: resolveCompetitionLogo(r.compId, r.compLogoUrl, undefined, r.seasonYear),
     },
     venueName: r.venueName ?? null,
     venueCity: r.venueCity ?? null,
@@ -506,7 +507,12 @@ export async function getLiveGroupStandings(
         seasonYear: Number(r.season_year),
         competitionName: r.comp_name,
         competitionSlug: r.comp_slug,
-        competitionLogoUrl: resolveCompetitionLogo(Number(r.competition_id), r.comp_logo_url),
+        competitionLogoUrl: resolveCompetitionLogo(
+          Number(r.competition_id),
+          r.comp_logo_url,
+          undefined,
+          Number(r.season_year),
+        ),
         groupLabel,
         rows: [],
         fixtures: [],

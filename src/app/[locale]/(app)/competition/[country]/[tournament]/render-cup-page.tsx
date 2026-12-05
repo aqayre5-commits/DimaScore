@@ -465,7 +465,7 @@ export async function renderCupPage(
             <CompetitionIdentity
               competitionId={competitionId}
               name={pageTitle}
-              logoSrc={resolveCompetitionHeaderLogo(competitionId, null, null)}
+              logoSrc={resolveCompetitionHeaderLogo(competitionId, null, null, seasonYear)}
               invertLogo={DARK_LOGOS.has(competitionId)}
               countryName={hosts || null}
               countryFlag={

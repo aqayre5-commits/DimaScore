@@ -167,7 +167,12 @@ export const getMatchDetail = cache(async function getMatchDetail(
       slug: row.compSlug,
       name: row.compName,
       countryCode: row.compCountryCode,
-      logoUrl: resolveCompetitionLogo(row.competitionId, row.compLogoUrl, row.compLogoStatus),
+      logoUrl: resolveCompetitionLogo(
+        row.competitionId,
+        row.compLogoUrl,
+        row.compLogoStatus,
+        row.seasonYear,
+      ),
       logoStatus: row.compLogoStatus ?? null,
     },
     venue,

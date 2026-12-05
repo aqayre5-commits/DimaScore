@@ -24,6 +24,26 @@ describe('competition logo resolvers', () => {
     });
   });
 
+  it.each([6, 36])('uses the supplied AFCON 2027 logo for competition %i', (id) => {
+    const path = '/competitions/afcon-2027.svg';
+    expect(resolveCompetitionLogo(id, null, 'missing', 2027)).toBe(path);
+    expect(resolveCompetitionHeaderLogo(id, null, 'missing', 2027)).toBe(path);
+  });
+
+  it('uses the 2027 qualifiers logo in navigation and respects the selected edition', () => {
+    const previousLogo = 'https://example.com/qualifiers.png';
+    expect(resolveCompetitionRailLogos(36, previousLogo)).toEqual({
+      logo: '/competitions/afcon-2027.svg',
+    });
+    expect(resolveCompetitionHeaderLogo(36, previousLogo, 'ok', 2025)).toBe(previousLogo);
+    expect(resolveCompetitionHeaderLogo(6, null, null, 2025)).toBe(
+      '/competitions/afcon-trophy.svg',
+    );
+    expect(resolveCompetitionRailLogos(6, null)).toEqual({
+      logo: '/competitions/afcon-trophy.svg',
+    });
+  });
+
   it('keeps the compact WebP on ordinary surfaces for the senior World Cup', () => {
     expect(resolveCompetitionLogo(1, 'https://example.com/api-shield.png')).toBe(
       COMPETITION_LOGO_OVERRIDES[1],

@@ -2,7 +2,7 @@ import { db } from '@/lib/db/client';
 import { getCompetitionById } from '@/lib/db/queries/league';
 import { getLocalizedCompetitionName } from '@/lib/constants/competition-names-i18n';
 import { ALL_ENTRIES } from '@/lib/constants/competitions-mega-menu';
-import { COMPETITION_LOGO_OVERRIDES } from '@/lib/constants/competition-logos';
+import { resolveCompetitionLogo } from '@/lib/constants/competition-logos';
 import { BASE_URL } from '@/lib/constants/site';
 import { OG_FONT_FAMILY, OG_SIZE, renderOgImage } from '@/lib/og/og-image';
 import { OgText } from '@/lib/og/og-text';
@@ -39,9 +39,15 @@ export default async function OGImage({
         { id: competition.id, name: competition.name, slug: competition.slug },
         locale,
       );
-      logoUrl = [200, 233].includes(competition.id)
-        ? new URL(COMPETITION_LOGO_OVERRIDES[competition.id], BASE_URL).href
-        : competition.logoUrl;
+      logoUrl = competition.logoUrl;
+      if ([36, 200, 233].includes(competition.id)) {
+        const crest = resolveCompetitionLogo(
+          competition.id,
+          competition.logoUrl,
+          competition.logoStatus,
+        );
+        logoUrl = crest ? new URL(crest, BASE_URL).href : null;
+      }
     }
   }
 

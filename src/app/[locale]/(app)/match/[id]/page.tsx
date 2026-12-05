@@ -330,6 +330,7 @@ export default async function MatchDetailPage({ params }: PageProps) {
         match.competition.id,
         match.competition.logoUrl,
         match.competition.logoStatus,
+        match.seasonYear,
       ),
     },
     roundLabel,

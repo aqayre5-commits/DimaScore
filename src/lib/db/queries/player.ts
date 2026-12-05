@@ -345,6 +345,7 @@ export async function getPlayerSeasonStats(
         row.competitionId,
         row.competitionLogoUrl,
         row.competitionLogoStatus,
+        row.seasonYear,
       ),
       seasonStartDate: row.seasonStartDate,
       seasonEndDate: row.seasonEndDate,

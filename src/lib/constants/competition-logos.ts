@@ -1,4 +1,7 @@
 import { usableLogoUrl, type LogoStatus } from '@/lib/logos/status';
+
+export const AFCON_2027_LOGO = '/competitions/afcon-2027.svg';
+
 /**
  * Competition logo overrides. api-sports serves a generic placeholder shield for some competitions
  * (e.g. World Cup id 1), so we ship custom trophy assets under /public/competitions and prefer them
@@ -34,7 +37,15 @@ export function resolveCompetitionLogo(
   competitionId: number | null | undefined,
   dbLogoUrl: string | null,
   logoStatus?: LogoStatus | null,
+  seasonYear?: number | null,
 ): string | null {
+  // Navigation without an edition points to the current qualifying campaign.
+  if (
+    (competitionId === 6 && seasonYear === 2027) ||
+    (competitionId === 36 && (seasonYear == null || seasonYear === 2027))
+  ) {
+    return AFCON_2027_LOGO;
+  }
   if (competitionId != null && COMPETITION_LOGO_OVERRIDES[competitionId]) {
     return COMPETITION_LOGO_OVERRIDES[competitionId];
   }
@@ -62,9 +73,10 @@ export function resolveCompetitionHeaderLogo(
   competitionId: number | null | undefined,
   dbLogoUrl: string | null,
   logoStatus?: LogoStatus | null,
+  seasonYear?: number | null,
 ): string | null {
   if (competitionId != null && COMPETITION_LOGO_FULL[competitionId]) {
     return COMPETITION_LOGO_FULL[competitionId];
   }
-  return resolveCompetitionLogo(competitionId, dbLogoUrl, logoStatus);
+  return resolveCompetitionLogo(competitionId, dbLogoUrl, logoStatus, seasonYear);
 }

@@ -4,7 +4,7 @@ import type { Locale } from '@/lib/i18n/config';
 import { DomesticCupPage } from '@/components/league/template/DomesticCupPage';
 import { DARK_LOGOS } from '@/lib/competitions/artwork';
 import { countryFlagSrc } from '@/lib/logos/flag-src';
-import { resolveCompetitionHeaderLogo } from '@/lib/constants/competition-logos';
+import { AFCON_2027_LOGO, resolveCompetitionHeaderLogo } from '@/lib/constants/competition-logos';
 import { JsonLd } from '@/components/seo/JsonLd';
 import {
   buildGraph,
@@ -167,8 +167,9 @@ export async function renderDomesticCupPage(
     competition.id,
     competition.logoUrl,
     competition.logoStatus,
+    seasonYear,
   );
-  const invertLogo = DARK_LOGOS.has(competition.id);
+  const invertLogo = DARK_LOGOS.has(competition.id) && logoSrc !== AFCON_2027_LOGO;
   const countryName = getLeagueCountryName(competition.countryCode, locale);
   const flag = countryFlagSrc(competition.countryCode);
   const basePath = `/${rawLocale}/competition/${rawCountry}/${rawTournament}`;
