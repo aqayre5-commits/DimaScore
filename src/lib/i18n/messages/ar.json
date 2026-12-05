@@ -1321,11 +1321,24 @@
       "resultTable": "الترتيب عند نهاية المباراة",
       "table": "الترتيب",
       "noEvents": "لا توجد أحداث بعد.",
-      "summaryHalf": "ملخص الشوط الأول",
-      "summaryLive": "ملخص المباراة",
       "summaryFull": "ملخص نهاية المباراة",
       "totalShots": "إجمالي التسديدات",
       "noMoments": "لا توجد أحداث بارزة"
+    },
+    "recap": {
+      "redDefeat": "<bdi>{player}</bdi> يتلقى بطاقة حمراء في الهزيمة!",
+      "red": "طرد <bdi>{player}</bdi>",
+      "comeback": "فوز بعد التأخر",
+      "comebackPlayer": "<bdi>{player}</bdi> يحسم الفوز بعد التأخر",
+      "lateWin": "هدف الفوز في الدقائق الأخيرة",
+      "lateWinPlayer": "<bdi>{player}</bdi> يسجّل هدف الفوز في الدقائق الأخيرة",
+      "lateDraw": "هدف التعادل في الدقائق الأخيرة",
+      "lateDrawPlayer": "<bdi>{player}</bdi> يسجّل هدف التعادل في الدقائق الأخيرة",
+      "shootout": "فاز <bdi>{team}</bdi> <bdi>{score}</bdi> بركلات الترجيح",
+      "openingGoal": "افتتح <bdi>{player}</bdi> التسجيل",
+      "openingTeam": "هدف الافتتاح (<bdi>{minute}</bdi>)",
+      "openingOwnGoal": "هدف عكسي يفتتح التسجيل",
+      "missedPenalty": "أهدر <bdi>{player}</bdi> ركلة جزاء"
     },
     "details": {
       "title": "تفاصيل المباراة",

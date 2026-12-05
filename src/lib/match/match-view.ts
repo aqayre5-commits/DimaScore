@@ -9,7 +9,6 @@ import type {
   MatchTeamStats,
   StatEntry,
 } from '@/lib/db/queries/match-detail';
-import type { MatchDisplayPhase } from '@/lib/match-status';
 
 // ── Events ──────────────────────────────────────────────────────────────────
 
@@ -352,110 +351,4 @@ export function shortPlayerName(name: string): string {
 export function matchweekNumber(round: string | null | undefined): number | null {
   const m = /^Regular Season\s*-\s*(\d+)$/i.exec((round ?? '').trim());
   return m ? Number(m[1]) : null;
-}
-
-export type SummaryState = 'upcoming' | 'live' | 'halfTime' | 'finished';
-
-export interface SummaryInput {
-  state: SummaryState;
-  locale: string;
-  home: string;
-  away: string;
-  /** Official score (penalties and own goals included), not an event tally. */
-  homeGoals: number | null;
-  awayGoals: number | null;
-  stats: { home: StatEntry[]; away: StatEntry[] } | null;
-}
-
-/** One line of the summary card: the team name and its clause (": 3 goals from 21 shots …"). */
-export interface SummaryLine {
-  team: string;
-  text: string;
-}
-
-/**
- * Match page gate for the Overview summary card: shown only once the match has a real finished
- * result (`matchDisplayPhase` 'finished' = scored FT / AET / PEN, or AWD / WO with both scores).
- * Every other phase (upcoming, live, half-time, interrupted / postponed / cancelled / abandoned)
- * maps to 'upcoming', for which `matchSummary` returns null, so no card renders.
- */
-export function summaryStateForPhase(phase: MatchDisplayPhase): SummaryState {
-  return phase === 'finished' ? 'finished' : 'upcoming';
-}
-
-/** Card title by state: First-half summary at HT, Match summary in play, Full-time summary at FT. */
-export function summaryTitleKey(
-  state: SummaryState,
-): 'summaryHalf' | 'summaryLive' | 'summaryFull' {
-  return state === 'halfTime'
-    ? 'summaryHalf'
-    : state === 'finished'
-      ? 'summaryFull'
-      : 'summaryLive';
-}
-
-// French puts a no-break space before the colon (a plain one would be collapsed at the start of
-// the clause's flex item).
-const FR_COLON = '\u00a0: ';
-
-/** Arabic counted nouns, with Western digits like the rest of the site. */
-function arGoals(n: number): string {
-  if (n === 1) return 'هدف واحد';
-  if (n === 2) return 'هدفان';
-  return n >= 11 ? `${n} هدفًا` : `${n} أهداف`;
-}
-function arShots(n: number): string {
-  if (n === 1) return '1 تسديدة';
-  if (n === 2) return '2 تسديدتين';
-  return n >= 3 && n <= 10 ? `${n} تسديدات` : n === 0 ? '0 تسديدات' : `${n} تسديدة`;
-}
-
-function clause(
-  locale: string,
-  live: boolean,
-  goals: number,
-  shots: number,
-  onTarget: number | null,
-): string {
-  if (locale === 'ar') {
-    const ot = onTarget != null ? ` (${onTarget} على المرمى)` : '';
-    return live
-      ? `: ${arGoals(goals)}، ${arShots(shots)}${ot} الآن`
-      : `: ${arGoals(goals)} من ${arShots(shots)}${ot}`;
-  }
-  if (locale === 'fr') {
-    const ot = onTarget != null ? ` (${onTarget} cadré${onTarget === 1 ? '' : 's'})` : '';
-    const buts = `${goals} but${goals > 1 ? 's' : ''}`;
-    const tirs = `${shots} tir${shots === 1 ? '' : 's'}`;
-    const lead = live ? (goals === 0 ? 'encore ' : 'déjà ') : '';
-    return `${FR_COLON}${lead}${buts} en ${tirs}${ot}`;
-  }
-  const ot = onTarget != null ? ` (${onTarget} on target)` : '';
-  const g = `${goals} goal${goals === 1 ? '' : 's'}`;
-  const s = `${shots} shot${shots === 1 ? '' : 's'}`;
-  return live ? `: ${g}, ${s} so far${ot}` : `: ${g} from ${s}${ot}`;
-}
-
-/**
- * The Overview summary card: one line per team that ties its official goals to its shots (and
- * shots on target). Live and half-time lines say "so far" on each line. Null before kick-off,
- * without a score, or when either side's shot count is missing (the card is then hidden).
- * A side whose on-target count is missing while the other side has one counts 0 (the feed omits
- * zero values, as for the stat rows); when neither has one the parenthetical is dropped.
- */
-export function matchSummary(input: SummaryInput): [SummaryLine, SummaryLine] | null {
-  const { state, locale, home, away, homeGoals, awayGoals, stats } = input;
-  if (state === 'upcoming' || !stats || homeGoals == null || awayGoals == null) return null;
-  const sh = statNumber(stats.home, 'totalShots');
-  const sa = statNumber(stats.away, 'totalShots');
-  if (sh == null || sa == null) return null;
-  let oh = statNumber(stats.home, 'shotsOnTarget');
-  let oa = statNumber(stats.away, 'shotsOnTarget');
-  if (oh == null && oa != null) oh = 0;
-  if (oa == null && oh != null) oa = 0;
-  const live = state !== 'finished';
-  return [
-    { team: home, text: clause(locale, live, homeGoals, sh, oh) },
-    { team: away, text: clause(locale, live, awayGoals, sa, oa) },
-  ];
 }

@@ -1,15 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MatchEvent } from '@/lib/db/queries/match-detail';
-import {
-  isVarOverturn,
-  KEY_MOMENT_CAP,
-  keyMoments,
-  matchSummary,
-  summaryStateForPhase,
-  summaryTitleKey,
-  type SummaryState,
-} from '@/lib/match/match-view';
-import { matchDisplayPhase } from '@/lib/match-status';
+import { isVarOverturn, KEY_MOMENT_CAP, keyMoments } from '@/lib/match/match-view';
+import { buildMatchRecap } from '@/lib/match/match-recap';
 import { buildIncidents, keyMomentIncidents, KEY_METRICS } from '@/lib/match/match-centre';
 
 const HOME = 10;
@@ -113,209 +105,119 @@ describe('key moments (Overview option A)', () => {
   });
 });
 
-describe('summary card', () => {
-  const stats = (sh: number, sa: number, oh: number | null, oa: number | null) => ({
-    home: [
-      { type: 'Total Shots', value: sh },
-      ...(oh != null ? [{ type: 'Shots on Goal', value: oh }] : []),
-    ],
-    away: [
-      { type: 'Total Shots', value: sa },
-      ...(oa != null ? [{ type: 'Shots on Goal', value: oa }] : []),
-    ],
-  });
-  const line = (l: { team: string; text: string }) => `${l.team}${l.text}`;
-  const run = (
-    state: SummaryState,
-    locale: string,
-    hg: number,
-    ag: number,
-    st = stats(21, 8, 6, 3),
-    home = 'Leeds',
-    away = 'Coventry',
+describe('full-time recap', () => {
+  const goal = (minute: number, teamId: number, name: string, extraMinute: number | null = null) =>
+    ev({ type: 'Goal', minute, extraMinute, teamId, player: { id: 1, name: { en: name } } });
+  const red = (minute: number, teamId: number | null) =>
+    ev({
+      type: 'Card',
+      detail: 'Red Card',
+      minute,
+      teamId,
+      player: { id: 2, name: { en: 'B. Barcola' } },
+    });
+  const recap = (
+    events: MatchEvent[],
+    score: [number | null, number | null] = [1, 0],
+    status = 'FT',
+    penalties: [number | null, number | null] = [null, null],
   ) =>
-    matchSummary({ state, locale, home, away, homeGoals: hg, awayGoals: ag, stats: st })!.map(line);
-
-  it('Leeds 3–0 Coventry at full-time, en / fr / ar (PROPOSAL.md)', () => {
-    expect(run('finished', 'en', 3, 0)).toEqual([
-      'Leeds: 3 goals from 21 shots (6 on target)',
-      'Coventry: 0 goals from 8 shots (3 on target)',
-    ]);
-    expect(run('finished', 'fr', 3, 0)).toEqual([
-      'Leeds\u00a0: 3 buts en 21 tirs (6 cadrés)',
-      'Coventry\u00a0: 0 but en 8 tirs (3 cadrés)',
-    ]);
-    expect(run('finished', 'ar', 3, 0, stats(21, 8, 6, 3), 'ليدز', 'كوفنتري')).toEqual([
-      'ليدز: 3 أهداف من 21 تسديدة (6 على المرمى)',
-      'كوفنتري: 0 أهداف من 8 تسديدات (3 على المرمى)',
-    ]);
-  });
-
-  it('English 0 / 1 / n goals and 1 / n shots', () => {
-    expect(run('finished', 'en', 0, 1, stats(1, 1, 0, 1))).toEqual([
-      'Leeds: 0 goals from 1 shot (0 on target)',
-      'Coventry: 1 goal from 1 shot (1 on target)',
-    ]);
-    expect(run('finished', 'en', 12, 2, stats(28, 3, 14, 1))[0]).toBe(
-      'Leeds: 12 goals from 28 shots (14 on target)',
-    );
-  });
-
-  it('French 0 / 1 / n: but, tir and cadré agree', () => {
-    expect(run('finished', 'fr', 1, 2, stats(1, 3, 1, 2))).toEqual([
-      'Leeds\u00a0: 1 but en 1 tir (1 cadré)',
-      'Coventry\u00a0: 2 buts en 3 tirs (2 cadrés)',
-    ]);
-    expect(run('finished', 'fr', 0, 0, stats(4, 0, 0, 0))[1]).toBe(
-      'Coventry\u00a0: 0 but en 0 tirs (0 cadrés)',
-    );
-  });
-
-  it('Arabic counted nouns for goals: 0 / 1 / 2 / 3–10 / 11+', () => {
-    const goals = (n: number) => run('finished', 'ar', n, 0, stats(21, 8, 6, 3))[0];
-    expect(goals(0)).toBe('Leeds: 0 أهداف من 21 تسديدة (6 على المرمى)');
-    expect(goals(1)).toBe('Leeds: هدف واحد من 21 تسديدة (6 على المرمى)');
-    expect(goals(2)).toBe('Leeds: هدفان من 21 تسديدة (6 على المرمى)');
-    expect(goals(3)).toContain(': 3 أهداف من');
-    expect(goals(10)).toContain(': 10 أهداف من');
-    expect(goals(11)).toContain(': 11 هدفًا من');
-    expect(goals(12)).toContain(': 12 هدفًا من');
-  });
-
-  it('Arabic counted nouns for shots: 0 / 1 / 2 / 3–10 / 11–99 / 100+', () => {
-    const shots = (n: number) => run('finished', 'ar', 1, 0, stats(n, n, n, n))[0];
-    expect(shots(0)).toContain('من 0 تسديدات (');
-    expect(shots(1)).toContain('من 1 تسديدة (');
-    expect(shots(2)).toContain('من 2 تسديدتين (');
-    expect(shots(3)).toContain('من 3 تسديدات (');
-    expect(shots(10)).toContain('من 10 تسديدات (');
-    expect(shots(11)).toContain('من 11 تسديدة (');
-    expect(shots(99)).toContain('من 99 تسديدة (');
-    expect(shots(100)).toContain('من 100 تسديدة (');
-  });
-
-  it('live / half-time lines say "so far" on each line (en, fr, ar)', () => {
-    for (const state of ['live', 'halfTime'] as const) {
-      expect(run(state, 'en', 1, 0, stats(9, 2, 4, 1))).toEqual([
-        'Leeds: 1 goal, 9 shots so far (4 on target)',
-        'Coventry: 0 goals, 2 shots so far (1 on target)',
-      ]);
-    }
-    expect(run('live', 'fr', 1, 0, stats(9, 2, 4, 1))).toEqual([
-      'Leeds\u00a0: déjà 1 but en 9 tirs (4 cadrés)',
-      'Coventry\u00a0: encore 0 but en 2 tirs (1 cadré)',
-    ]);
-    expect(run('live', 'fr', 2, 3, stats(9, 12, 4, 6))[1]).toBe(
-      'Coventry\u00a0: déjà 3 buts en 12 tirs (6 cadrés)',
-    );
-    expect(run('halfTime', 'ar', 2, 0, stats(9, 2, 4, 1), 'ليدز', 'كوفنتري')).toEqual([
-      'ليدز: هدفان، 9 تسديدات (4 على المرمى) الآن',
-      'كوفنتري: 0 أهداف، 2 تسديدتين (1 على المرمى) الآن',
-    ]);
-    expect(run('live', 'ar', 12, 1, stats(28, 1, 14, 0))).toEqual([
-      'Leeds: 12 هدفًا، 28 تسديدة (14 على المرمى) الآن',
-      'Coventry: هدف واحد، 1 تسديدة (0 على المرمى) الآن',
-    ]);
-  });
-
-  it('drops the parenthetical when on-target is missing, counts a side with none as 0', () => {
-    expect(run('finished', 'en', 1, 0, stats(5, 2, null, null))).toEqual([
-      'Leeds: 1 goal from 5 shots',
-      'Coventry: 0 goals from 2 shots',
-    ]);
-    expect(run('live', 'ar', 1, 0, stats(5, 2, null, null))[0]).toBe(
-      'Leeds: هدف واحد، 5 تسديدات الآن',
-    );
-    expect(run('finished', 'en', 1, 0, stats(5, 2, 3, null))[1]).toBe(
-      'Coventry: 0 goals from 2 shots (0 on target)',
-    );
-  });
-
-  it('uses the official score, so draws are two plain lines', () => {
-    expect(run('finished', 'en', 0, 0, stats(3, 4, 0, 1))).toEqual([
-      'Leeds: 0 goals from 3 shots (0 on target)',
-      'Coventry: 0 goals from 4 shots (1 on target)',
-    ]);
-  });
-
-  it('is hidden before kick-off, without a score, or when a shot count is missing', () => {
-    const base = { locale: 'en', home: 'A', away: 'B', homeGoals: 1, awayGoals: 0 };
-    expect(matchSummary({ ...base, state: 'upcoming', stats: stats(1, 1, 1, 1) })).toBeNull();
-    expect(matchSummary({ ...base, state: 'live', stats: null })).toBeNull();
-    expect(matchSummary({ ...base, state: 'live', stats: { home: [], away: [] } })).toBeNull();
-    expect(
-      matchSummary({
-        ...base,
-        state: 'finished',
-        stats: { home: [{ type: 'Total Shots', value: 3 }], away: [] },
-      }),
-    ).toBeNull();
-    expect(
-      matchSummary({ ...base, homeGoals: null, state: 'live', stats: stats(1, 1, 1, 1) }),
-    ).toBeNull();
-  });
-
-  it('titles by state: First-half at HT, Match in play, Full-time at FT', () => {
-    expect(summaryTitleKey('halfTime')).toBe('summaryHalf');
-    expect(summaryTitleKey('live')).toBe('summaryLive');
-    expect(summaryTitleKey('finished')).toBe('summaryFull');
-  });
-});
-
-describe('Overview summary card gate (match page)', () => {
-  const stats = {
-    home: [
-      { type: 'Total Shots', value: 9 },
-      { type: 'Shots on Goal', value: 4 },
-    ],
-    away: [
-      { type: 'Total Shots', value: 5 },
-      { type: 'Shots on Goal', value: 1 },
-    ],
-  };
-  const card = (code: string, h: number | null, a: number | null) =>
-    matchSummary({
-      state: summaryStateForPhase(matchDisplayPhase(code, { home: h, away: a })),
+    buildMatchRecap({
+      status,
+      teams: [
+        { id: HOME, name: 'Chelsea' },
+        { id: AWAY, name: 'Liverpool' },
+      ],
+      score,
+      penalties,
+      events,
       locale: 'en',
-      home: 'Everton',
-      away: 'Liverpool',
-      homeGoals: h,
-      awayGoals: a,
-      stats,
     });
 
-  it('shows only for a real finished result (FT / AET / PEN, AWD / WO with both scores)', () => {
-    for (const code of ['FT', 'AET', 'PEN', 'AWD', 'WO']) {
-      expect(card(code, 1, 0), code).not.toBeNull();
-      expect(summaryStateForPhase(matchDisplayPhase(code, { home: 1, away: 0 }))).toBe('finished');
-    }
+  it('leads with Barcola’s dismissal and keeps the fixture score in home-away order', () => {
+    expect(
+      recap(
+        [
+          goal(87, HOME, 'Estêvão'),
+          red(60, AWAY),
+          goal(17, HOME, 'M. Caicedo'),
+          goal(82, HOME, 'E. Emegha'),
+        ],
+        [3, 0],
+      ),
+    ).toEqual({ moment: { key: 'redDefeat', values: { player: 'Barcola' } }, score: '3-0' });
   });
 
-  it('is hidden while upcoming, live, at half-time or interrupted, even with a score and stats', () => {
+  it('uses the opener when a dismissal at three down adds little context', () => {
+    expect(
+      recap([goal(10, HOME, 'A'), goal(15, HOME, 'B'), goal(25, HOME, 'C'), red(60, AWAY)], [3, 0])
+        ?.moment,
+    ).toEqual({ key: 'openingGoal', values: { player: 'A' } });
+  });
+
+  it('names the player behind comebacks, late winners and late equalisers', () => {
+    expect(recap([goal(5, HOME, 'A'), goal(54, AWAY, 'B'), goal(88, AWAY, 'C')], [1, 2])).toEqual({
+      moment: { key: 'comebackPlayer', values: { player: 'C' } },
+      score: '1-2',
+    });
+    expect(recap([goal(90, AWAY, 'A', 3)], [0, 1])).toEqual({
+      moment: { key: 'lateWinPlayer', values: { player: 'A' } },
+      score: '0-1',
+    });
+    expect(recap([goal(5, HOME, 'A'), goal(80, AWAY, 'B')], [1, 1])).toEqual({
+      moment: { key: 'lateDrawPlayer', values: { player: 'B' } },
+      score: '1-1',
+    });
+  });
+
+  it('keeps an attributable card when the goal sequence is incomplete', () => {
+    expect(recap([goal(17, HOME, 'A'), red(60, AWAY)], [3, 0])).toEqual({
+      moment: { key: 'redDefeat', values: { player: 'Barcola' } },
+      score: '3-0',
+    });
+    expect(recap([red(60, HOME)], [0, 0])).toEqual({
+      moment: { key: 'red', values: { player: 'Barcola' } },
+      score: '0-0',
+    });
+    expect(recap([goal(17, HOME, 'A'), red(60, null)], [3, 0])).toBeNull();
+  });
+
+  it('distinguishes the shoot-out score from the match score', () => {
+    const kick = ev({ type: 'Goal', detail: 'Penalty', minute: 120, comments: 'Penalty Shootout' });
+    expect(recap([kick], [0, 0], 'PEN', [4, 5])).toEqual({
+      moment: { key: 'shootout', values: { team: 'Liverpool', score: '5-4' } },
+      score: '0-0',
+    });
+    expect(recap([kick], [0, 0], 'PEN')).toBeNull();
+  });
+
+  it('uses verified event copy when the player is unnamed or scored an own goal', () => {
+    const anon = ev({ type: 'Goal', minute: 15, player: null });
+    expect(recap([anon])?.moment).toEqual({ key: 'openingTeam', values: { minute: '15′' } });
+    const own = ev({ type: 'Goal', detail: 'Own Goal', minute: 42 });
+    expect(recap([own], [1, 0], 'AET')?.moment).toEqual({ key: 'openingOwnGoal' });
+  });
+
+  it('only appears after a played result with a score and additional verified context', () => {
+    const events = [goal(17, HOME, 'A')];
     for (const code of [
       'NS',
-      'TBD',
       '1H',
       'HT',
       '2H',
       'ET',
-      'BT',
       'P',
-      'LIVE',
-      'PST',
-      'SUSP',
       'INT',
+      'PST',
       'CANC',
       'ABD',
+      'WO',
+      'AWD',
     ]) {
-      expect(card(code, 0, 0), code).toBeNull();
+      expect(recap(events, [1, 0], code), code).toBeNull();
     }
-  });
-
-  it('is hidden for a finish code without both scores', () => {
-    for (const code of ['FT', 'AET', 'PEN', 'AWD', 'WO']) {
-      expect(card(code, null, null), code).toBeNull();
-      expect(card(code, 1, null), code).toBeNull();
-    }
+    expect(recap(events, [null, 0])).toBeNull();
+    expect(recap([])).toBeNull();
+    expect(recap([], [0, 0])).toBeNull();
   });
 });

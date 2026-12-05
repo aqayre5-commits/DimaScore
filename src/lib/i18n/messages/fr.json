@@ -1321,11 +1321,24 @@
       "resultTable": "Classement à la fin du match",
       "table": "Classement",
       "noEvents": "Aucun événement pour le moment.",
-      "summaryHalf": "Résumé de la première mi-temps",
-      "summaryLive": "Résumé du match",
       "summaryFull": "Résumé final",
       "totalShots": "Total des tirs",
       "noMoments": "Aucun fait marquant"
+    },
+    "recap": {
+      "redDefeat": "<bdi>{player}</bdi> expulsé dans la défaite !",
+      "red": "Carton rouge pour <bdi>{player}</bdi>",
+      "comeback": "Victoire renversante",
+      "comebackPlayer": "<bdi>{player}</bdi> scelle une victoire renversante",
+      "lateWin": "But décisif en fin de match",
+      "lateWinPlayer": "<bdi>{player}</bdi> marque le but de la victoire en fin de match",
+      "lateDraw": "Égalisation tardive",
+      "lateDrawPlayer": "<bdi>{player}</bdi> égalise en fin de match",
+      "shootout": "<bdi>{team}</bdi> s’impose <bdi>{score}</bdi> aux tirs au but",
+      "openingGoal": "<bdi>{player}</bdi> ouvre le score",
+      "openingTeam": "Ouverture du score (<bdi>{minute}</bdi>)",
+      "openingOwnGoal": "Le score s’ouvre sur un but contre son camp",
+      "missedPenalty": "<bdi>{player}</bdi> manque un penalty"
     },
     "details": {
       "title": "Détails du match",

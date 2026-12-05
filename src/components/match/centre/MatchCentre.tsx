@@ -32,7 +32,7 @@ import { Mark, MatchScoreCard, useMatchScore } from './MatchBoard';
 import { useCentreData } from './useCentreData';
 import type { McMatch, McTable, McTeam, McUpcoming } from './types';
 import { keyLineups, playerDisplayName } from '@/lib/match/player-identity';
-import { matchSummary, summaryStateForPhase, summaryTitleKey } from '@/lib/match/match-view';
+import { buildMatchRecap } from '@/lib/match/match-recap';
 import { lineupState as computeLineupState } from '@/lib/match/lineup-state';
 
 export type TabId = 'overview' | 'events' | 'stats' | 'lineups' | 'table';
@@ -398,32 +398,55 @@ function StatCard({
 
 // ── Overview: summary and match details ──────────────────────────────────────────────────
 
-/**
- * Two fixed single lines, one per team: goals from shots (and on target). The CSS keeps the card
- * at exactly two lines (see .mc-summary): the team name ellipsises, the clause never wraps.
- */
 function Summary({
-  lines,
-  title,
+  recap,
+  match,
+  t,
 }: {
-  lines: NonNullable<ReturnType<typeof matchSummary>>;
-  title: string;
+  recap: NonNullable<ReturnType<typeof buildMatchRecap>>;
+  match: McMatch;
+  t: T;
 }) {
+  const { moment, score } = recap;
+  const redCard = moment.key === 'redDefeat' || moment.key === 'red';
   return (
-    <Section title={title}>
+    <section className="mc-section" aria-label={t('overview.summaryFull')}>
       <div className="mc-sumcard">
-        <ul className="mc-summary">
-          {lines.map((l, i) => (
-            <li key={i} className="mc-sum-line">
-              <span className="mc-sum-team">
-                <bdi>{l.team}</bdi>
-              </span>
-              <span className="mc-sum-stat">{l.text}</span>
-            </li>
-          ))}
-        </ul>
+        <h2 className="mc-recap-headline">
+          <span className="mc-recap-moment">
+            <span className="mc-recap-label">
+              {t.rich(`recap.${moment.key}`, {
+                ...moment.values,
+                bdi: (chunks) => <bdi>{chunks}</bdi>,
+              })}
+            </span>
+            {redCard && <span aria-hidden="true">{' 🟥'}</span>}
+            <span className="mc-recap-divider" aria-hidden="true">
+              {' |'}
+            </span>
+          </span>{' '}
+          <span className="mc-recap-context">
+            <span className="mc-recap-fixture">
+              <bdi className="mc-recap-label" title={match.home.name}>
+                {match.home.name}
+              </bdi>{' '}
+              <bdi className="mc-recap-score" dir="ltr">
+                {score}
+              </bdi>{' '}
+              <bdi className="mc-recap-label" title={match.away.name}>
+                {match.away.name}
+              </bdi>
+            </span>
+            <span className="mc-recap-divider" aria-hidden="true">
+              {' | '}
+            </span>
+            <bdi className="mc-recap-label mc-recap-competition" title={match.competition.name}>
+              {match.competition.name}
+            </bdi>
+          </span>
+        </h2>
       </div>
-    </Section>
+    </section>
   );
 }
 
@@ -709,19 +732,13 @@ export function MatchCentre({
   const moments: FeedItem[] = momentIncidents.map((inc) => ({ type: 'incident', inc }));
   // "All events" whenever the Events tab holds something the block does not list.
   const hasOtherEvents = incidents.length > momentIncidents.length;
-  // Summary card only after a real finished result; hidden while upcoming, live, at HT or
-  // interrupted (PST / SUSP / INT / CANC / ABD), and for a finish code without both scores.
-  const summaryState = summaryStateForPhase(phase);
-  const homeStats = statsBy(m.home.id);
-  const awayStats = statsBy(m.away.id);
-  const summaryLines = matchSummary({
-    state: summaryState,
+  const recap = buildMatchRecap({
+    status: code,
+    teams: [m.home, m.away],
+    score: [live.h, live.a],
+    penalties: [live.homePenalties, live.awayPenalties],
+    events: data.events,
     locale: m.locale,
-    home: m.home.name,
-    away: m.away.name,
-    homeGoals: live.h,
-    awayGoals: live.a,
-    stats: homeStats && awayStats ? { home: homeStats.stats, away: awayStats.stats } : null,
   });
 
   // Replace all fixtures in this competition/edition, including other matches in the group.
@@ -854,12 +871,7 @@ export function MatchCentre({
           ? frame(
               'overview',
               <>
-                {summaryLines && (
-                  <Summary
-                    lines={summaryLines}
-                    title={t(`overview.${summaryTitleKey(summaryState)}`)}
-                  />
-                )}
+                {recap && <Summary recap={recap} match={m} t={t} />}
                 {keyStats}
                 <Section
                   title={t('overview.moments')}

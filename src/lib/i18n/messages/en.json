@@ -1321,11 +1321,24 @@
       "resultTable": "Standings at full-time",
       "table": "Table",
       "noEvents": "No events yet.",
-      "summaryHalf": "First-half summary",
-      "summaryLive": "Match summary",
       "summaryFull": "Full-time summary",
       "totalShots": "Total shots",
       "noMoments": "No key moments"
+    },
+    "recap": {
+      "redDefeat": "<bdi>{player}</bdi> Sees Red In Defeat!",
+      "red": "<bdi>{player}</bdi> Sees Red",
+      "comeback": "Comeback Win",
+      "comebackPlayer": "<bdi>{player}</bdi> Seals Comeback Win",
+      "lateWin": "Late Winner",
+      "lateWinPlayer": "<bdi>{player}</bdi> Scores Late Winner",
+      "lateDraw": "Late Equaliser",
+      "lateDrawPlayer": "<bdi>{player}</bdi> Scores Late Equaliser",
+      "shootout": "<bdi>{team}</bdi> Win <bdi>{score}</bdi> on Penalties",
+      "openingGoal": "<bdi>{player}</bdi> Opens the Scoring",
+      "openingTeam": "Opening Goal at <bdi>{minute}</bdi>",
+      "openingOwnGoal": "Own Goal Opens the Scoring",
+      "missedPenalty": "<bdi>{player}</bdi> Misses a Penalty"
     },
     "details": {
       "title": "Match details",

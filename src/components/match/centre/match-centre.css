@@ -2393,7 +2393,7 @@ html:not([data-theme='light']) .mc .mark.fallback {
   color: var(--mc-muted, inherit);
 }
 
-/* ── Overview: summary card (two fixed single lines) and desktop Match details ── */
+/* ── Overview: full-time summary and desktop Match details ── */
 .mc .mc-sumcard,
 .mc .mc-detailcard {
   border: 1px solid var(--edge);
@@ -2402,42 +2402,53 @@ html:not([data-theme='light']) .mc .mark.fallback {
   overflow: hidden;
 }
 .mc .mc-sumcard {
-  padding: 12px var(--card-inset, 14px);
+  padding: var(--card-inset, 14px);
 }
-/* Exactly two lines, whatever the names or numbers: fixed height, nowrap lines, and only the team
-   name gives way (ellipsis). The clause never shrinks, so the figures stay fully visible. */
-.mc .mc-summary {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  font-size: 14.5px;
-  line-height: 1.35;
-  height: calc(2 * 1.35em);
-  max-height: calc(2 * 1.35em);
-  overflow: hidden;
+.mc .mc-recap-headline {
   display: flex;
-  flex-direction: column;
-}
-.mc .mc-sum-line {
-  display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  white-space: nowrap;
-  overflow: hidden;
-  height: 1.35em;
-  min-height: 1.35em;
-  max-height: 1.35em;
-  min-width: 0;
+  gap: 0.25em 0.4em;
+  font-size: clamp(0.875rem, 0.825rem + 0.3vw, 1.125rem);
+  font-weight: 650;
+  line-height: 1.35;
+  letter-spacing: normal;
 }
-.mc .mc-sum-team {
-  flex: 0 1 auto;
+.mc .mc-recap-moment,
+.mc .mc-recap-context,
+.mc .mc-recap-fixture {
+  display: inline-flex;
+  align-items: baseline;
+  min-width: 0;
+  max-width: 100%;
+  gap: 0.4em;
+}
+.mc .mc-recap-label {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-weight: 600;
-}
-.mc .mc-sum-stat {
-  flex: 0 0 auto;
   white-space: nowrap;
+}
+.mc .mc-recap-score,
+.mc .mc-recap-divider {
+  flex: none;
+}
+.mc .mc-recap-divider,
+.mc .mc-recap-competition {
+  color: var(--muted);
+}
+@media (max-width: 359px) {
+  .mc .mc-sumcard {
+    padding-inline: 8px;
+  }
+  .mc .mc-recap-headline {
+    font-size: 0.8125rem;
+  }
+  .mc .mc-recap-moment,
+  .mc .mc-recap-context,
+  .mc .mc-recap-fixture {
+    gap: 0.26em;
+  }
 }
 .mc .mc-detailcard {
   margin: 0;
