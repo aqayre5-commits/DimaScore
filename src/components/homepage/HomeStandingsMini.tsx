@@ -60,7 +60,7 @@ export function HomeStandingsMini({ compName, countryKey, slug, rows, locale, la
                   key={row.teamId ?? idx}
                   className="border-b border-border-subtle transition-colors last:border-b-0 hover:bg-bg-surface-2"
                 >
-                  <td className="py-2 text-center tabular-nums text-text-tertiary">{row.rank}</td>
+                  <td className="py-2 text-center tabular-nums text-text-tertiary">{idx + 1}</td>
                   <td className="py-2">
                     <div className="flex items-center gap-1.5">
                       <Flag

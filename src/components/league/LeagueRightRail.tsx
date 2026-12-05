@@ -151,7 +151,7 @@ function MiniStandingsWidget({
             </tr>
           </thead>
           <tbody>
-            {top5.map((row) => {
+            {top5.map((row, index) => {
               const teamName =
                 arabicTeamName(row.team, locale) ??
                 row.team?.shortName[locale] ??
@@ -162,7 +162,9 @@ function MiniStandingsWidget({
                   key={row.teamId ?? row.rank}
                   className="border-b border-border-subtle last:border-b-0"
                 >
-                  <td className="py-1.5 text-center tabular-nums text-text-tertiary">{row.rank}</td>
+                  <td className="py-1.5 text-center tabular-nums text-text-tertiary">
+                    {index + 1}
+                  </td>
                   <td className="py-1.5">
                     <div className="flex items-center gap-1.5">
                       <Flag

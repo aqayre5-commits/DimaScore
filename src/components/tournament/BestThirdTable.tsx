@@ -65,7 +65,7 @@ export function BestThirdTable({ rows, locale, qualifiedCount }: BestThirdTableP
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => {
+          {rows.map((row, index) => {
             const teamName = preTournament
               ? '\u2014'
               : (arabicTeamName(row.team, locale) ??
@@ -76,6 +76,8 @@ export function BestThirdTable({ rows, locale, qualifiedCount }: BestThirdTableP
                 '\u2014');
             const isMorocco = !preTournament && row.team?.code === 'MA';
             const isQualified = !preTournament && row.rankEnd <= qualifiedCount;
+            const isEliminated =
+              !preTournament && qualifiedCount > 0 && row.crossGroupRank > qualifiedCount;
 
             return (
               <tr
@@ -92,13 +94,13 @@ export function BestThirdTable({ rows, locale, qualifiedCount }: BestThirdTableP
                     style={{
                       backgroundColor: isQualified
                         ? 'var(--accent-emerald)'
-                        : 'var(--accent-crimson)',
+                        : isEliminated
+                          ? 'var(--accent-crimson)'
+                          : undefined,
                     }}
                   />
                 </td>
-                <td className="py-2 text-center tabular-nums text-text-secondary">
-                  {row.crossGroupRank}
-                </td>
+                <td className="py-2 text-center tabular-nums text-text-secondary">{index + 1}</td>
                 <td className="py-2 text-center text-text-secondary">{row.group}</td>
                 <td className="py-2">
                   <span className="flex items-center gap-1.5">

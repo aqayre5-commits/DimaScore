@@ -214,6 +214,101 @@ describe('verified ranking rules', () => {
       [2, 1, 2],
     ]);
   });
+
+  it('uses known overall totals to order provisional ties without assigning official ranks', () => {
+    const table = [
+      row(1, 6, 2025, { goalDiff: 0 }),
+      row(2, 6, 2025, { goalDiff: 3 }),
+      row(3, 6, 2025, { goalDiff: 3, goalsFor: 8 }),
+    ];
+    expect(ranks(rankProvisionalStandings(table, []))).toEqual([
+      [3, 1, 3],
+      [2, 1, 3],
+      [1, 1, 3],
+    ]);
+  });
+});
+
+describe('Tunisian Ligue 1', () => {
+  it('orders Club Africain fifth and CA Bizertin sixth while their official tie is unresolved', () => {
+    const table = [
+      ...[1, 2, 3, 4].map((teamId) => row(teamId, 202, 2026, { points: 22 - teamId })),
+      row(981, 202, 2026, { rank: 5, points: 14, played: 9, goalDiff: 1, goalsFor: null }),
+      row(988, 202, 2026, { rank: 5, points: 14, played: 8, goalDiff: 2, goalsFor: null }),
+    ];
+    const firstLeg = game(1, 981, 988, 1, 0, 'Regular Season - 6');
+    const pendingReturnLeg = {
+      ...game(2, 988, 981, 0, 0, 'Regular Season - 21'),
+      statusCode: '2H',
+    };
+    const reconciled = applyComputedStandings(
+      table,
+      [firstLeg, pendingReturnLeg].map((f) => ({ ...f, seasonYear: 2026 })),
+      2026,
+    );
+    expect(ranks(reconciled).slice(4)).toEqual([
+      [988, 5, 6],
+      [981, 5, 6],
+    ]);
+    expect(
+      reconciled.slice(4).map(({ points, played, goalDiff }) => [points, played, goalDiff]),
+    ).toEqual([
+      [14, 8, 2],
+      [14, 9, 1],
+    ]);
+  });
+
+  it('uses completed direct points, then aggregate difference without away goals', () => {
+    const table = [row(1, 202, 2026, { goalDiff: 8 }), row(2, 202, 2026)];
+    const firstLeg = game(1, 2, 1, 2, 1, 'Regular Season - 5');
+    const returnLeg = game(2, 1, 2, 3, 2, 'Regular Season - 20');
+    const knockout = game(3, 1, 2, 4, 0, 'Final');
+    expect(ranks(rankProvisionalStandings(table, [firstLeg, returnLeg, knockout]))).toEqual([
+      [1, 1, 2],
+      [2, 1, 2],
+    ]);
+    expect(
+      ranks(rankProvisionalStandings(table, [firstLeg, { ...returnLeg, awayScore: 0 }])),
+    ).toEqual([
+      [1, 1, 1],
+      [2, 2, 2],
+    ]);
+    expect(
+      ranks(rankProvisionalStandings(table, [firstLeg, { ...returnLeg, homeScore: 2 }])),
+    ).toEqual([
+      [2, 1, 1],
+      [1, 2, 2],
+    ]);
+  });
+
+  it.each([
+    ['goal difference', 0, 0, 1, 0],
+    ['goals scored', 1, 0, 2, 1],
+  ] as const)('uses verified first-leg %s ahead of full-season totals', (_, h1, a1, h2, a2) => {
+    const table = [
+      row(1, 202, 2026, { points: 30, goalDiff: 8 }),
+      row(2, 202, 2026, { points: 30 }),
+      ...Array.from({ length: 14 }, (_, index) => row(index + 3, 202, 2026, { points: index })),
+    ];
+    const schedule = [
+      game(1, 1, 2, 0, 0, 'Regular Season - 1'),
+      game(2, 2, 1, 0, 0, 'Regular Season - 16'),
+      ...Array.from({ length: 14 }, (_, index) => [
+        game(3 + index * 2, 1, index + 3, 0, 0, `Regular Season - ${index + 2}`),
+        game(4 + index * 2, 2, ((index + 1) % 14) + 3, 0, 0, `Regular Season - ${index + 2}`),
+      ]).flat(),
+    ];
+    schedule[2] = { ...schedule[2], homeScore: h1, awayScore: a1 };
+    schedule[3] = { ...schedule[3], homeScore: h2, awayScore: a2 };
+    expect(ranks(rankProvisionalStandings(table, schedule)).slice(0, 2)).toEqual([
+      [2, 1, 1],
+      [1, 2, 2],
+    ]);
+    expect(ranks(rankProvisionalStandings(table, schedule.slice(0, -1))).slice(0, 2)).toEqual([
+      [1, 1, 2],
+      [2, 1, 2],
+    ]);
+  });
 });
 
 describe('stage and archive isolation', () => {

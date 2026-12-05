@@ -510,7 +510,7 @@ function Standings({
             ]
           : [];
       })
-    : tableRows(table.base, table.results, live, scope).map((row, i) => ({ ...row, rank: i + 1 }));
+    : tableRows(table.base, table.results, live, scope);
   const sign = (n: number) => (n > 0 ? `+${n}` : String(n));
   return (
     <div className="standings">
@@ -544,12 +544,12 @@ function Standings({
           </tr>
         </thead>
         <tbody>
-          {rows.map((r) => (
+          {rows.map((r, index) => (
             <tr
               key={r.teamId}
               aria-current={r.teamId === m.home.id || r.teamId === m.away.id ? 'true' : undefined}
             >
-              <td>{r.rank}</td>
+              <td>{index + 1}</td>
               <th scope="row">
                 <span className="standing-team">
                   <Mark src={r.logo} name={r.name} />

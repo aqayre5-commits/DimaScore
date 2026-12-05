@@ -1,6 +1,7 @@
 import { rankingPolicy } from '@/lib/standings/ranking';
 import { getCompetitionFormat } from './formats';
 import { PREMIER_LEAGUE_ID } from './premier-league-featured';
+import type { TrackerAdjustment } from './standings-tracker';
 
 const TRACKER_TEAM_COUNTS: Readonly<Partial<Record<number, number>>> = {
   [PREMIER_LEAGUE_ID]: 20,
@@ -12,14 +13,49 @@ const TRACKER_TEAM_COUNTS: Readonly<Partial<Record<number, number>>> = {
   201: 16, // Botola Pro 2
 };
 
+// Current editions whose participant counts were checked against recorded fixtures and standings.
+const CURRENT_TEAM_COUNTS: Readonly<Partial<Record<number, number>>> = {
+  44: 14, // Women’s Super League
+  82: 14, // Frauen Bundesliga
+  139: 12, // Serie A Women
+  142: 16, // Liga F
+  186: 16, // Algerian Ligue 1
+  202: 16, // Tunisian Ligue 1
+  203: 18, // Süper Lig
+  233: 20, // Egyptian Premier League regular phase
+  301: 14, // UAE Pro League
+  307: 18, // Saudi Pro League
+};
+
 export function supportsLeagueStandingsTracker(competitionId: number): boolean {
   return getCompetitionFormat(competitionId)?.kind === 'league';
 }
 
 export function trackerTeamCount(competitionId: number, seasonYear?: number): number | null {
+  const currentTeamCount = CURRENT_TEAM_COUNTS[competitionId];
+  if (currentTeamCount && (seasonYear === 2026 || seasonYear == null)) {
+    return currentTeamCount;
+  }
   const teamCount = TRACKER_TEAM_COUNTS[competitionId];
   if (!teamCount) return null;
   if (seasonYear == null) return teamCount;
   if (competitionId === PREMIER_LEAGUE_ID) return seasonYear >= 2022 ? teamCount : null;
   return rankingPolicy(competitionId, seasonYear) ? teamCount : null;
+}
+
+export function trackerSeasonRounds(competitionId: number, teamCount: number): number {
+  // Egypt's current first phase plays each opponent once before splitting the table.
+  return competitionId === 233 ? teamCount - 1 : 2 * (teamCount - 1);
+}
+
+export function datedTrackerAdjustments(
+  competitionId: number,
+  seasonYear: number,
+): TrackerAdjustment[] {
+  if (competitionId === 44 && seasonYear === 2026) {
+    // WSL Football published the tribunal’s three-point Crystal Palace penalty on 24 November.
+    // https://www.wslfootball.com/news/wsl-football-statement-crystal-palace
+    return [{ teamId: 15409, effectiveDate: '2026-11-24', points: -3 }];
+  }
+  return [];
 }

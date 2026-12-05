@@ -43,7 +43,7 @@ function buildLegend(standings: StandingRow[], locale: Locale): ZoneLegendItem[]
   const items: ZoneLegendItem[] = [];
 
   for (const row of standings) {
-    if (!row.description) continue;
+    if (!row.description || (row.rankEnd ?? row.rank) !== row.rank) continue;
     const color = getZoneColor(row.description);
     if (!color || seen.has(row.description)) continue;
     seen.add(row.description);
@@ -105,8 +105,9 @@ export function LeagueStandingsTab({
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => {
-              const zoneColor = getZoneColor(row.description);
+            {rows.map((row, index) => {
+              const zoneColor =
+                (row.rankEnd ?? row.rank) === row.rank ? getZoneColor(row.description) : null;
               const teamName = row.team ? getTeamDisplayName(row.team, locale) : '—';
 
               return (
@@ -121,7 +122,7 @@ export function LeagueStandingsTab({
                         className={cn('absolute inset-y-0 left-0 w-[3px] rounded-full', zoneColor)}
                       />
                     )}
-                    {row.rank}
+                    {index + 1}
                   </td>
 
                   {/* Team */}

@@ -176,6 +176,7 @@ export function buildStandingsTrackerEdition({
   teams,
   fixtures,
   adjustments = [],
+  lastCompleteRound = Infinity,
   today,
 }: {
   competitionId: number;
@@ -183,6 +184,7 @@ export function buildStandingsTrackerEdition({
   teams: (TrackerTeam & { sortName?: string })[];
   fixtures: TrackerFixture[];
   adjustments?: TrackerAdjustment[];
+  lastCompleteRound?: number;
   today: string;
 }): TrackerEdition {
   const table = new Map<number, Tally>(
@@ -244,7 +246,13 @@ export function buildStandingsTrackerEdition({
   let lastCutoff = '';
 
   for (const { number, cutoff } of cutoffByWeek) {
-    if (cutoff > today || (unresolvedDay && cutoff >= unresolvedDay)) break;
+    if (
+      number > lastCompleteRound ||
+      cutoff > today ||
+      (unresolvedDay && cutoff >= unresolvedDay)
+    ) {
+      break;
+    }
     if (cutoff <= lastCutoff) continue;
     const newResults: TrackerResult[] = [];
     while (nextMatch < played.length && played[nextMatch].day <= cutoff) {
@@ -281,7 +289,7 @@ export function buildStandingsTrackerEdition({
         );
     const rows = ordered.map<TrackerRow>((row, index) => ({
       teamId: row.teamId!,
-      rank: isPremierLeague ? index + 1 : row.rank,
+      rank: index + 1,
       played: row.played,
       points: row.points,
       goalDifference: row.goalDiff ?? 0,

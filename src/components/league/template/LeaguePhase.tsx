@@ -73,7 +73,7 @@ export function LeaguePhaseTable({
         </tr>
       </thead>
       <tbody>
-        {rows.map((row) => {
+        {rows.map((row, index) => {
           const first = bandFor(row.rank, zones);
           const last = bandFor(row.rankEnd ?? row.rank, zones);
           const band = first?.key === last?.key ? first : undefined;
@@ -103,7 +103,7 @@ export function LeaguePhaseTable({
                     : undefined
                 }
               >
-                {row.rank}
+                {index + 1}
               </td>
               <td>
                 {row.team?.slug ? (

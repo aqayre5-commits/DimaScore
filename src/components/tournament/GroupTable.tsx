@@ -114,7 +114,7 @@ export function GroupTable({
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => {
+            {rows.map((row, index) => {
               const teamName = stripWomenSuffix(
                 arabicTeamName(row.team, locale) ??
                   row.team?.name[locale] ??
@@ -125,7 +125,9 @@ export function GroupTable({
               );
               const isMorocco = row.team?.code === 'MA';
               const isLiveRow = !!liveTeamIds && row.teamId != null && liveTeamIds.has(row.teamId);
-              const zoneColor = getZoneColor(row.rank);
+              const firstZone = getZoneColor(row.rank);
+              const zoneColor =
+                firstZone === getZoneColor(row.rankEnd ?? row.rank) ? firstZone : null;
 
               return (
                 <tr
@@ -142,7 +144,7 @@ export function GroupTable({
                     )}
                   </td>
                   <td className="py-2 pl-4 pr-2 text-center tabular-nums text-text-secondary md:pl-6">
-                    {row.rank}
+                    {index + 1}
                   </td>
                   <td className="py-2">
                     <span className="flex items-center gap-2">

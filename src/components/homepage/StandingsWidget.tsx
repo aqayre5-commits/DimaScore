@@ -53,7 +53,7 @@ export function StandingsWidget({
                   key={row.teamId ?? idx}
                   className="border-b border-border-subtle last:border-b-0"
                 >
-                  <td className="py-1.5 text-center tabular-nums text-text-tertiary">{row.rank}</td>
+                  <td className="py-1.5 text-center tabular-nums text-text-tertiary">{idx + 1}</td>
                   <td className="py-1.5">
                     <div className="flex items-center gap-1.5">
                       <Flag

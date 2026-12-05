@@ -75,7 +75,7 @@ export function TeamStandingsSection({
                 </tr>
               </thead>
               <tbody className="divide-y divide-border-subtle/50">
-                {rows.map((row) => {
+                {rows.map((row, index) => {
                   const isHighlighted = row.teamId === highlightTeamId;
                   return (
                     <tr
@@ -88,7 +88,7 @@ export function TeamStandingsSection({
                       )}
                     >
                       <td className="px-2 py-2 text-center tabular-nums text-text-tertiary">
-                        {row.rank}
+                        {index + 1}
                       </td>
                       <td className="px-2 py-2">
                         <div className="flex items-center gap-2">

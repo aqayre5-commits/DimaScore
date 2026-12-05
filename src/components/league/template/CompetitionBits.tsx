@@ -1039,7 +1039,7 @@ export function StandingsTable({
           </tr>
         </thead>
         <tbody>
-          {(rowLimit == null ? rows : rows.slice(0, rowLimit)).map((row) => {
+          {(rowLimit == null ? rows : rows.slice(0, rowLimit)).map((row, index) => {
             const live =
               row.teamId != null && liveTeamIds.has(row.teamId)
                 ? liveScoreLabel(row.teamId, fixtures)
@@ -1072,7 +1072,7 @@ export function StandingsTable({
                 <td className="stand-pos">
                   <span className="standing-pos">
                     <i className="zone" style={color ? { background: color } : undefined} />
-                    <span className="pos-n">{row.rank}</span>
+                    <span className="pos-n">{index + 1}</span>
                   </span>
                 </td>
                 <td>

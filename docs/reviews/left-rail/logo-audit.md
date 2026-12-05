@@ -1,6 +1,6 @@
 # Competition rail logo audit
 
-All 48 competition rows were compared with the production badge at 22 CSS px at 2× device pixel ratio. Local rail vectors come from [Football Logos](https://football-logos.cc/) and retain their embedded attribution. They have valid view boxes and no raster or external image references. The overrides apply to the compact rail and drawer.
+All 48 competition rows were compared with the production badge at 22 CSS px at 2× device pixel ratio. Local rail vectors come from [Football Logos](https://football-logos.cc/) and retain their embedded attribution. They have valid view boxes and no raster or external image references. Most overrides apply to the rail and drawer. Botola Pro and the Egyptian Premier League use their listed artwork on shared competition surfaces.
 
 ## Local vectors
 
@@ -13,7 +13,7 @@ All 48 competition rows were compared with the production badge at 22 CSS px at 
 | 12  | CAF Champions League          | [`12.svg`](../../../public/competitions/rail/12.svg) · [Football Logos](https://football-logos.cc/tournaments/caf-champions-league/) · Trophy cropped from the supplied SVG |
 | 2   | UEFA Champions League         | [`2.svg`](../../../public/competitions/rail/2.svg) · [Football Logos](https://football-logos.cc/tournaments/uefa-champions-league/)                                         |
 | 186 | Algerian Ligue 1              | [`186.svg`](../../../public/competitions/rail/186.svg) · [Football Logos](https://football-logos.cc/algeria/ligue-1/)                                                       |
-| 233 | Egyptian Premier League       | [`233.svg`](../../../public/competitions/rail/233.svg) · [Football Logos](https://football-logos.cc/egypt/egyptian-premier-league/)                                         |
+| 233 | Egyptian Premier League | [ORA League SVG](../../../public/competitions/egyptian-premier-league.svg) · [Egyptian Pro League](https://www.egyptianproleague.com/) · [Football Logos reference](https://football-logos.cc/egypt/egyptian-premier-league/) |
 | 202 | Tunisian Ligue 1              | [`202.svg`](../../../public/competitions/rail/202.svg) · [Football Logos](https://football-logos.cc/tunisia/ligue-1/)                                                       |
 | 61  | Ligue 1                       | [`61.svg`](../../../public/competitions/rail/61.svg) · [Football Logos](https://football-logos.cc/france/ligue-1/)                                                          |
 | 78  | Bundesliga                    | [`78.svg`](../../../public/competitions/rail/78.svg) · [Football Logos](https://football-logos.cc/germany/bundesliga/)                                                      |

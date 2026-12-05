@@ -453,7 +453,7 @@ export function TournamentStages({
               </tr>
             </thead>
             <tbody>
-              {thirds.map((x) => {
+              {thirds.map((x, index) => {
                 const team = x.row.team;
                 const name = team ? getTeamDisplayName(team, locale) : '—';
                 const g = groups.find((gr) => gr.label === x.group);
@@ -480,8 +480,8 @@ export function TournamentStages({
                       x.qualifies && x.rank === thirdsAdvance ? 'last-qualifier' : undefined
                     }
                   >
-                    <td aria-label={x.qualifies ? `${x.rank} · ${tT('qualifies')}` : undefined}>
-                      {x.rank}
+                    <td aria-label={x.qualifies ? `${index + 1} · ${tT('qualifies')}` : undefined}>
+                      {index + 1}
                     </td>
                     <th scope="row">
                       {team?.slug ? (

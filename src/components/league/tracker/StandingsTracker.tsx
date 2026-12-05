@@ -62,7 +62,8 @@ function TrackerEditionView({ edition, locale }: { edition: TrackerEdition; loca
   const { teams, weeks } = edition;
   const week = weeks[weekIndex];
   const clubsById = new Map(teams.map((club) => [club.id, club]));
-  const rows = view === 'top' ? week.rows.slice(0, 7) : week.rows.slice(-7);
+  const positionOffset = view === 'bottom' ? Math.max(0, week.rows.length - 7) : 0;
+  const rows = week.rows.slice(positionOffset, positionOffset + 7);
   const firstRelegation = rows.find(({ zone }) => zone === 'relegation');
   const defaultClub =
     (view === 'top' ? rows.at(-1)?.teamId : firstRelegation?.teamId) ??
@@ -234,7 +235,7 @@ function TrackerEditionView({ edition, locale }: { edition: TrackerEdition; loca
                 </tr>
               </thead>
               <tbody>
-                {rows.map((row) => {
+                {rows.map((row, index) => {
                   const club = clubsById.get(row.teamId);
                   if (!club) return null;
                   const movement = row.previousRank == null ? 0 : row.previousRank - row.rank;
@@ -248,7 +249,7 @@ function TrackerEditionView({ edition, locale }: { edition: TrackerEdition; loca
                       data-selected={row.teamId === focus?.id || undefined}
                       data-tracker-zone={zone ? row.zone : undefined}
                     >
-                      <td>{number(row.rank)}</td>
+                      <td>{number(positionOffset + index + 1)}</td>
                       <th scope="row">
                         <button
                           className="tracker-club-button"

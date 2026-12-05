@@ -130,7 +130,7 @@ export function MiniStandingsPreview({
                   </tr>
                 </thead>
                 <tbody>
-                  {groupRows.map((row) => {
+                  {groupRows.map((row, index) => {
                     const teamName = stripWomenSuffix(
                       arabicTeamName(row.team, locale) ??
                         row.team?.name[locale] ??
@@ -150,7 +150,7 @@ export function MiniStandingsPreview({
                         )}
                       >
                         <td className="py-1.5 pl-4 pr-2 text-start tabular-nums text-text-secondary md:pl-6">
-                          {row.rank}
+                          {index + 1}
                         </td>
                         <td className="py-1.5">
                           <span className="flex items-center gap-2">

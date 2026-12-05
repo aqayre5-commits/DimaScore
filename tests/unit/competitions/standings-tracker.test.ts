@@ -4,7 +4,11 @@ import {
   trackerRoundNumber,
   type TrackerFixture,
 } from '@/lib/competitions/standings-tracker';
-import { trackerTeamCount } from '@/lib/competitions/standings-tracker-policy';
+import {
+  datedTrackerAdjustments,
+  trackerSeasonRounds,
+  trackerTeamCount,
+} from '@/lib/competitions/standings-tracker-policy';
 import { PREMIER_LEAGUE_ID } from '@/lib/competitions/premier-league-featured';
 
 const teams = [
@@ -158,6 +162,29 @@ describe('Standings tracker', () => {
     expect(trackerTeamCount(135, 2026)).toBe(20);
     expect(trackerTeamCount(135, 2025)).toBe(20);
     expect(trackerTeamCount(61, 2026)).toBe(18);
+  });
+
+  it('charts completed matchweeks before the remaining schedule is published', () => {
+    const edition = buildStandingsTrackerEdition({
+      competitionId: 233,
+      seasonYear: 2026,
+      teams,
+      today: '2026-09-03',
+      lastCompleteRound: 1,
+      fixtures: [
+        game(1, 1, '2026-08-27', 1, 2, 1, 0),
+        game(2, 1, '2026-08-28', 3, 4, 1, 0),
+        game(3, 2, '2026-09-02', 1, 3, 1, 0),
+      ],
+    });
+    expect(edition.weeks.map(({ number }) => number)).toEqual([1]);
+    expect(edition.weeks[0].rows.map(({ rank }) => rank)).toEqual([1, 2, 3, 4]);
+    expect(trackerTeamCount(233, 2026)).toBe(20);
+    expect(trackerSeasonRounds(233, 20)).toBe(19);
+    expect(trackerSeasonRounds(202, 16)).toBe(30);
+    expect(datedTrackerAdjustments(44, 2026)).toEqual([
+      { teamId: 15409, effectiveDate: '2026-11-24', points: -3 },
+    ]);
   });
 
   it('uses later recorded results after an interrupted match without scoring the interruption', () => {

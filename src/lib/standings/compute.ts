@@ -12,36 +12,21 @@ export interface ComputeFixture extends RankingFixture {
 
 const FINISHED = new Set(['FT', 'AET', 'PEN', 'WO', 'AWD']);
 
-function reconcileLeagueRanks(rows: StandingRow[], seasonYear: number): StandingRow[] {
+function reconcileLeagueRanks(
+  rows: StandingRow[],
+  fixtures: ComputeFixture[],
+  seasonYear: number,
+): StandingRow[] {
   const competitionId = rows[0]?.competitionId;
   if (competitionId == null || getCompetitionFormat(competitionId, seasonYear)?.kind !== 'league')
     return rows;
 
-  const teams = rows.filter(({ teamId }) => teamId != null);
-  const pointsByRank = new Map<number, number>();
-  const mixedPointRank = teams.some((row) => {
-    const points = pointsByRank.get(row.rank);
-    pointsByRank.set(row.rank, row.points);
-    return points != null && points !== row.points;
-  });
-  if (!mixedPointRank) return rows;
+  const ranks = rows.filter(({ teamId }) => teamId != null).map(({ rank }) => rank);
+  if (new Set(ranks).size === ranks.length) return rows;
 
-  // A stale provider rank cannot place clubs with different points in the same
-  // position. Keep provider tie-breaks within a given points total.
-  const ordered = teams.sort((a, b) => b.points - a.points || a.rank - b.rank);
-  const tied: StandingRow[][] = [];
-  for (const row of ordered) {
-    const bucket = tied.at(-1);
-    if (bucket?.[0].points === row.points && bucket[0].rank === row.rank) bucket.push(row);
-    else tied.push([row]);
-  }
-  let nextRank = 1;
-  const ranked = tied.flatMap((bucket) => {
-    const rank = nextRank;
-    nextRank += bucket.length;
-    return bucket.map((row) => ({ ...row, rank, rankEnd: nextRank - 1, provisional: true }));
-  });
-  return [...ranked, ...rows.filter(({ teamId }) => teamId == null)];
+  // Reconcile point totals and use edition rules for slots that the provider shares.
+  // Distinct provider slots preserve existing tiebreaks within each point total.
+  return rankProvisionalStandings(rows, fixtures, { keepProviderTieBreaks: true });
 }
 
 /**
@@ -50,7 +35,7 @@ function reconcileLeagueRanks(rows: StandingRow[], seasonYear: number): Standing
  * partially synced — rebuild the whole group from those results: aggregate P/W/D/L/GF/GA/GD/Pts
  * (+ a W/D/L form string) and apply the edition ranking policy. Groups whose API table already accounts
  * for every finished fixture, or that have no finished fixtures, keep their provider totals and
- * tie-breaks. League positions are reconciled only when a provider rank spans different points.
+ * tie-breaks. League positions are reconciled when the provider shares a rank.
  *
  * Used to fix cases where the upstream standings feed is empty/stale but the fixture results are
  * correct (e.g. the WC 2026 origin-cache gap). The team→group mapping comes from the standings rows
@@ -97,22 +82,19 @@ export function applyComputedStandings(
         byTeam.has(f.awayTeamId!) &&
         isStandingsFixture(groupRows[0]?.competitionId, seasonYear, f.round),
     );
-    if (groupFinished.length === 0) continue;
-
-    // Trust the API table only if it already reflects every finished result. Each finished
-    // fixture contributes 2 to the group's total `played` (home + away). If the API sum is
-    // short, the feed is empty or stale/partial (e.g. a just-finished match not yet synced),
-    // so rebuild the whole group from fixtures. Real, fully-synced leagues skip this and keep
-    // their API table verbatim (point deductions, H2H tiebreakers).
+    // Rebuild a stale table only when fixtures cover the existing baseline of every club.
     const apiPlayed = groupRows.reduce((sum, r) => sum + (r.played ?? 0), 0);
-    if (apiPlayed >= groupFinished.length * 2) continue;
-
     const counts = new Map<number, number>();
-    for (const f of groupFinished) {
-      for (const id of [f.homeTeamId!, f.awayTeamId!]) counts.set(id, (counts.get(id) ?? 0) + 1);
+    const missingResults = apiPlayed < groupFinished.length * 2;
+    if (missingResults) {
+      for (const f of groupFinished) {
+        for (const id of [f.homeTeamId!, f.awayTeamId!]) counts.set(id, (counts.get(id) ?? 0) + 1);
+      }
     }
-    // Never replace a provider baseline with a smaller per-team fixture sample.
-    if (groupRows.some((r) => r.played > (counts.get(r.teamId ?? -1) ?? 0))) continue;
+    if (!missingResults || groupRows.some((r) => r.played > (counts.get(r.teamId ?? -1) ?? 0))) {
+      byGroup.set(group, reconcileLeagueRanks(groupRows, groupFinished, seasonYear));
+      continue;
+    }
     const adjustments = new Map(
       groupRows.map((r) => [
         r.teamId,
@@ -150,7 +132,5 @@ export function applyComputedStandings(
     byGroup.set(group, rankProvisionalStandings(groupRows, groupFinished));
   }
 
-  return [...byGroup]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .flatMap(([, rows]) => reconcileLeagueRanks(rows, seasonYear));
+  return [...byGroup].sort(([a], [b]) => a.localeCompare(b)).flatMap(([, rows]) => rows);
 }

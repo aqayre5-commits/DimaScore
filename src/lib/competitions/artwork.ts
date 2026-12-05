@@ -14,7 +14,7 @@ export const CURATED_LOGOS: Record<number, string> = {
 /** Competition IDs whose API-Football logos are dark artwork that needs
  *  inversion (white) on our dark theme. Curated logos are included. */
 export const DARK_LOGOS: Set<number> = new Set([
-  2, 3, 29, 36, 39, 61, 82, 140, 203, 233, 525, 848, 922, 1191,
+  2, 3, 29, 36, 39, 61, 82, 140, 203, 525, 848, 922, 1191,
 ]);
 
 /** Sub-nation flag emojis (Unicode tag sequences). */

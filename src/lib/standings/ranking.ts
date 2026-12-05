@@ -1,4 +1,5 @@
 import type { StandingRow } from '@/lib/db/queries';
+import { parseRoundNumber } from '@/lib/ingestion/round';
 import { SCORED_STATUSES_ARRAY } from '@/lib/match-status';
 
 export interface RankingFixture {
@@ -22,7 +23,8 @@ type Policy =
   | 'ligue1'
   | 'serieA'
   | 'bundesliga'
-  | 'laliga';
+  | 'laliga'
+  | 'tunisiaLigue1';
 type Row = StandingRow & { teamId: number };
 type Criterion = (row: Row) => number | null;
 
@@ -46,6 +48,7 @@ export function rankingPolicy(competitionId?: number, edition?: number): Policy 
   if (competitionId === 135 && [2025, 2026].includes(edition)) return 'serieA';
   if (competitionId === 78 && [2024, 2025, 2026].includes(edition)) return 'bundesliga';
   if (competitionId === 140 && [2024, 2025, 2026].includes(edition)) return 'laliga';
+  if (competitionId === 202 && edition >= 2025) return 'tunisiaLigue1';
   return null;
 }
 
@@ -60,7 +63,12 @@ export function isStandingsFixture(
   const policy = rankingPolicy(competitionId, edition);
   if (policy === 'uefaLeague')
     return /^(?:league[ -](?:phase|stage)|regular season)(?:\b|$)/i.test(round ?? '');
-  if (policy && ['frmf', 'premier', 'ligue1', 'serieA', 'bundesliga', 'laliga'].includes(policy))
+  if (
+    policy &&
+    ['frmf', 'premier', 'ligue1', 'serieA', 'bundesliga', 'laliga', 'tunisiaLigue1'].includes(
+      policy,
+    )
+  )
     return /^(?:regular season|league(?: -|$))/i.test(round ?? '');
   if (policy || [1, 2, 3, 4, 6, 12, 20, 525, 848, 922].includes(competitionId ?? 0))
     return /^groups?\b/i.test(round ?? '');
@@ -93,7 +101,12 @@ function partition(rows: Row[], criteria: Criterion[], rest: (rows: Row[]) => Ro
     .flatMap(([, tied]) => partition(tied, remaining, rest));
 }
 
-function miniTable(rows: Row[], fixtures: RankingFixture[], legs: number) {
+function miniTable(
+  rows: Row[],
+  fixtures: RankingFixture[],
+  legs: number,
+  requireHomeAndAway = false,
+) {
   const ids = new Set(rows.map((r) => r.teamId));
   const results = fixtures.filter(
     (f) =>
@@ -109,7 +122,9 @@ function miniTable(rows: Row[], fixtures: RankingFixture[], legs: number) {
   }
   if (
     pairs.size !== (rows.length * (rows.length - 1)) / 2 ||
-    [...pairs.values()].some((count) => count !== legs)
+    [...pairs.values()].some((count) => count !== legs) ||
+    (requireHomeAndAway &&
+      new Set(results.map((f) => `${f.homeTeamId}:${f.awayTeamId}`)).size !== results.length)
   )
     return null;
 
@@ -206,9 +221,49 @@ function uefaCriteria(rows: Row[], fixtures: RankingFixture[], matchdays: number
     : during;
 }
 
+function tunisiaFirstLegCriteria(rows: Row[], fixtures: RankingFixture[]): Criterion[] {
+  // FTF July 2025 regulations, Art. 33: one 16-club league, home and away.
+  const matchdays = 15;
+  const records = new Map(
+    rows.map(({ teamId }) => [
+      teamId,
+      { played: 0, rounds: new Set<number>(), opponents: new Set<number>(), diff: 0, goals: 0 },
+    ]),
+  );
+  for (const fixture of fixtures) {
+    const round = fixture.round && parseRoundNumber(fixture.round);
+    if (typeof round !== 'number' || round < 1 || round > matchdays) continue;
+    const home = records.get(fixture.homeTeamId!);
+    const away = records.get(fixture.awayTeamId!);
+    if (!home || !away) continue;
+    const homeGoals = fixture.homeScore!;
+    const awayGoals = fixture.awayScore!;
+    home.played++;
+    away.played++;
+    home.rounds.add(round);
+    away.rounds.add(round);
+    home.opponents.add(fixture.awayTeamId!);
+    away.opponents.add(fixture.homeTeamId!);
+    home.diff += homeGoals - awayGoals;
+    away.diff += awayGoals - homeGoals;
+    home.goals += homeGoals;
+    away.goals += awayGoals;
+  }
+  return (['diff', 'goals'] as const).map((key) => (row) => {
+    const record = records.get(row.teamId);
+    return record &&
+      record.played === matchdays &&
+      record.rounds.size === matchdays &&
+      record.opponents.size === matchdays
+      ? record[key]
+      : null;
+  });
+}
+
 export function rankProvisionalStandings(
   rows: StandingRow[],
   observations: Iterable<RankingFixture>,
+  { keepProviderTieBreaks = false } = {},
 ): StandingRow[] {
   const teams = rows.filter((row): row is Row => row.teamId != null);
   const { competitionId, seasonYear } = teams[0] ?? {};
@@ -244,6 +299,8 @@ export function rankProvisionalStandings(
       );
     };
   const recordedFixtures = fixtures.filter(isRecordedStandingResult);
+  const tunisiaFirstLeg =
+    policy === 'tunisiaLigue1' ? tunisiaFirstLegCriteria(teams, recordedFixtures) : [];
   const laliga = (tied: Row[]): Row[][] =>
     byHeadToHead(
       tied,
@@ -311,6 +368,20 @@ export function rankProvisionalStandings(
         );
       case 'laliga':
         return laliga(tied);
+      case 'tunisiaLigue1': {
+        // FTF Art. 22: direct points and aggregate GD, first-leg-phase totals, then
+        // goals among the clubs still tied. Fair play and federation draws are unavailable.
+        const direct = miniTable(tied, recordedFixtures, 2, true);
+        if (!direct) return unresolved(tied);
+        return partition(
+          tied,
+          [(row) => direct.get(row.teamId)!.points, (row) => direct.get(row.teamId)!.diff],
+          (level) =>
+            partition(level, tunisiaFirstLeg, (stillTied) =>
+              byHeadToHead(stillTied, recordedFixtures, 2, ['goals'], unresolved),
+            ),
+        );
+      }
       case 'uefaLeague':
         return partition(tied, uefa, unresolved);
       default:
@@ -318,17 +389,27 @@ export function rankProvisionalStandings(
     }
   };
   let rank = 1;
-  const buckets = partition(teams, [(r) => r.points], criteria);
+  const buckets = partition(
+    teams,
+    keepProviderTieBreaks ? [(r) => r.points, (r) => -r.rank] : [(r) => r.points],
+    criteria,
+  );
   return [
     ...buckets.flatMap((bucket) => {
       const rankEnd = rank + bucket.length - 1;
-      const sorted = [...bucket].sort((a, b) =>
-        policy === 'uefaLeague'
-          ? (a.team?.code ?? a.team?.shortName?.en ?? a.team?.name.en ?? '').localeCompare(
-              b.team?.code ?? b.team?.shortName?.en ?? b.team?.name.en ?? '',
-              'en',
-            ) || a.rank - b.rank
-          : a.rank - b.rank,
+      // Measured totals can order the display of a tie without deciding an official position.
+      const sorted = partition(bucket, overall, unresolved).flatMap((level) =>
+        [...level].sort(
+          (a, b) =>
+            (policy === 'uefaLeague'
+              ? (a.team?.code ?? a.team?.shortName?.en ?? a.team?.name.en ?? '').localeCompare(
+                  b.team?.code ?? b.team?.shortName?.en ?? b.team?.name.en ?? '',
+                  'en',
+                )
+              : 0) ||
+            a.rank - b.rank ||
+            a.teamId - b.teamId,
+        ),
       );
       const result = sorted.map((row) => ({ ...row, rank, rankEnd, provisional: true }));
       rank = rankEnd + 1;

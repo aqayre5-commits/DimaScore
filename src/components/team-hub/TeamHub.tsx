@@ -382,12 +382,12 @@ export function TeamHub({
         (f) => f.competitionId === s.competitionId && f.seasonYear === s.seasonYear,
       ),
     );
-    const rows = provisional.map((r) => (
+    const rows = provisional.map((r, index) => (
       <tr
         key={`${r.groupLabel}-${r.teamId}`}
         className={r.teamId === team.id ? 'nt-current-team' : undefined}
       >
-        <td>{fmtNumber(r.rank, locale)}</td>
+        <td>{fmtNumber(index + 1, locale)}</td>
         <th scope="row">
           <span className="nt-teamcell">
             <TeamMark

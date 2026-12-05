@@ -12,12 +12,14 @@ export const COMPETITION_LOGO_FULL: Record<number, string> = {
 export const COMPETITION_LOGO_OVERRIDES: Record<number, string> = {
   1: '/competitions/wc-2026-128.webp', // Senior WC light copy (sidebar, ticker, rails, etc.)
   6: '/competitions/afcon-trophy.svg', // AFCON
+  200: '/competitions/rail/200.svg', // Botola Pro Inwi
+  233: '/competitions/egyptian-premier-league.svg', // ORA League
   922: '/competitions/wafcon-trophy.png', // WAFCON
 };
 
 /** Verified competition artwork sized for the shared navigation rail. */
 const RAIL_VECTOR_LOGOS = new Set([
-  200, 39, 140, 307, 12, 2, 186, 233, 202, 61, 78, 135, 201, 203, 45, 143, 3, 848, 15, 4, 9, 5, 525,
+  39, 140, 307, 12, 2, 186, 202, 61, 78, 135, 201, 203, 45, 143, 3, 848, 15, 4, 9, 5, 525,
 ]);
 
 const RAIL_THEMED_LOGOS: Partial<Record<number, { logo: string; darkLogo: string }>> = {

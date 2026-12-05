@@ -43,7 +43,7 @@ export function CupGroupsSummary({ standings, locale }: CupGroupsSummaryProps) {
               <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-text-tertiary">
                 {t('groupLabel', { label: groupLabel })}
               </p>
-              {top2.map((row) => {
+              {top2.map((row, index) => {
                 const name =
                   arabicTeamName(row.team, locale) ??
                   row.team?.shortName[locale] ??
@@ -55,7 +55,7 @@ export function CupGroupsSummary({ standings, locale }: CupGroupsSummaryProps) {
                 return (
                   <div key={row.teamId ?? row.rank} className="flex items-center gap-1.5 py-0.5">
                     <span className="w-4 text-[10px] tabular-nums text-text-tertiary">
-                      {row.rank}
+                      {index + 1}
                     </span>
                     <Flag
                       countryCode={row.team?.countryCode}

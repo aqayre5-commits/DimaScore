@@ -68,9 +68,7 @@ export function CupOverviewTab({
                     key={row.teamId ?? idx}
                     className="border-b border-border-subtle last:border-0"
                   >
-                    <td className="py-2 pl-4 tabular-nums text-text-tertiary">
-                      {row.rank ?? idx + 1}
-                    </td>
+                    <td className="py-2 pl-4 tabular-nums text-text-tertiary">{idx + 1}</td>
                     <td className="py-2">
                       <div className="flex items-center gap-2">
                         <Flag
