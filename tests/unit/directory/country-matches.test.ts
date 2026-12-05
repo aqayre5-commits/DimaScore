@@ -117,6 +117,50 @@ describe('Morocco directory matches', () => {
     expect(html).toMatch(/"country-score">0<small> \(4\)<\/small>/);
   });
 
+  it('isolates both featured scores and keeps shootout numbers beside their own teams in Arabic', () => {
+    const render = (score: Partial<CountryDirectoryFixture>, featured: boolean) =>
+      renderToStaticMarkup(
+        createElement(
+          QueryClientProvider,
+          { client: new QueryClient() },
+          createElement(CountryDirectoryMatchCard, {
+            locale: 'ar',
+            fixture: { ...fixture, awaitingUpdate: false, ...score },
+            ...(featured && { featuredDetails: 'تقرير المباراة' }),
+          }),
+        ),
+      );
+    const result = render({ statusCode: 'FT', homeScore: 12, awayScore: 2 }, true);
+    const score = '<bdi dir="ltr">12</bdi><span>–</span><bdi dir="ltr">2</bdi>';
+    expect(result).toContain(score);
+    expect(result.indexOf(score)).toBeGreaterThan(result.indexOf('<bdi>المغرب</bdi>'));
+    expect(result.indexOf(score)).toBeLessThan(result.indexOf('<bdi>إنجلترا</bdi>'));
+
+    const penalties = {
+      statusCode: 'PEN',
+      homeScore: 0,
+      awayScore: 0,
+      homeScorePen: 5,
+      awayScorePen: 4,
+    };
+    expect(render(penalties, true)).toMatch(
+      /hero-penalty-score"><bdi dir="ltr">5<\/bdi><span>–<\/span><bdi dir="ltr">4<\/bdi>/,
+    );
+    const stacked = render(penalties, false);
+    const home = stacked.match(
+      /country-match-team-name">المغرب<\/bdi><bdi dir="ltr" class="country-score">/,
+    );
+    const away = stacked.match(
+      /country-match-team-name">إنجلترا<\/bdi><bdi dir="ltr" class="country-score">/,
+    );
+    expect(home).toBeTruthy();
+    expect(away).toBeTruthy();
+    expect(stacked).toMatch(
+      /country-score">0<small> \(5\)<\/small><\/bdi><\/span><span class="country-game-team"/,
+    );
+    expect(stacked).toMatch(/country-score">0<small> \(4\)<\/small><\/bdi>/);
+  });
+
   it('renders the loader-provided local kickoff without using the browser timezone', () => {
     const html = renderToStaticMarkup(
       createElement(

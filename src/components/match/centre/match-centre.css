@@ -89,11 +89,6 @@
   padding-block: 12px 21px;
   padding-inline: 0;
 }
-/* Mirror the two scores with their teams while keeping each number intact. */
-.mc .mc-score-pair {
-  display: inline-flex;
-  white-space: nowrap;
-}
 .mc .mc-team {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { MoroccanPerformance } from '@/lib/db/queries/right-rail';
 import type { Locale } from '@/lib/i18n/config';
 import { PlayerPhoto } from '@/components/shared/PlayerPhoto';
+import { ScorePair } from '@/components/shared/ScorePair';
 
 interface Props {
   performances: MoroccanPerformance[];
@@ -60,7 +61,9 @@ export function HomeLionsAbroad({ performances, locale, labels }: Props) {
               <div className="min-w-0 flex-1">
                 <p className="truncate text-xs font-semibold text-text-primary">{p.playerName}</p>
                 <p className="mt-0.5 truncate text-[11px] text-text-tertiary">
-                  {p.homeTeamName} {p.homeScore}-{p.awayScore} {p.awayTeamName}
+                  <bdi>{p.homeTeamName}</bdi>{' '}
+                  <ScorePair home={p.homeScore} away={p.awayScore} separator="-" />{' '}
+                  <bdi>{p.awayTeamName}</bdi>
                 </p>
                 {hasBadge && (
                   <div className="mt-1 flex flex-wrap gap-1">

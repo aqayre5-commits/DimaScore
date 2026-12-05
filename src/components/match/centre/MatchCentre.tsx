@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import type { MatchLineup, MatchTeamStats } from '@/lib/db/queries/match-detail';
 import { useLiveFixtures } from '@/hooks/useLiveFixtures';
 import { LocalTime } from '@/components/shared/LocalTime';
+import { ScorePair } from '@/components/shared/ScorePair';
 import { isStandingsFixture } from '@/lib/standings/ranking';
 import { isPendingFinal, overlayLiveStandings } from '@/lib/standings/overlay-live';
 import { isLive } from '@/lib/match-status';
@@ -28,7 +29,7 @@ import {
 } from '@/lib/match/match-centre';
 import { EventIcon, NavIcon } from './icons';
 import { Lineups } from './Lineups';
-import { Mark, MatchScoreCard, MatchScorePair, useMatchScore } from './MatchBoard';
+import { Mark, MatchScoreCard, useMatchScore } from './MatchBoard';
 import { useCentreData } from './useCentreData';
 import type { McMatch, McTable, McTeam, McUpcoming } from './types';
 import { keyLineups, playerDisplayName } from '@/lib/match/player-identity';
@@ -46,8 +47,6 @@ const ALIASES: Record<string, TabId> = {
 };
 
 type T = ReturnType<typeof useTranslations<'matchCentre'>>;
-
-const pair = (h: number, a: number) => <bdi dir="ltr">{`${h}–${a}`}</bdi>;
 
 // ── Building blocks ──────────────────────────────────────────────────────────────────────
 
@@ -239,7 +238,7 @@ function IncidentRow({ i, m, t }: { i: Incident; m: McMatch; t: T }) {
         <strong>{who(i.player)}</strong>
         <small>{`${label} · ${extra}`}</small>
       </span>
-      <b className="mc-miniscore">{i.score ? pair(i.score[0], i.score[1]) : null}</b>
+      <b className="mc-miniscore">{i.score && <ScorePair home={i.score[0]} away={i.score[1]} />}</b>
       <Mark
         src={team.logo}
         size={36}
@@ -262,7 +261,12 @@ function Feed({ items, m, t, empty }: { items: FeedItem[]; m: McMatch; t: T; emp
           it.type === 'break' ? (
             <li key={it.key} className="mc-break">
               {it.label}
-              {it.score ? <> · {pair(it.score[0], it.score[1])}</> : null}
+              {it.score && (
+                <>
+                  {' '}
+                  · <ScorePair home={it.score[0]} away={it.score[1]} />
+                </>
+              )}
             </li>
           ) : (
             <IncidentRow key={it.inc.key} i={it.inc} m={m} t={t} />
@@ -431,7 +435,12 @@ function Summary({
                 {match.home.name}
               </bdi>{' '}
               <span className="mc-recap-score">
-                <MatchScorePair home={score.home} away={score.away} separator="-" />
+                <ScorePair
+                  className="mc-score-pair"
+                  home={score.home}
+                  away={score.away}
+                  separator="-"
+                />
               </span>{' '}
               <bdi className="mc-recap-label" title={match.away.name}>
                 {match.away.name}
@@ -583,7 +592,8 @@ function Standings({
                     <>
                       {' '}
                       <span className="standing-live">
-                        {t('table.live')} <bdi dir="ltr">{r.live.join('-')}</bdi>
+                        {t('table.live')}{' '}
+                        <ScorePair home={r.live[0]} away={r.live[1]} separator="-" />
                       </span>
                     </>
                   )}

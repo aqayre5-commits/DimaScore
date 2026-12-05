@@ -321,9 +321,9 @@ describe('hero board markup', () => {
     ];
     const html = render('ar', events, { home: 12, away: 2 });
     const regulationPair =
-      '<span class="mc-score-pair"><bdi dir="ltr">12</bdi><span>–</span><bdi dir="ltr">2</bdi></span>';
+      '<span class="inline-flex whitespace-nowrap mc-score-pair"><bdi dir="ltr">12</bdi><span>–</span><bdi dir="ltr">2</bdi></span>';
     const recapPair =
-      '<span class="mc-score-pair"><bdi dir="ltr">12</bdi><span>-</span><bdi dir="ltr">2</bdi></span>';
+      '<span class="inline-flex whitespace-nowrap mc-score-pair"><bdi dir="ltr">12</bdi><span>-</span><bdi dir="ltr">2</bdi></span>';
     expect(html).toContain(regulationPair);
     expect(html).toContain(recapPair);
   });
@@ -331,7 +331,7 @@ describe('hero board markup', () => {
   it('keeps shootout scores in the same home-away order as the teams', () => {
     const html = render('ar', [], { home: 0, away: 0 }, { home: 9, away: 10 });
     const penaltyPair =
-      '<span class="mc-score-pair"><bdi dir="ltr">9</bdi><span>–</span><bdi dir="ltr">10</bdi></span>';
+      '<span class="inline-flex whitespace-nowrap mc-score-pair"><bdi dir="ltr">9</bdi><span>–</span><bdi dir="ltr">10</bdi></span>';
     expect(html).toContain(`ترجيح ${penaltyPair}`);
   });
 
@@ -339,7 +339,7 @@ describe('hero board markup', () => {
     const html = render('en', [], { home: 0, away: 0 });
     expect(html).toContain('class="mc-board"');
     expect(html).toContain(
-      '<span class="mc-score-pair"><bdi dir="ltr">0</bdi><span>–</span><bdi dir="ltr">0</bdi></span>',
+      '<span class="inline-flex whitespace-nowrap mc-score-pair"><bdi dir="ltr">0</bdi><span>–</span><bdi dir="ltr">0</bdi></span>',
     );
     expect(html).not.toContain('mc-more-scorers');
   });

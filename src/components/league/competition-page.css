@@ -668,11 +668,6 @@ html:not([data-theme='light']) .pl-phase.playing {
   font-variant-numeric: tabular-nums;
 }
 
-.when .when-score {
-  display: block;
-  white-space: nowrap;
-}
-
 .pl .sooncard .pair {
   min-width: 0;
   margin: 0;

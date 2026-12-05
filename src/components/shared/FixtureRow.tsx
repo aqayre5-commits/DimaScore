@@ -132,7 +132,8 @@ export function FixtureRow({
                 {homeName}
               </span>
               {hasScore && (
-                <span
+                <bdi
+                  dir="ltr"
                   className={`text-base font-bold tabular-nums ${isLive ? 'text-score-live' : awayWon ? 'text-text-tertiary' : 'text-text-primary'}`}
                 >
                   {homeScore}
@@ -142,7 +143,7 @@ export function FixtureRow({
                       ({homeScorePen})
                     </span>
                   )}
-                </span>
+                </bdi>
               )}
             </div>
             <div className="flex items-center gap-2.5">
@@ -153,7 +154,8 @@ export function FixtureRow({
                 {awayName}
               </span>
               {hasScore && (
-                <span
+                <bdi
+                  dir="ltr"
                   className={`text-base font-bold tabular-nums ${isLive ? 'text-score-live' : homeWon ? 'text-text-tertiary' : 'text-text-primary'}`}
                 >
                   {awayScore}
@@ -163,7 +165,7 @@ export function FixtureRow({
                       ({awayScorePen})
                     </span>
                   )}
-                </span>
+                </bdi>
               )}
             </div>
           </div>

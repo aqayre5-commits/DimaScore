@@ -14,6 +14,7 @@ import { getTeamDisplayName } from '@/lib/utils/team-name';
 import { isLive, isScoredResult, presentMatchStatus } from '@/lib/match-status';
 import { matchHref } from '@/lib/seo/match-slug';
 import { MatchLink } from '@/components/shared/MatchLink';
+import { ScorePair } from '@/components/shared/ScorePair';
 import { IntentLink } from '@/components/shared/IntentLink';
 import { previewFromFixtureRow } from '@/lib/match-header-preview';
 import { LocalTime } from '@/components/shared/LocalTime';
@@ -373,6 +374,12 @@ export function UpcomingCard({
   const awaiting =
     fixture.awaitingUpdate ||
     (homeLayout && now != null && fixture.statusCode === 'NS' && kickoff.getTime() <= now);
+  const ongoing = isLive(fixture.statusCode);
+  const showScore =
+    fixture.homeScore != null &&
+    fixture.awayScore != null &&
+    (awaiting || ongoing || isScoredResult(presented));
+  const showShootout = fixture.statusCode === 'PEN' || fixture.statusCode === 'P';
   const day = (
     <LocalTime
       date={kickoff}
@@ -431,7 +438,15 @@ export function UpcomingCard({
               primary={fixture.homeTeam?.primaryColor}
               secondary={fixture.homeTeam?.secondaryColor}
             />
-            <bdi>{teamName(fixture.homeTeam, locale)}</bdi>
+            <span className="flex min-w-0 items-baseline gap-2">
+              <bdi className="flex-1">{teamName(fixture.homeTeam, locale)}</bdi>
+              {showScore && (
+                <FixtureTeamPoints
+                  score={fixture.homeScore}
+                  penalties={showShootout ? fixture.homeScorePen : null}
+                />
+              )}
+            </span>
           </div>
           <div className="teamline">
             <Crest
@@ -445,29 +460,23 @@ export function UpcomingCard({
               primary={fixture.awayTeam?.primaryColor}
               secondary={fixture.awayTeam?.secondaryColor}
             />
-            <bdi>{teamName(fixture.awayTeam, locale)}</bdi>
+            <span className="flex min-w-0 items-baseline gap-2">
+              <bdi className="flex-1">{teamName(fixture.awayTeam, locale)}</bdi>
+              {showScore && (
+                <FixtureTeamPoints
+                  score={fixture.awayScore}
+                  penalties={showShootout ? fixture.awayScorePen : null}
+                />
+              )}
+            </span>
           </div>
         </div>
         <div className="when">
           {awaiting ? (
-            <>
-              <span title={t('awaitingUpdate')}>{t('awaitingUpdateCompact')}</span>
-              {fixture.homeScore != null && fixture.awayScore != null && (
-                <bdi className="when-score">
-                  {fixture.homeScore}–{fixture.awayScore}
-                </bdi>
-              )}
-            </>
-          ) : isLive(fixture.statusCode) ? (
-            <>
-              {liveClock(fixture, locale)}{' '}
-              {fixture.homeScore != null &&
-                fixture.awayScore != null &&
-                `${fixture.homeScore}–${fixture.awayScore}`}
-            </>
-          ) : isScoredResult(presented) ? (
-            `${fixture.homeScore}–${fixture.awayScore}`
-          ) : homeLayout && presented.kind === 'status' ? (
+            <span title={t('awaitingUpdate')}>{t('awaitingUpdateCompact')}</span>
+          ) : ongoing ? (
+            liveClock(fixture, locale)
+          ) : presented.kind === 'status' && (showScore || homeLayout) ? (
             t(presented.labelKey)
           ) : (
             <LocalTime date={kickoff} locale={locale} format="time" />
@@ -574,7 +583,8 @@ export function HomeFeaturedMatch({
     away: fixture.awayScore,
   });
   const live = presented.kind === 'live';
-  const hasScore = fixture.homeScore != null && fixture.awayScore != null;
+  const { homeScore, awayScore, homeScorePen, awayScorePen } = fixture;
+  const hasScore = homeScore != null && awayScore != null;
   const kickoff = asDate(fixture.kickoffAt);
   const awaiting =
     (fixture.awaitingUpdate && (!homeLayout || live || fixture.statusCode === 'NS')) ||
@@ -592,8 +602,8 @@ export function HomeFeaturedMatch({
     showScore &&
     !awaiting &&
     (fixture.statusCode === 'P' || fixture.statusCode === 'PEN') &&
-    fixture.homeScorePen != null &&
-    fixture.awayScorePen != null;
+    homeScorePen != null &&
+    awayScorePen != null;
   const href = matchHref(locale, {
     id: fixture.id,
     homeSlug: fixture.homeTeam?.slug,
@@ -658,11 +668,7 @@ export function HomeFeaturedMatch({
   const score = (
     <strong className="bigscore">
       {showScore ? (
-        <>
-          <span>{fixture.homeScore}</span>
-          <span aria-hidden={homeLayout ? undefined : true}>–</span>
-          <span>{fixture.awayScore}</span>
-        </>
+        <ScorePair home={homeScore} away={awayScore} className="[gap:inherit]" />
       ) : !awaiting && presented.kind === 'scheduled' ? (
         <LocalTime date={kickoff} locale={locale} format="time" />
       ) : (
@@ -753,11 +759,7 @@ export function HomeFeaturedMatch({
             {shootout && (
               <span className="hero-shootout">
                 {tStatus('penalties')}{' '}
-                <span className="hero-penalty-score">
-                  <bdi>{fixture.homeScorePen}</bdi>
-                  <span>–</span>
-                  <bdi>{fixture.awayScorePen}</bdi>
-                </span>
+                <ScorePair home={homeScorePen} away={awayScorePen} className="hero-penalty-score" />
               </span>
             )}
           </div>
@@ -778,6 +780,32 @@ export function HomeFeaturedMatch({
       </div>
       {homeLayout && matchLink}
     </article>
+  );
+}
+
+function FixtureTeamPoints({
+  score,
+  penalties,
+  className,
+}: {
+  score: number | null;
+  penalties: number | null;
+  className?: string;
+}) {
+  return (
+    <span className={className}>
+      <span className="inline-flex shrink-0 items-baseline gap-1 whitespace-nowrap tabular-nums">
+        <bdi dir="ltr">{score}</bdi>
+        {penalties != null && (
+          <>
+            {' '}
+            <bdi className="text-xs" dir="ltr">
+              ({penalties})
+            </bdi>
+          </>
+        )}
+      </span>
+    </span>
   );
 }
 
@@ -868,10 +896,11 @@ export function CompetitionMatchRow({
               <bdi>{teamName(fixture.homeTeam, locale)}</bdi>
             </span>
             {hasScore ? (
-              <span className="points">
-                {fixture.homeScore}
-                {hasShootout && <bdi className="text-xs"> ({fixture.homeScorePen})</bdi>}
-              </span>
+              <FixtureTeamPoints
+                className="points"
+                score={fixture.homeScore}
+                penalties={hasShootout ? fixture.homeScorePen : null}
+              />
             ) : (
               <span className="points" />
             )}
@@ -892,10 +921,11 @@ export function CompetitionMatchRow({
               <bdi>{teamName(fixture.awayTeam, locale)}</bdi>
             </span>
             {hasScore ? (
-              <span className="points">
-                {fixture.awayScore}
-                {hasShootout && <bdi className="text-xs"> ({fixture.awayScorePen})</bdi>}
-              </span>
+              <FixtureTeamPoints
+                className="points"
+                score={fixture.awayScore}
+                penalties={hasShootout ? fixture.awayScorePen : null}
+              />
             ) : (
               <span className="points" />
             )}

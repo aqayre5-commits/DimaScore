@@ -22,7 +22,7 @@
   overflow-wrap: anywhere;
 }
 
-.pl-matchweek-result > bdi {
+.pl-matchweek-result > strong {
   flex: none;
   white-space: nowrap;
 }

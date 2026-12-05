@@ -4,6 +4,7 @@ import { useMemo, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { LocalTime } from '@/components/shared/LocalTime';
 import { TeamMark } from '@/components/shared/TeamMark';
+import { ScorePair } from '@/components/shared/ScorePair';
 import { useLiveMatch } from '@/components/match/MatchLiveUpdater';
 import { useFollows } from '@/hooks/useFollows';
 import { formatLiveMinute, matchDisplayPhase, presentMatchStatus } from '@/lib/match-status';
@@ -65,24 +66,6 @@ export const Mark = ({
 const TeamName = ({ team }: { team: McTeam }) =>
   team.href ? <a href={team.href}>{team.name}</a> : <>{team.name}</>;
 
-export function MatchScorePair({
-  home,
-  away,
-  separator = '–',
-}: {
-  home: number;
-  away: number;
-  separator?: string;
-}) {
-  return (
-    <span className="mc-score-pair">
-      <bdi dir="ltr">{home}</bdi>
-      <span>{separator}</span>
-      <bdi dir="ltr">{away}</bdi>
-    </span>
-  );
-}
-
 export function MatchScoreCard({
   m,
   phase,
@@ -140,7 +123,9 @@ export function MatchScoreCard({
     status =
       homePenalties != null && awayPenalties != null
         ? t.rich('board.afterPenalties', {
-            score: () => <MatchScorePair home={homePenalties} away={awayPenalties} />,
+            score: () => (
+              <ScorePair className="mc-score-pair" home={homePenalties} away={awayPenalties} />
+            ),
           })
         : t('board.penalties');
   else if (presented.labelKey === 'fullTime') status = t('board.fullTime');
@@ -235,7 +220,7 @@ export function MatchScoreCard({
           </span>
           <strong>
             {hasScore ? (
-              <MatchScorePair home={h} away={a} />
+              <ScorePair className="mc-score-pair" home={h} away={a} />
             ) : (
               <LocalTime date={m.kickoffIso} locale={m.locale} format="time" />
             )}

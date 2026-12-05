@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import { ScorePair } from '@/components/shared/ScorePair';
 import { cn } from '@/lib/utils';
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/components/ui/tooltip';
 import { useLiveFixtures } from '@/hooks/useLiveFixtures';
@@ -117,9 +118,11 @@ export function BracketMatchCell({ match: m, className }: BracketMatchCellProps)
       {showScores ? (
         <div className="flex items-center gap-1 text-xs">
           <span className="truncate font-medium text-text-primary">{match.homeLabel}</span>
-          <span className="shrink-0 font-bold tabular-nums text-text-primary">
-            {match.homeScore ?? '–'}–{match.awayScore ?? '–'}
-          </span>
+          <ScorePair
+            home={match.homeScore ?? '–'}
+            away={match.awayScore ?? '–'}
+            className="shrink-0 font-bold tabular-nums text-text-primary"
+          />
           <span className="truncate font-medium text-text-primary">{match.awayLabel}</span>
         </div>
       ) : (
@@ -134,6 +137,14 @@ export function BracketMatchCell({ match: m, className }: BracketMatchCellProps)
       {footerLabel && (
         <p className="mt-1 truncate text-xs text-text-tertiary">
           {footerLabel}
+          {match.statusCode === 'PEN' &&
+            match.homeScorePen != null &&
+            match.awayScorePen != null && (
+              <>
+                {' '}
+                <ScorePair home={match.homeScorePen} away={match.awayScorePen} />
+              </>
+            )}
           {match.venue && ` · ${match.venue}`}
         </p>
       )}

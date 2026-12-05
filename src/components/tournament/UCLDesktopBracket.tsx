@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import { ScorePair } from '@/components/shared/ScorePair';
 import { cn } from '@/lib/utils';
 import type { Locale } from '@/lib/i18n/config';
 import type { BracketMatch, KnockoutPhase } from './BracketMatchCell';
@@ -253,7 +254,13 @@ function UCLMatchCard({ match }: { match: BracketMatch }) {
         )}
         {showScores && hasTwoLegs ? (
           <span>
-            {t('aggregate')}: {match.homeScore ?? '–'} - {match.awayScore ?? '–'}
+            {t('aggregate')}:{' '}
+            <ScorePair
+              home={match.homeScore ?? '–'}
+              away={match.awayScore ?? '–'}
+              separator="-"
+              className="gap-1"
+            />
           </span>
         ) : showScores && isSingleLeg ? (
           <span>
@@ -261,7 +268,8 @@ function UCLMatchCard({ match }: { match: BracketMatch }) {
             {match.homeScorePen != null && match.awayScorePen != null && (
               <span className="font-semibold">
                 {' '}
-                · {tm('penalties')} {match.homeScorePen}-{match.awayScorePen}
+                · {tm('penalties')}{' '}
+                <ScorePair home={match.homeScorePen} away={match.awayScorePen} separator="-" />
               </span>
             )}
           </span>

@@ -3,6 +3,7 @@
 import { useRef, useEffect, useState, useCallback, useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import { MatchLink } from '@/components/shared/MatchLink';
+import { ScorePair } from '@/components/shared/ScorePair';
 import { previewFromTickerFixture } from '@/lib/match-header-preview';
 import { Pause, Play } from 'lucide-react';
 import { Flag } from '@/components/shared/Flag';
@@ -107,9 +108,11 @@ function MatchState({ fixture, locale }: { fixture: TickerFixture; locale: Local
         {!fixture.awaitingUpdate && (
           <span className="live-pulse size-1.5 rounded-full bg-red-500" />
         )}
-        <span className="text-sm font-semibold tabular-nums text-text-primary">
-          {fixture.homeScore ?? '—'}&ndash;{fixture.awayScore ?? '—'}
-        </span>
+        <ScorePair
+          home={fixture.homeScore ?? '—'}
+          away={fixture.awayScore ?? '—'}
+          className="text-sm font-semibold tabular-nums text-text-primary"
+        />
         {fixture.awaitingUpdate ? (
           <span className="text-xs">{t('awaitingUpdate')}</span>
         ) : (
@@ -128,9 +131,11 @@ function MatchState({ fixture, locale }: { fixture: TickerFixture; locale: Local
   if (RESULT_CODES.has(fixture.statusCode)) {
     return (
       <span className="flex items-center gap-1.5 rounded px-2 py-0.5">
-        <span className="text-sm font-semibold tabular-nums text-text-primary">
-          {fixture.homeScore ?? '—'}&ndash;{fixture.awayScore ?? '—'}
-        </span>
+        <ScorePair
+          home={fixture.homeScore ?? '—'}
+          away={fixture.awayScore ?? '—'}
+          className="text-sm font-semibold tabular-nums text-text-primary"
+        />
         <span className="text-[10px] font-medium uppercase tracking-wide text-text-tertiary">
           {localizeMatchStatus(fixture.statusCode, locale)}
         </span>

@@ -5,6 +5,7 @@ import { useId, useRef, useState, type CSSProperties } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { PitchField, PitchGraphics, PitchShirt } from '@/components/match/centre/PitchGraphics';
 import { IntentLink } from '@/components/shared/IntentLink';
+import { ScorePair } from '@/components/shared/ScorePair';
 import { TeamMark } from '@/components/shared/TeamMark';
 import type { CupXIRoundKey } from '@/lib/competitions/competition-xi-rounds';
 import type { FixtureWithTeams } from '@/lib/db/queries';
@@ -42,13 +43,16 @@ function FixtureResult({ fixture, locale }: { fixture: FixtureWithTeams; locale:
   return (
     <span className="pl-matchweek-result">
       {club(fixture.homeTeam)}
-      <bdi dir="ltr">
-        <strong>
-          {fixture.homeScore == null || fixture.awayScore == null
-            ? '—'
-            : `${format.number(fixture.homeScore)}–${format.number(fixture.awayScore)}`}
-        </strong>
-      </bdi>
+      <strong>
+        {fixture.homeScore == null || fixture.awayScore == null ? (
+          '—'
+        ) : (
+          <ScorePair
+            home={format.number(fixture.homeScore)}
+            away={format.number(fixture.awayScore)}
+          />
+        )}
+      </strong>
       {club(fixture.awayTeam)}
     </span>
   );

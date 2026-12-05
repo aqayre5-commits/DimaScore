@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { MatchLink } from '@/components/shared/MatchLink';
+import { ScorePair } from '@/components/shared/ScorePair';
 import { TeamMark } from '@/components/shared/TeamMark';
 import { editionYearLabel } from '@/lib/competitions/group-stage';
 import type { CountryDirectoryFixture } from '@/lib/directory/country';
@@ -69,15 +70,13 @@ export function CountryDirectoryMatchCard({
   featuredDetails?: ReactNode;
 }) {
   const t = useTranslations('matchDetail');
-  const score = { home: fixture.homeScore, away: fixture.awayScore };
+  const { homeScore, awayScore, homeScorePen, awayScorePen } = fixture;
+  const score = { home: homeScore, away: awayScore };
   const statusCode = fixture.statusCode.toUpperCase();
   const display = presentMatchStatus(statusCode, score);
-  const knownScore = score.home != null && score.away != null;
+  const knownScore = homeScore != null && awayScore != null;
   const showShootout =
-    knownScore &&
-    statusCode === 'PEN' &&
-    fixture.homeScorePen != null &&
-    fixture.awayScorePen != null;
+    knownScore && statusCode === 'PEN' && homeScorePen != null && awayScorePen != null;
   const kickoff =
     statusCode === 'NS' && display.kind === 'scheduled' && !fixture.awaitingUpdate
       ? fixture.localKickoff
@@ -98,8 +97,8 @@ export function CountryDirectoryMatchCard({
   }
 
   const teams = [
-    { key: 'home', team: fixture.homeTeam, goals: score.home, pens: fixture.homeScorePen },
-    { key: 'away', team: fixture.awayTeam, goals: score.away, pens: fixture.awayScorePen },
+    { key: 'home', team: fixture.homeTeam, goals: homeScore, pens: homeScorePen },
+    { key: 'away', team: fixture.awayTeam, goals: awayScore, pens: awayScorePen },
   ].map((side) => ({
     ...side,
     label: getTeamDisplayName(side.team, locale),
@@ -170,11 +169,7 @@ export function CountryDirectoryMatchCard({
           <div className="hero-score">
             <strong className="bigscore">
               {showScore ? (
-                <>
-                  <bdi>{score.home}</bdi>
-                  <span>–</span>
-                  <bdi>{score.away}</bdi>
-                </>
+                <ScorePair home={homeScore} away={awayScore} className="gap-[0.12em]" />
               ) : (
                 (kickoffTime ?? <span aria-hidden="true">–</span>)
               )}
@@ -187,9 +182,7 @@ export function CountryDirectoryMatchCard({
             {showShootout && (
               <span className="hero-shootout">
                 {t('penalties')}{' '}
-                <bdi className="hero-penalty-score">
-                  {fixture.homeScorePen}–{fixture.awayScorePen}
-                </bdi>
+                <ScorePair home={homeScorePen} away={awayScorePen} className="hero-penalty-score" />
               </span>
             )}
           </div>
@@ -235,7 +228,7 @@ export function CountryDirectoryMatchCard({
             />
             <bdi className="country-match-team-name">{label}</bdi>
             {knownScore && (
-              <bdi className="country-score">
+              <bdi dir="ltr" className="country-score">
                 {goals?.toLocaleString(countryMatchLocale[locale])}
                 {showShootout && (
                   <small> ({pens?.toLocaleString(countryMatchLocale[locale])})</small>
