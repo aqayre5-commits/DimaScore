@@ -248,6 +248,19 @@ describe('worker HTML edge cache', () => {
     expect(forwarded.headers.has('x-dimascore-scheduled')).toBe(false);
   });
 
+  it('dispatches ratings on its own schedule away from fixture details', async () => {
+    origin.fetch.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    await worker.scheduled(
+      { cron: '8,23,38,53 * * * *' },
+      { CRON_SECRET: 'test-cron-only' },
+      { waitUntil: () => {} },
+    );
+    expect(origin.fetch).toHaveBeenCalledTimes(1);
+    const request = origin.fetch.mock.calls[0][0] as Request;
+    expect(new URL(request.url).pathname).toBe('/api/cron/fixture-ratings');
+    expect(request.headers.get('authorization')).toBe('Bearer test-cron-only');
+  });
+
   it('authenticates scheduled jobs and still runs the second job when the first fails', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     origin.fetch

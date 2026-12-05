@@ -1,52 +1,61 @@
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { GET } from '@/app/api/cron/fixture-details/route';
+import { GET } from '@/app/api/cron/fixture-ratings/route';
+import { ApiFootballError } from '@/lib/data/errors';
+import type { NormalizedFixturePlayer } from '@/lib/data/types';
 import { db } from '@/lib/db/client';
 import { syncMissingPremierLeagueRatings } from '@/lib/ingestion/premier-league-ratings';
 
 const mocks = vi.hoisted(() => ({
   execute: vi.fn(),
   getFixturePlayers: vi.fn(),
-  getFixturesMissingDetails: vi.fn(),
-  getPenFixturesMissingShootout: vi.fn(),
-  getScoredFixturesMissingEvents: vi.fn(),
+  getFixturesWithDetails: vi.fn(),
   recordIngestionRun: vi.fn(),
-  syncFixtureDetailsBatch: vi.fn(),
   writeFixturePlayerStats: vi.fn(),
 }));
 
-const provider = { getFixturePlayers: mocks.getFixturePlayers };
+const provider = {
+  getFixturePlayers: mocks.getFixturePlayers,
+  getFixturesWithDetails: mocks.getFixturesWithDetails,
+};
 const dialect = new PgDialect();
-const fixture = { id: '11', home_team_id: '1', away_team_id: '2' };
-const anotherFixture = { id: '12', home_team_id: '3', away_team_id: '4' };
+const claimedAt = '2026-12-05 15:53:00.000123+00';
+const fixture = { id: '11', home_team_id: '1', away_team_id: '2', claimed_at: claimedAt };
+const anotherFixture = { id: '12', home_team_id: '3', away_team_id: '4', claimed_at: claimedAt };
+
+function ratedTeam(teamId: number): NormalizedFixturePlayer {
+  return {
+    team: { id: teamId, name: 'Test team', logo: null },
+    players: [
+      {
+        player: { id: teamId * 100, name: 'Test player', photo: null },
+        statistics: [
+          { rating: '7.3' } as NormalizedFixturePlayer['players'][number]['statistics'][number],
+        ],
+      },
+    ],
+  };
+}
 
 vi.mock('@/lib/db/client', () => ({ db: { execute: mocks.execute } }));
-vi.mock('@/lib/data', () => ({
-  getDataProvider: () => ({ getFixturePlayers: mocks.getFixturePlayers }),
-}));
+vi.mock('@/lib/data', () => ({ getDataProvider: () => provider }));
 vi.mock('@/lib/ops/ingestion-state', () => ({
   recordIngestionRun: mocks.recordIngestionRun,
 }));
-vi.mock('@/lib/ingestion/fixture-details', () => ({
-  getFixturesMissingDetails: mocks.getFixturesMissingDetails,
-  getPenFixturesMissingShootout: mocks.getPenFixturesMissingShootout,
-  getScoredFixturesMissingEvents: mocks.getScoredFixturesMissingEvents,
-  syncFixtureDetailsBatch: mocks.syncFixtureDetailsBatch,
-}));
-vi.mock('@/lib/ingestion/fixture-player-stats', () => ({
+vi.mock('@/lib/ingestion/fixture-player-stats', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/ingestion/fixture-player-stats')>()),
   writeFixturePlayerStats: mocks.writeFixturePlayerStats,
 }));
 
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.execute.mockResolvedValue({ rows: [] });
-  mocks.getFixturesMissingDetails.mockResolvedValue([]);
-  mocks.getPenFixturesMissingShootout.mockResolvedValue([]);
-  mocks.getScoredFixturesMissingEvents.mockResolvedValue([]);
+  mocks.getFixturesWithDetails.mockResolvedValue([]);
   mocks.getFixturePlayers.mockResolvedValue([]);
   mocks.writeFixturePlayerStats.mockResolvedValue(0);
-  vi.stubEnv('CRON_SECRET', 'fixture-details-test-secret');
+  vi.stubEnv('CRON_SECRET', 'fixture-ratings-test-secret');
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  vi.spyOn(console, 'info').mockImplementation(() => undefined);
 });
 
 afterEach(() => {
@@ -56,8 +65,8 @@ afterEach(() => {
 
 function callCron() {
   return GET(
-    new Request('http://localhost/api/cron/fixture-details', {
-      headers: { authorization: 'Bearer fixture-details-test-secret' },
+    new Request('http://localhost/api/cron/fixture-ratings', {
+      headers: { authorization: 'Bearer fixture-ratings-test-secret' },
     }),
   );
 }
@@ -88,13 +97,20 @@ describe('Premier League ratings sweep', () => {
       "fixture_rating_retries.attempted_at <= NOW() - INTERVAL '15 minutes'",
     );
     expect(query.sql).not.toContain('details_synced_at');
+    expect(mocks.getFixturesWithDetails).not.toHaveBeenCalled();
     expect(mocks.getFixturePlayers).not.toHaveBeenCalled();
   });
 
-  it('rechecks coverage after writing and keeps a partially rated fixture pending', async () => {
+  it('fetches a single batch and rechecks that both clubs have saved ratings', async () => {
+    const complete = [ratedTeam(1), ratedTeam(2)];
+    const partial = [ratedTeam(3)];
     mocks.execute
       .mockResolvedValueOnce({ rows: [fixture, anotherFixture] })
       .mockResolvedValueOnce({ rows: [anotherFixture] });
+    mocks.getFixturesWithDetails.mockResolvedValue([
+      { id: 11, players: complete },
+      { id: 12, players: partial },
+    ]);
     mocks.writeFixturePlayerStats.mockResolvedValueOnce(24).mockResolvedValueOnce(10);
 
     await expect(syncMissingPremierLeagueRatings(provider, db)).resolves.toEqual({
@@ -105,38 +121,55 @@ describe('Premier League ratings sweep', () => {
       failed: 0,
     });
 
-    expect(mocks.getFixturePlayers.mock.calls).toEqual([[{ fixture: 11 }], [{ fixture: 12 }]]);
-    expect(mocks.writeFixturePlayerStats).toHaveBeenCalledWith(db, 11, [], [1, 2]);
-    expect(mocks.writeFixturePlayerStats).toHaveBeenCalledWith(db, 12, [], [3, 4]);
+    expect(mocks.getFixturesWithDetails.mock.calls).toEqual([[{ ids: [11, 12] }]]);
+    expect(mocks.getFixturePlayers.mock.calls).toEqual([[{ fixture: 12 }]]);
+    expect(mocks.writeFixturePlayerStats).toHaveBeenCalledWith(db, 11, complete, [1, 2]);
+    expect(mocks.writeFixturePlayerStats).toHaveBeenCalledWith(db, 12, partial, [3, 4]);
     expect(dialect.sqlToQuery(mocks.execute.mock.calls[1][0]).params).toEqual([11, 12]);
   });
 
-  it('keeps provider failures and empty feeds eligible while processing the other fixtures', async () => {
+  it('stops after a rate-limited batch and releases only this run’s claims', async () => {
     mocks.execute.mockResolvedValue({ rows: [fixture, anotherFixture] });
-    mocks.getFixturePlayers.mockRejectedValueOnce(new Error('provider busy'));
+    mocks.getFixturesWithDetails.mockRejectedValue(new ApiFootballError('Provider busy', 429));
 
-    await expect(syncMissingPremierLeagueRatings(provider, db)).resolves.toEqual({
+    await expect(syncMissingPremierLeagueRatings(provider, db)).rejects.toMatchObject({
+      statusCode: 429,
+    });
+    expect(mocks.getFixturePlayers).not.toHaveBeenCalled();
+    expect(mocks.writeFixturePlayerStats).not.toHaveBeenCalled();
+    const release = dialect.sqlToQuery(mocks.execute.mock.calls[1][0]);
+    expect(release.params).toEqual([11, claimedAt, 12, claimedAt]);
+    expect(release.sql).toContain('retry.attempted_at = claim.attempted_at');
+  });
+
+  it('caps direct retries at one and preserves batched data if that retry fails', async () => {
+    const home = [ratedTeam(1)];
+    const away = [ratedTeam(4)];
+    mocks.execute.mockResolvedValue({ rows: [fixture, anotherFixture] });
+    mocks.getFixturesWithDetails.mockResolvedValue([
+      { id: 11, players: home },
+      { id: 12, players: away },
+    ]);
+    mocks.getFixturePlayers.mockRejectedValue(new ApiFootballError('Provider busy', 429));
+
+    await expect(syncMissingPremierLeagueRatings(provider, db)).resolves.toMatchObject({
       checked: 2,
-      recovered: 0,
       pending: 2,
-      playerStats: 0,
       failed: 1,
     });
-    expect(mocks.writeFixturePlayerStats.mock.calls).toEqual([[db, 12, [], [3, 4]]]);
+    expect(mocks.getFixturePlayers.mock.calls).toEqual([[{ fixture: 11 }]]);
+    expect(mocks.writeFixturePlayerStats.mock.calls).toEqual([
+      [db, 11, home, [1, 2]],
+      [db, 12, away, [3, 4]],
+    ]);
   });
 });
 
-describe('fixture details cron ratings recovery', () => {
-  it('checks ratings coverage after ordinary fixture details and avoids another player request if filled', async () => {
-    mocks.getFixturesMissingDetails.mockResolvedValue([11]);
-    const results = [{ fixtureId: 11, events: 2, lineups: 2, statistics: 2, playerStats: 24 }];
-    mocks.syncFixtureDetailsBatch.mockResolvedValue(results);
-
+describe('fixture ratings cron', () => {
+  it('checks supported editions and final cup match statuses', async () => {
     const response = await callCron();
     expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ ok: true, processed: 1, results, failed: 0 });
-    expect(mocks.syncFixtureDetailsBatch).toHaveBeenCalledBefore(mocks.execute);
-    expect(mocks.getFixturePlayers).not.toHaveBeenCalled();
+    expect(await response.json()).toMatchObject({ ok: true, checked: 0, failed: 0 });
     const query = dialect.sqlToQuery(mocks.execute.mock.calls[0][0]);
     expect(query.sql).toContain(
       "coverage.statistics_players = true AND c.type IN ('League', 'Cup')",
@@ -148,29 +181,20 @@ describe('fixture details cron ratings recovery', () => {
     expect(query.params.at(-1)).toBe(10);
   });
 
-  it('runs a ratings sweep even when the regular batch fails', async () => {
-    mocks.getFixturesMissingDetails.mockResolvedValue([11]);
-    mocks.syncFixtureDetailsBatch.mockRejectedValue(new Error('detail batch failed'));
-    mocks.execute.mockResolvedValue({ rows: [anotherFixture] });
-
-    expect((await callCron()).status).toBe(500);
-    expect(mocks.getFixturePlayers).toHaveBeenCalledWith({ fixture: 12 });
-  });
-
-  it('reports a ratings provider error as partial without failing ordinary processing', async () => {
+  it('records a partial receipt when the individual fallback is rate limited', async () => {
     mocks.execute.mockResolvedValue({ rows: [fixture] });
-    mocks.getFixturePlayers.mockRejectedValue(new Error('provider busy'));
+    mocks.getFixturePlayers.mockRejectedValue(new ApiFootballError('Provider busy', 429));
 
     const response = await callCron();
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({
       ok: true,
-      processed: 0,
+      checked: 1,
+      pending: 1,
       failed: 1,
-      ratings: { checked: 1, pending: 1 },
     });
     expect(mocks.recordIngestionRun).toHaveBeenCalledWith(
-      'fixture-details',
+      'fixture-ratings',
       'authenticated-http',
       expect.any(Date),
       'partial',

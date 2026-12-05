@@ -9,7 +9,7 @@
  *    Set-Cookie, kept for that s-maxage (e.g. /api/v1/live's short shared cache). Locale-prefixed
  *    player and match HTML is also cached there, for a TTL from cf/edge-cache-policy.ts (status-aware
  *    for matches); its key drops the query string and carries the locale path and Next build ID.
- * 4. scheduled(): the nine configured ingestion jobs called in-process with Bearer CRON_SECRET.
+ * 4. scheduled(): the configured ingestion jobs called in-process with Bearer CRON_SECRET.
  *    Runs when the hosted Worker has Cron Triggers. The checked-in preview registers none.
  */
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment -- file only exists after the build

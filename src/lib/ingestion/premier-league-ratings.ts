@@ -4,15 +4,18 @@ import { supportsCompetitionXI } from '@/lib/competitions/competition-xi-rounds'
 import { PREMIER_LEAGUE_ID } from '@/lib/competitions/premier-league-featured';
 import { ALL_ENTRIES } from '@/lib/constants/competitions-mega-menu';
 import type { DataProvider } from '@/lib/data/provider';
+import type { NormalizedFixturePlayer } from '@/lib/data/types';
 import type * as schema from '@/lib/db/schema';
-import { writeFixturePlayerStats } from './fixture-player-stats';
+import { normalizeFixturePlayerRating, writeFixturePlayerStats } from './fixture-player-stats';
 
 type DB = NeonHttpDatabase<typeof schema>;
+type RatingsProvider = Pick<DataProvider, 'getFixturesWithDetails' | 'getFixturePlayers'>;
 
 type FixtureRow = {
   id: string | number;
   home_team_id: string | number;
   away_team_id: string | number;
+  claimed_at: string;
 };
 
 const RATINGS_BATCH_LIMIT = 10;
@@ -93,9 +96,10 @@ async function claimFixturesMissingRatings(db: DB, includeOtherCompetitions: boo
       SELECT id, NOW() FROM picked WHERE true ORDER BY id
       ON CONFLICT (fixture_id) DO UPDATE SET attempted_at = EXCLUDED.attempted_at
       WHERE fixture_rating_retries.attempted_at <= NOW() - INTERVAL '15 minutes'
-      RETURNING fixture_id
+      RETURNING fixture_id, attempted_at
     )
-    SELECT picked.id, picked.home_team_id, picked.away_team_id
+    SELECT picked.id, picked.home_team_id, picked.away_team_id,
+      claimed.attempted_at::text AS claimed_at
     FROM picked JOIN claimed ON claimed.fixture_id = picked.id
     ORDER BY picked.reserved DESC, picked.recent DESC, picked.rank
   `);
@@ -104,6 +108,7 @@ async function claimFixturesMissingRatings(db: DB, includeOtherCompetitions: boo
     id: Number(row.id),
     homeTeamId: Number(row.home_team_id),
     awayTeamId: Number(row.away_team_id),
+    claimedAt: row.claimed_at,
   }));
 }
 
@@ -124,39 +129,81 @@ async function countStillMissing(db: DB, fixtureIds: number[]): Promise<number> 
  * API-Football publishes player ratings, and a one-sided response still needs a retry.
  */
 export async function syncMissingCompetitionRatings(
-  provider: Pick<DataProvider, 'getFixturePlayers'>,
+  provider: RatingsProvider,
   db: DB,
   includeOtherCompetitions = true,
 ) {
   const fixtures = await claimFixturesMissingRatings(db, includeOtherCompetitions);
+  const fixtureIds = fixtures.map(({ id }) => id);
+  if (fixtures.length === 0) {
+    return { checked: 0, recovered: 0, pending: 0, playerStats: 0, failed: 0 };
+  }
+
+  // The provider returns player statistics for every fixture in a single IDs request.
+  // If it is throttled, stop this run instead of making one more request per fixture.
+  const detailed = await provider
+    .getFixturesWithDetails({ ids: fixtureIds })
+    .catch(async (error) => {
+      // The batch never reached the write path. Release only this invocation's claims so
+      // the next scheduled run can try again, including older fixtures on a daily cooldown.
+      const claims = sql.join(
+        fixtures.map(({ id, claimedAt }) => sql`(${id}::bigint, ${claimedAt}::timestamptz)`),
+        sql`, `,
+      );
+      await db
+        .execute(
+          sql`
+      DELETE FROM fixture_rating_retries AS retry
+      USING (VALUES ${claims}) AS claim(fixture_id, attempted_at)
+      WHERE retry.fixture_id = claim.fixture_id AND retry.attempted_at = claim.attempted_at
+    `,
+        )
+        .catch(() => console.error('Cron fixture-ratings could not release batch claims'));
+      throw error;
+    });
+  const playersByFixture = new Map(detailed.map(({ id, players }) => [id, players]));
   let playerStats = 0;
   let failed = 0;
+  let usedIndividualRequest = false;
 
-  for (const fixture of fixtures) {
+  for (const { id, homeTeamId, awayTeamId } of fixtures) {
+    const teams = [homeTeamId, awayTeamId];
+    const players = playersByFixture.get(id) ?? [];
+    let individualPlayers: NormalizedFixturePlayer[] = [];
+    if (!usedIndividualRequest && !teams.every((teamId) => hasProviderRatings(players, teamId))) {
+      // Some batch responses omit player data that the dedicated endpoint already has.
+      // Allow one fallback per run so a partial provider response cannot cause a burst.
+      usedIndividualRequest = true;
+      try {
+        individualPlayers = await provider.getFixturePlayers({ fixture: id });
+      } catch (error) {
+        failed++;
+        console.error(
+          'Cron fixture-ratings individual request failed:',
+          id,
+          error instanceof Error ? error.message : 'Unknown error',
+        );
+      }
+    }
     try {
-      const players = await provider.getFixturePlayers({ fixture: fixture.id });
-      playerStats += await writeFixturePlayerStats(db, fixture.id, players, [
-        fixture.homeTeamId,
-        fixture.awayTeamId,
-      ]);
+      playerStats += await writeFixturePlayerStats(
+        db,
+        id,
+        [...players, ...individualPlayers],
+        teams,
+      );
     } catch (error) {
       failed++;
       console.error(
-        'Cron fixture-details rating retry failed:',
-        fixture.id,
+        'Cron fixture-ratings write failed:',
+        id,
         error instanceof Error ? error.message : 'Unknown error',
       );
     }
   }
 
   // Some feeds have rows but no ratings. Count recovery only after rechecking stored coverage.
-  const pending =
-    playerStats > 0
-      ? await countStillMissing(
-          db,
-          fixtures.map(({ id }) => id),
-        )
-      : fixtures.length;
+  const pending = playerStats > 0 ? await countStillMissing(db, fixtureIds) : fixtures.length;
 
   return {
     checked: fixtures.length,
@@ -167,9 +214,14 @@ export async function syncMissingCompetitionRatings(
   };
 }
 
-export function syncMissingPremierLeagueRatings(
-  provider: Pick<DataProvider, 'getFixturePlayers'>,
-  db: DB,
-) {
+function hasProviderRatings(players: NormalizedFixturePlayer[], teamId: number) {
+  return players.some(
+    (team) =>
+      team.team.id === teamId &&
+      team.players.some((player) => normalizeFixturePlayerRating(player.statistics?.[0]?.rating)),
+  );
+}
+
+export function syncMissingPremierLeagueRatings(provider: RatingsProvider, db: DB) {
   return syncMissingCompetitionRatings(provider, db, false);
 }

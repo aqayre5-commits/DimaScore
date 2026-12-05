@@ -12,7 +12,7 @@ type PlayerStat = typeof schema.fixturePlayerStats.$inferInsert & {
 type PlayerProfile = typeof schema.players.$inferInsert;
 const MAX_POSTGRES_INTEGER = 2 ** 31 - 1;
 
-function normalizeRating(value: string | null | undefined) {
+export function normalizeFixturePlayerRating(value: string | null | undefined) {
   if (typeof value !== 'string' || !/^\d{1,2}(\.\d+)?$/.test(value.trim())) return null;
   const score = Number(value);
   const rounded = score.toFixed(1);
@@ -44,7 +44,7 @@ function readPlayerStats(
           : null;
       const reportedPosition =
         typeof sample?.position === 'string' ? sample.position.trim().toUpperCase() : '';
-      const rating = normalizeRating(sample?.rating) ?? previous?.row.rating ?? null;
+      const rating = normalizeFixturePlayerRating(sample?.rating) ?? previous?.row.rating ?? null;
       const minutesPlayed = reportedMinutes ?? previous?.row.minutesPlayed ?? null;
       const position = reportedPosition || previous?.row.position || null;
       const captain = sample?.captain ?? previous?.row.captain ?? null;
