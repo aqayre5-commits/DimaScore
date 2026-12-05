@@ -2,7 +2,7 @@
 
 ## Ownership
 
-- The Cloudflare web Worker, `dimascore`, dispatches nine ingestion jobs through eight UTC trigger expressions. The registry is [ingestion-policy.ts](../src/lib/ops/ingestion-policy.ts) and the dispatcher is [cf/worker.ts](../cf/worker.ts). Commit `9ebcece` removed the Vercel schedules. The checked-in [Cloudflare preview config](../wrangler.jsonc) has an empty cron list. Confirm the hosted Cron Triggers and recent scheduled-run logs in the Cloudflare dashboard before rollout.
+- The Cloudflare web Worker, `dimascore`, dispatches the ingestion jobs registered for the hosted UTC triggers. The registry is [ingestion-policy.ts](../src/lib/ops/ingestion-policy.ts) and the dispatcher is [cf/worker.ts](../cf/worker.ts). Commit `9ebcece` removed the Vercel schedules. The checked-in [Cloudflare preview config](../wrangler.jsonc) has an empty cron list. Confirm the hosted Cron Triggers and recent scheduled-run logs in the Cloudflare dashboard before rollout.
 - The [Node live poller](../workers/live-poller/src/index.ts) owns fast live fixture writes in the checked-in architecture. It polls every 15 seconds with tracked live fixtures and every 60 seconds when idle. The Railway deployment record for the audited release succeeded. Confirm its running command and replica count in Railway before rollout. The repository also has Fly packaging for the Node poller.
 - The standalone [Cloudflare poller configuration](../workers/poller-cf/wrangler.jsonc) declares read-only shadow mode. Its one-minute cron keeps its alarm armed. Verify the hosted mode and writer count before rollout. A different deployed mode would require an explicit ownership decision.
 - Transfers and rounds are part of squads refresh and reference data respectively. Their manual API routes and targeted squads are outside the scheduled registry. The weekly squad job has an existing batch limit. Its heartbeat covers the scheduled batch.
@@ -17,7 +17,7 @@ Cloudflare strips the scheduler marker from incoming HTTP requests and attaches 
 
 ## Rollout and alerting
 
-1. Verify the production cron expressions and single live writer in the hosting consoles.
+1. Verify the production cron expressions and single live writer in the hosting consoles. Schedule `fixture-ratings` at `8,23,38,53 * * * *` in UTC so its provider batch runs between the regular fixture and standings jobs.
 2. Apply `0012_ingestion_heartbeats.sql` to the target database before enabling readiness monitoring. The web Worker and Node writer need write access to the same heartbeat table. The preview read-only setting cannot produce receipts.
 3. Provide `READINESS_SECRET` to the web application and the independent monitor through their secret stores. Point the monitor's `INGESTION_READINESS_URL` to the web application's `/api/ready`. Deploy the instrumented jobs and verify receipts from their normal schedule. A new table starts empty, so readiness remains unavailable until each owner completes its first successful run.
 4. Run `pnpm run ops:watch-ingestion` under supervision on a separate runtime from the scheduler and writer. It checks every minute and emits structured `ingestion_alert` and `ingestion_recovered` events when the alert set changes. Configure the existing monitoring service to forward those events and monitor the watcher process itself. For a one-shot pass/fail probe use `pnpm run ops:watch-ingestion --once`. Exit codes are 0 for ready, 1 for a probe alert and 2 for invalid monitor configuration.

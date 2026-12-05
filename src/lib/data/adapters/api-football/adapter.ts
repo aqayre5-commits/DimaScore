@@ -1,3 +1,4 @@
+import { ApiFootballError } from '@/lib/data/errors';
 import type { DataProvider } from '@/lib/data/provider';
 import type {
   NormalizedCountry,
@@ -28,6 +29,7 @@ import type {
   FixtureStatus,
 } from '@/lib/data/types';
 import type {
+  ApiResponse,
   RawCoverage,
   RawLeagueEntry,
   RawSeason,
@@ -60,6 +62,19 @@ import {
   isValidTeamEntry,
   isValidLeagueEntry,
 } from './validators';
+
+function assertFixtureResponse(
+  errors: ApiResponse<unknown>['errors'],
+  endpoint: '/fixtures' | '/fixtures/players',
+) {
+  if (errors && Object.keys(errors).length > 0) {
+    throw new ApiFootballError(
+      `API-Football reported an error for ${endpoint}`,
+      undefined,
+      endpoint,
+    );
+  }
+}
 
 // --- Normalizers ---
 
@@ -459,6 +474,7 @@ export class ApiFootballAdapter implements DataProvider {
   async getFixturesWithDetails(params: { ids: number[] }): Promise<NormalizedFixtureWithDetails[]> {
     if (params.ids.length === 0) return [];
     const res = await endpoints.fetchFixtures({ ids: params.ids.join('-') });
+    assertFixtureResponse(res.errors, '/fixtures');
     const valid = filterValid(res.response, isValidFixtureEntry, 'fixtures-ids');
     return valid.map((raw) => ({
       id: raw.fixture.id,
@@ -503,6 +519,7 @@ export class ApiFootballAdapter implements DataProvider {
 
   async getFixturePlayers(params: { fixture: number }): Promise<NormalizedFixturePlayer[]> {
     const res = await endpoints.fetchFixturePlayers(params);
+    assertFixtureResponse(res.errors, '/fixtures/players');
     return res.response.map(normalizeFixturePlayer);
   }
 

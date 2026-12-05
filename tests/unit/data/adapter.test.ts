@@ -1,5 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
+import { http, HttpResponse } from 'msw';
 import { LEAGUE_IDS, TEAM_IDS } from '@/lib/constants/canonical-ids';
+import { server } from './mocks/server';
 
 // Mock @upstash/redis
 vi.mock('@upstash/redis', () => ({
@@ -117,6 +119,24 @@ describe('ApiFootballAdapter normalization', () => {
     expect(player.statistics[0].cards).toHaveProperty('yellow');
     expect(player.statistics[0].cards).toHaveProperty('red');
   });
+
+  it.each([
+    ['/fixtures', () => adapter.getFixturesWithDetails({ ids: [1050001] }), { plan: 'refusal' }],
+    ['/fixtures/players', () => adapter.getFixturePlayers({ fixture: 1050001 }), ['refusal']],
+  ] as const)(
+    'rejects a provider error envelope for %s and accepts empty data',
+    async (endpoint, get, errors) => {
+      const url = `https://v3.football.api-sports.io${endpoint}`;
+      server.use(http.get(url, () => HttpResponse.json({ errors, response: [] })));
+      await expect(get()).rejects.toMatchObject({
+        name: 'ApiFootballError',
+        message: `API-Football reported an error for ${endpoint}`,
+        endpoint,
+      });
+      server.use(http.get(url, () => HttpResponse.json({ errors: [], response: [] })));
+      await expect(get()).resolves.toEqual([]);
+    },
+  );
 
   it('getStandings normalizes standings shape', async () => {
     const standings = await adapter.getStandings({ league: LEAGUE_IDS.BOTOLA_PRO_1, season: 2025 });
