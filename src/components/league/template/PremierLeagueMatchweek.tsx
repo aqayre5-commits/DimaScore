@@ -58,6 +58,7 @@ export function CompetitionXI({
   league,
   cup,
   isCup = false,
+  refreshCurrentCup = false,
   competitionId,
   fixtures,
   locale,
@@ -66,6 +67,7 @@ export function CompetitionXI({
   league?: LeagueXIOverview | null;
   cup?: CupXIOverview | null;
   isCup?: boolean;
+  refreshCurrentCup?: boolean;
   competitionId: number;
   fixtures: FixtureWithTeams[];
   locale: Locale;
@@ -78,6 +80,8 @@ export function CompetitionXI({
   const initialPeriod = league?.week.roundNumber ?? cup?.selected ?? null;
   const [period, setPeriod] = useState<XIPeriod | null>(initialPeriod);
   const isDefault = period === initialPeriod;
+  const defaultView = league?.week ?? cup?.view;
+  const refreshDefault = isCup && refreshCurrentCup && isDefault;
   const fullSeason = period === 'season';
   const options: { value: XIPeriod; label: string; accessibleLabel?: string }[] = [];
   if (league?.periods.seasonComplete) options.push({ value: 'season', label: t('fullSeason') });
@@ -98,9 +102,17 @@ export function CompetitionXI({
     });
   }
   const label = options.find((option) => option.value === period)?.label ?? '';
-  const query = useQuery({
+  const query = useQuery<PremierLeagueXIView | null>({
     queryKey: ['competition-xi', competitionId, seasonYear, locale, period],
-    enabled: period != null && !isDefault,
+    enabled: period != null && (!isDefault || refreshDefault),
+    refetchOnMount: refreshDefault ? 'always' : undefined,
+    refetchInterval: ({ state }) => {
+      const current = state.data ?? defaultView;
+      return refreshDefault && current?.eleven && current.ratedMatches < current.totalMatches
+        ? 60_000
+        : false;
+    },
+    refetchIntervalInBackground: false,
     retry: false,
     queryFn: async ({ signal }): Promise<PremierLeagueXIView | null> => {
       const params = new URLSearchParams({
@@ -115,7 +127,11 @@ export function CompetitionXI({
       return response.json();
     },
   });
-  const view = isDefault ? (league?.week ?? cup?.view) : query.data;
+  const view = isDefault
+    ? refreshDefault
+      ? (query.data ?? defaultView)
+      : defaultView
+    : query.data;
   const formation =
     !fullSeason && view?.eleven ? (view.eleven.formation ?? DEFAULT_FORMATION) : null;
   function selectPeriod(value: string) {

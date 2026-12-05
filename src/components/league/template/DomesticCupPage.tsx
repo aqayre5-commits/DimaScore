@@ -677,6 +677,7 @@ export function DomesticCupPage({
                     key={`${competitionId}-${seasonYear}-${xi?.selected ?? ''}`}
                     cup={xi}
                     isCup
+                    refreshCurrentCup={seasonYear === currentSeasonYear && tab === 'overview'}
                     competitionId={competitionId}
                     seasonYear={seasonYear}
                     fixtures={fixtures}

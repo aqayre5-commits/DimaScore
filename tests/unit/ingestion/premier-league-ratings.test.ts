@@ -69,14 +69,24 @@ describe('Premier League ratings sweep', () => {
       failed: 0,
     });
     const query = dialect.sqlToQuery(mocks.execute.mock.calls[0][0]);
-    expect(query.params).toEqual([39, 10]);
+    expect(query.params).toEqual([39, 8, 2, 10]);
     expect(query.sql).toContain("f.status_code = 'FT'");
     expect(query.sql).toContain("INTERVAL '48 hours'");
+    expect(query.sql).toContain("INTERVAL '14 days'");
+    expect(query.sql).toContain("INTERVAL '30 minutes'");
+    expect(query.sql).toContain("INTERVAL '24 hours'");
     expect(query.sql).toContain('COALESCE(f.home_score_ft, f.home_score) IS NOT NULL');
     expect(query.sql).toContain('COALESCE(f.away_score_ft, f.away_score) IS NOT NULL');
     expect(query.sql).toContain('COUNT(DISTINCT fps.team_id)');
     expect(query.sql).toContain('fps.team_id IN (f.home_team_id, f.away_team_id)');
     expect(query.sql).toContain('fps.rating > 0 AND fps.rating <= 10');
+    expect(query.sql).toContain('PARTITION BY recent ORDER BY attempted_at NULLS FIRST');
+    expect(query.sql).toContain('ORDER BY reserved DESC, recent DESC, rank');
+    expect(query.sql).toContain('INSERT INTO fixture_rating_retries');
+    expect(query.sql).toContain('ON CONFLICT (fixture_id) DO UPDATE');
+    expect(query.sql).toContain(
+      "fixture_rating_retries.attempted_at <= NOW() - INTERVAL '15 minutes'",
+    );
     expect(query.sql).not.toContain('details_synced_at');
     expect(mocks.getFixturePlayers).not.toHaveBeenCalled();
   });
@@ -98,7 +108,7 @@ describe('Premier League ratings sweep', () => {
     expect(mocks.getFixturePlayers.mock.calls).toEqual([[{ fixture: 11 }], [{ fixture: 12 }]]);
     expect(mocks.writeFixturePlayerStats).toHaveBeenCalledWith(db, 11, [], [1, 2]);
     expect(mocks.writeFixturePlayerStats).toHaveBeenCalledWith(db, 12, [], [3, 4]);
-    expect(dialect.sqlToQuery(mocks.execute.mock.calls[1][0]).params).toEqual([11, 12, 10]);
+    expect(dialect.sqlToQuery(mocks.execute.mock.calls[1][0]).params).toEqual([11, 12]);
   });
 
   it('keeps provider failures and empty feeds eligible while processing the other fixtures', async () => {

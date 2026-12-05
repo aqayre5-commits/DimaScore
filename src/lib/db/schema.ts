@@ -297,6 +297,13 @@ export const fixtures = pgTable(
   ],
 );
 
+export const fixtureRatingRetries = pgTable('fixture_rating_retries', {
+  fixtureId: bigint('fixture_id', { mode: 'number' })
+    .primaryKey()
+    .references(() => fixtures.id, { onDelete: 'cascade' }),
+  attemptedAt: timestamp('attempted_at', { withTimezone: true }).notNull(),
+});
+
 export const fixtureEvents = pgTable(
   'fixture_events',
   {
