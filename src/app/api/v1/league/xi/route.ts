@@ -1,8 +1,9 @@
 import { cacheCompetitionData } from '@/lib/competitions/cache-life';
+import { getCachedCompetition } from '@/lib/competitions/cached-competition';
 import { resolveCompetitionSeason } from '@/lib/competitions/league-season-query';
 import { findEntryByCompetitionId } from '@/lib/constants/competitions-mega-menu';
 import { db } from '@/lib/db/client';
-import { getCompetitionById, getLeagueFixtures } from '@/lib/db/queries/league';
+import { getLeagueFixtures } from '@/lib/db/queries/league';
 import { getLeagueXI } from '@/lib/db/queries/premier-league-matchweek';
 import { locales, type Locale } from '@/lib/i18n/config';
 
@@ -39,7 +40,7 @@ export async function GET(request: Request) {
 
   const competitionId = Number(competition);
   const entry = findEntryByCompetitionId(competitionId);
-  const league = entry && (await getCompetitionById(db, competitionId));
+  const league = entry && (await getCachedCompetition(competitionId));
   if (!league || league.type !== 'League') {
     return Response.json({ error: 'League not found' }, { status: 404 });
   }

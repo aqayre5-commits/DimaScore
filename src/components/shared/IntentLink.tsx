@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, type ComponentProps } from 'react';
+import type { ComponentProps } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
@@ -22,13 +22,12 @@ type IntentLinkProps = Omit<ComponentProps<typeof Link>, 'prefetch'>;
  */
 export function IntentLink({ href, onPointerEnter, onFocus, ...rest }: IntentLinkProps) {
   const router = useRouter();
-  const warmed = useRef(false);
 
   const warm = () => {
-    if (warmed.current) return;
-    warmed.current = true;
     const target = typeof href === 'string' ? href : href.pathname;
-    if (target && target.startsWith('/')) router.prefetch(target);
+    if (target?.startsWith('/') && !target.startsWith('//') && rest['aria-current'] !== 'page') {
+      router.prefetch(target);
+    }
   };
 
   return (

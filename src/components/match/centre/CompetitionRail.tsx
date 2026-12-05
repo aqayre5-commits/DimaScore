@@ -1,10 +1,10 @@
 'use client';
 
 import { useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Globe, Search, X } from 'lucide-react';
+import { IntentLink } from '@/components/shared/IntentLink';
 import { TeamMark } from '@/components/shared/TeamMark';
 import { useFollows } from '@/hooks/useFollows';
 import {
@@ -64,9 +64,8 @@ function CompetitionList({
         const active = currentHref === entry.href;
         return (
           <li key={entry.href}>
-            <Link
+            <IntentLink
               href={entry.href}
-              prefetch={false}
               className="competition-rail-row"
               data-current={active || undefined}
               data-competition-id={entry.id}
@@ -97,7 +96,7 @@ function CompetitionList({
                 />
               )}
               <bdi>{entry.label}</bdi>
-            </Link>
+            </IntentLink>
           </li>
         );
       })}
@@ -294,16 +293,15 @@ export function CompetitionRail({ openGroups, countriesHref }: CompetitionRailPr
         </div>
         {!hasQuery && openGroups.slice(2).map(renderGroup)}
       </div>
-      <Link
+      <IntentLink
         href={countriesHref}
-        prefetch={false}
         className="competition-rail-directory"
         data-rail-country-directory
         aria-current={path === normalisePath(countriesHref) ? 'page' : undefined}
       >
         <Globe className="competition-rail-icon" aria-hidden="true" />
         <span>{t('countryDirectory')}</span>
-      </Link>
+      </IntentLink>
     </nav>
   );
 }

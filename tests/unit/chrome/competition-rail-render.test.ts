@@ -18,6 +18,7 @@ vi.mock('@/hooks/useFollows', () => ({
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/en/competition/england/premier-league/tracker',
+  useRouter: () => ({ prefetch: vi.fn() }),
 }));
 const botola = {
   id: 200,
