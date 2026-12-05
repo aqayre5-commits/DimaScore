@@ -4,6 +4,7 @@ import { sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { NeonHttpDatabase } from 'drizzle-orm/neon-http';
 import * as schema from '../schema';
+import { applyFixtureScoreCorrection } from '../fixture-score-corrections';
 import { getTeamsMap, type TeamSnapshot } from '../queries-hydrate';
 import { resolveCompetitionLogo } from '@/lib/constants/competition-logos';
 import { resolveGroupLabel } from './right-rail';
@@ -88,7 +89,7 @@ export const getMatchDetail = cache(async function getMatchDetail(
       liveRevision: schema.fixtures.liveRevision,
       scoreRevision: schema.fixtures.scoreRevision,
       eventsRevision: schema.fixtures.eventsRevision,
-      compId: schema.competitions.id,
+      competitionId: schema.competitions.id,
       compSlug: schema.competitions.slug,
       compName: schema.competitions.name,
       compCountryCode: schema.competitions.countryCode,
@@ -108,7 +109,7 @@ export const getMatchDetail = cache(async function getMatchDetail(
 
   if (rows.length === 0) return null;
 
-  const row = rows[0];
+  const row = applyFixtureScoreCorrection(rows[0]);
 
   // Hydrate teams
   const teamIds: number[] = [];
@@ -123,7 +124,7 @@ export const getMatchDetail = cache(async function getMatchDetail(
   if (row.round && /group/i.test(row.round)) {
     groupLabel = await resolveGroupLabel(
       db,
-      row.compId,
+      row.competitionId,
       row.seasonYear,
       row.homeTeamId,
       row.awayTeamId,
@@ -162,11 +163,11 @@ export const getMatchDetail = cache(async function getMatchDetail(
     homeTeam: row.homeTeamId ? (teamsMap.get(row.homeTeamId) ?? null) : null,
     awayTeam: row.awayTeamId ? (teamsMap.get(row.awayTeamId) ?? null) : null,
     competition: {
-      id: row.compId,
+      id: row.competitionId,
       slug: row.compSlug,
       name: row.compName,
       countryCode: row.compCountryCode,
-      logoUrl: resolveCompetitionLogo(row.compId, row.compLogoUrl, row.compLogoStatus),
+      logoUrl: resolveCompetitionLogo(row.competitionId, row.compLogoUrl, row.compLogoStatus),
       logoStatus: row.compLogoStatus ?? null,
     },
     venue,

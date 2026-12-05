@@ -9,6 +9,7 @@ import { sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { NeonHttpDatabase } from 'drizzle-orm/neon-http';
 import * as schema from './schema';
+import { applyFixtureScoreCorrection } from './fixture-score-corrections';
 import {
   getTeamsMap as loadTeamsMap,
   type TeamSnapshot,
@@ -163,9 +164,10 @@ export async function getStandings(
 
   // Fallback: if a group's feed is unpopulated but its fixtures have results, compute it from
   // the fixtures (immune to a stale/empty upstream /standings; populated groups untouched).
-  const fixtures = await db
+  const fixtureRows = await db
     .select({
       id: schema.fixtures.id,
+      competitionId: schema.fixtures.competitionId,
       round: schema.fixtures.round,
       homeTeamId: schema.fixtures.homeTeamId,
       awayTeamId: schema.fixtures.awayTeamId,
@@ -182,6 +184,7 @@ export async function getStandings(
       ),
     )
     .orderBy(asc(schema.fixtures.kickoffAt));
+  const fixtures = fixtureRows.map(applyFixtureScoreCorrection);
 
   const history = new Map<number, RankingFixture[]>();
   if (rankingPolicy(competitionId, seasonYear)) {
@@ -231,7 +234,7 @@ async function hydrateFixtures(
     getVenuesMap(db, [...venueIdSet]),
   ]);
 
-  return fixtures.map((f) => ({
+  return fixtures.map(applyFixtureScoreCorrection).map((f) => ({
     id: f.id,
     liveRevision: f.liveRevision,
     minute: f.minute,

@@ -7,6 +7,7 @@ import { alias } from 'drizzle-orm/pg-core';
 import type { NeonHttpDatabase } from 'drizzle-orm/neon-http';
 import * as schema from './schema';
 import type { FixtureWithTeams } from './queries';
+import { applyFixtureScoreCorrection } from './fixture-score-corrections';
 import { usableLogoUrl, type LogoStatus } from '@/lib/logos/status';
 import { resolveTeamLogo } from '@/lib/constants/team-logos';
 import { countryFlagSrc, nationalFlagCountry } from '@/lib/logos/flag-src';
@@ -57,7 +58,7 @@ export async function hydrateFixtures(
     getVenuesMap(db, [...venueIdSet]),
   ]);
 
-  return fixtures.map((f) => ({
+  return fixtures.map(applyFixtureScoreCorrection).map((f) => ({
     id: f.id,
     liveRevision: f.liveRevision,
     scoreRevision: f.scoreRevision,
