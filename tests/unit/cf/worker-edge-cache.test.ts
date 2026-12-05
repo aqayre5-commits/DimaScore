@@ -11,6 +11,7 @@ await vi.hoisted(async () => {
     'worker.js': 'export default {}; export class DOQueueHandler {}',
     'server-functions/default/.next/routes-manifest.json': '{"headers":[]}',
     'server-functions/default/.next/server/next-font-manifest.json': '{"app":{}}',
+    'html-cache-build-id.json': '{"buildId":"test-build-current"}',
   };
   for (const [rel, body] of Object.entries(stubs)) {
     const file = nodePath.join(base, rel);
@@ -32,9 +33,13 @@ vi.mock(
     default: { app: {} },
   }),
 );
+vi.mock('../../../.open-next/html-cache-build-id.json', () => ({
+  default: { buildId: 'test-build-current' },
+}));
 
 const NOW = Math.floor(Date.now() / 1000);
 const CC = 'public, max-age=0, must-revalidate';
+const activeHtmlKey = (url: string) => `${url}?__cf_html_build=test-build-current`;
 const matchHtml = (status: string, ko: number) =>
   `<html><body><div class="mc" data-edge-status="${status}" data-edge-ko="${ko}">1-0</div></body></html>`;
 
@@ -116,9 +121,11 @@ describe('worker HTML edge cache', () => {
     expect(await b.text()).toBe('player /en/joueur/m-hitz-2');
     expect(b.headers.get('vary')).toBe('rsc, next-router-state-tree');
     expect(b.headers.get('x-cf-origin-vary')).toBeNull();
-    expect(fc.store.get('https://dimascore.ma/en/joueur/m-hitz-2')!.res.headers.has('vary')).toBe(
-      false,
-    );
+    expect(
+      fc.store
+        .get(activeHtmlKey('https://dimascore.ma/en/joueur/m-hitz-2'))!
+        .res.headers.has('vary'),
+    ).toBe(false);
     expect(origin.fetch).toHaveBeenCalledTimes(1);
     // an RSC/prefetch request must not be served the cached HTML
     origin.fetch.mockImplementationOnce(async () =>
@@ -150,9 +157,9 @@ describe('worker HTML edge cache', () => {
     );
     await get(worker, 'https://dimascore.ma/en/match/live-1');
     await get(worker, 'https://dimascore.ma/en/match/done-2');
-    expect(fc.store.get('https://dimascore.ma/en/match/live-1')).toBeDefined();
+    expect(fc.store.get(activeHtmlKey('https://dimascore.ma/en/match/live-1'))).toBeDefined();
     const ttl = (u: string) => {
-      const e = fc.store.get(u)!;
+      const e = fc.store.get(activeHtmlKey(u))!;
       return e.expires - fc.clock.now;
     };
     expect(ttl('https://dimascore.ma/en/match/live-1')).toBe(20);
@@ -164,6 +171,48 @@ describe('worker HTML edge cache', () => {
     expect(
       (await get(worker, 'https://dimascore.ma/en/match/done-2')).headers.get('x-cf-html-cache'),
     ).toBe('HIT');
+  });
+
+  it('ignores player and match HTML cached by another deployment', async () => {
+    origin.fetch.mockImplementation(async (request: Request) =>
+      new URL(request.url).pathname.includes('/match/')
+        ? page(matchHtml('FT', NOW - 86400))
+        : page('current player HTML'),
+    );
+    const urls = [
+      'https://dimascore.ma/en/joueur/a-hakimi-9',
+      'https://dimascore.ma/en/match/psg-test-123',
+    ];
+    for (const url of urls) {
+      for (const key of [url, `${url}?__cf_html_build=test-build-previous`]) {
+        await fc.cache.put(
+          new Request(key),
+          page('older HTML referencing older scripts', {
+            headers: { 'cache-control': 'public, max-age=600' },
+          }),
+        );
+      }
+
+      const response = await get(worker, `${url}?utm=ignored`);
+      expect(response.headers.get('x-cf-html-cache')).toBe('MISS');
+      expect(await response.text()).not.toContain('older HTML referencing older scripts');
+      expect((await get(worker, url)).headers.get('x-cf-html-cache')).toBe('HIT');
+    }
+    expect(origin.fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the existing cache key for API requests', async () => {
+    const url = 'https://dimascore.ma/api/v1/live?window=today';
+    origin.fetch.mockImplementation(
+      async () =>
+        new Response('live payload', {
+          headers: { 'content-type': 'application/json', 'cache-control': 'public, s-maxage=10' },
+        }),
+    );
+    expect(await (await get(worker, url)).text()).toBe('live payload');
+    expect(fc.store.get(url)).toBeDefined();
+    expect(await (await get(worker, url)).text()).toBe('live payload');
+    expect(origin.fetch).toHaveBeenCalledTimes(1);
   });
 
   it('never caches cookies, errors, redirects, RSC, markerless matches or unlisted paths', async () => {
