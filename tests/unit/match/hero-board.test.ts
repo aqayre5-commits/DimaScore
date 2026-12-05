@@ -70,13 +70,18 @@ function render(
   locale: 'en' | 'ar',
   events: Any[],
   scores: { home: number; away: number } = { home: 5, away: 1 },
+  penalties?: { home: number; away: number },
 ) {
   const x: Any = structuredClone(ucl);
   x.props.match.locale = locale;
   x.props.match.homeScore = scores.home;
   x.props.match.awayScore = scores.away;
   x.props.match.phase = 'finished';
-  x.props.match.statusCode = 'FT';
+  x.props.match.statusCode = penalties ? 'PEN' : 'FT';
+  if (penalties) {
+    x.props.match.homeScorePen = penalties.home;
+    x.props.match.awayScorePen = penalties.away;
+  }
   x.events = events;
   const id = String(x.props.match.id);
   const qc = new QueryClient();
@@ -302,10 +307,40 @@ describe('hero board markup', () => {
     }
   });
 
+  it('keeps each score intact and home-first in the Arabic hero and summary markup', () => {
+    const events = [
+      goal(1, HOME, 12, 'Neto'),
+      {
+        id: 2,
+        type: 'Card',
+        minute: 50,
+        teamId: AWAY,
+        detail: 'Red Card',
+        player: { id: 2, name: { ar: 'ساكا' } },
+      },
+    ];
+    const html = render('ar', events, { home: 12, away: 2 });
+    const regulationPair =
+      '<span class="mc-score-pair"><bdi dir="ltr">12</bdi><span>–</span><bdi dir="ltr">2</bdi></span>';
+    const recapPair =
+      '<span class="mc-score-pair"><bdi dir="ltr">12</bdi><span>-</span><bdi dir="ltr">2</bdi></span>';
+    expect(html).toContain(regulationPair);
+    expect(html).toContain(recapPair);
+  });
+
+  it('keeps shootout scores in the same home-away order as the teams', () => {
+    const html = render('ar', [], { home: 0, away: 0 }, { home: 9, away: 10 });
+    const penaltyPair =
+      '<span class="mc-score-pair"><bdi dir="ltr">9</bdi><span>–</span><bdi dir="ltr">10</bdi></span>';
+    expect(html).toContain(`ترجيح ${penaltyPair}`);
+  });
+
   it('renders a 0-0 board with empty scorer lists and no +N', () => {
     const html = render('en', [], { home: 0, away: 0 });
     expect(html).toContain('class="mc-board"');
-    expect(html).toContain('0–0');
+    expect(html).toContain(
+      '<span class="mc-score-pair"><bdi dir="ltr">0</bdi><span>–</span><bdi dir="ltr">0</bdi></span>',
+    );
     expect(html).not.toContain('mc-more-scorers');
   });
 });

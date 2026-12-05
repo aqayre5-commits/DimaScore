@@ -145,7 +145,10 @@ describe('full-time recap', () => {
         ],
         [3, 0],
       ),
-    ).toEqual({ moment: { key: 'redDefeat', values: { player: 'Barcola' } }, score: '3-0' });
+    ).toEqual({
+      moment: { key: 'redDefeat', values: { player: 'Barcola' } },
+      score: { home: 3, away: 0 },
+    });
   });
 
   it('uses the opener when a dismissal at three down adds little context', () => {
@@ -158,26 +161,26 @@ describe('full-time recap', () => {
   it('names the player behind comebacks, late winners and late equalisers', () => {
     expect(recap([goal(5, HOME, 'A'), goal(54, AWAY, 'B'), goal(88, AWAY, 'C')], [1, 2])).toEqual({
       moment: { key: 'comebackPlayer', values: { player: 'C' } },
-      score: '1-2',
+      score: { home: 1, away: 2 },
     });
     expect(recap([goal(90, AWAY, 'A', 3)], [0, 1])).toEqual({
       moment: { key: 'lateWinPlayer', values: { player: 'A' } },
-      score: '0-1',
+      score: { home: 0, away: 1 },
     });
     expect(recap([goal(5, HOME, 'A'), goal(80, AWAY, 'B')], [1, 1])).toEqual({
       moment: { key: 'lateDrawPlayer', values: { player: 'B' } },
-      score: '1-1',
+      score: { home: 1, away: 1 },
     });
   });
 
   it('keeps an attributable card when the goal sequence is incomplete', () => {
     expect(recap([goal(17, HOME, 'A'), red(60, AWAY)], [3, 0])).toEqual({
       moment: { key: 'redDefeat', values: { player: 'Barcola' } },
-      score: '3-0',
+      score: { home: 3, away: 0 },
     });
     expect(recap([red(60, HOME)], [0, 0])).toEqual({
       moment: { key: 'red', values: { player: 'Barcola' } },
-      score: '0-0',
+      score: { home: 0, away: 0 },
     });
     expect(recap([goal(17, HOME, 'A'), red(60, null)], [3, 0])).toBeNull();
   });
@@ -186,7 +189,7 @@ describe('full-time recap', () => {
     const kick = ev({ type: 'Goal', detail: 'Penalty', minute: 120, comments: 'Penalty Shootout' });
     expect(recap([kick], [0, 0], 'PEN', [4, 5])).toEqual({
       moment: { key: 'shootout', values: { team: 'Liverpool', score: '5-4' } },
-      score: '0-0',
+      score: { home: 0, away: 0 },
     });
     expect(recap([kick], [0, 0], 'PEN')).toBeNull();
   });

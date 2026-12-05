@@ -129,10 +129,10 @@ export function buildMatchRecap({
   teams,
   events,
   locale,
-}: RecapInput): { moment: Moment; score: string } | null {
+}: RecapInput): { moment: Moment; score: { home: number; away: number } } | null {
   const phase = status.toUpperCase();
   if (!['FT', 'AET', 'PEN'].includes(phase) || homeScore == null || awayScore == null) return null;
-  const score = `${homeScore}-${awayScore}`;
+  const score = { home: homeScore, away: awayScore };
 
   if (phase === 'PEN') {
     if (homePen == null || awayPen == null || homePen === awayPen) return null;

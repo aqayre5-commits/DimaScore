@@ -1284,7 +1284,7 @@
       "breakTime": "Pause",
       "penalties": "Tirs au but",
       "afterExtraTime": "Après prolongation",
-      "afterPenalties": "T.a.b. {score}",
+      "afterPenalties": "T.a.b. <score></score>",
       "postponed": "Reporté",
       "cancelled": "Annulé",
       "abandoned": "Arrêté",

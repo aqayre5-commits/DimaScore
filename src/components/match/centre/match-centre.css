@@ -88,7 +88,11 @@
   gap: clamp(12px, 3vw, 46px);
   padding-block: 12px 21px;
   padding-inline: 0;
-  direction: ltr;
+}
+/* Mirror the two scores with their teams while keeping each number intact. */
+.mc .mc-score-pair {
+  display: inline-flex;
+  white-space: nowrap;
 }
 .mc .mc-team {
   display: grid;
@@ -1537,12 +1541,6 @@ html:not([data-theme='light']) .mc .lu-direction {
 }
 [dir='rtl'] .mc .rail {
   padding: 10px 0 0 13px;
-}
-/* Scorer lines stay LTR in every locale: "Henderson 2′ 70′", "مبابي 64′ 84′ (ر.ج)". */
-.mc .mc-scorers,
-.mc .mc-scorers small {
-  direction: ltr;
-  unicode-bidi: isolate;
 }
 /* ── Pre-match: confirmed line-ups card ── */
 .mc .mc-lineup-link {

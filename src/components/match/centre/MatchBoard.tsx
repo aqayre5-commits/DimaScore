@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { LocalTime } from '@/components/shared/LocalTime';
 import { TeamMark } from '@/components/shared/TeamMark';
@@ -65,7 +65,23 @@ export const Mark = ({
 const TeamName = ({ team }: { team: McTeam }) =>
   team.href ? <a href={team.href}>{team.name}</a> : <>{team.name}</>;
 
-const pair = (h: number, a: number) => <bdi dir="ltr">{`${h}–${a}`}</bdi>;
+export function MatchScorePair({
+  home,
+  away,
+  separator = '–',
+}: {
+  home: number;
+  away: number;
+  separator?: string;
+}) {
+  return (
+    <span className="mc-score-pair">
+      <bdi dir="ltr">{home}</bdi>
+      <span>{separator}</span>
+      <bdi dir="ltr">{away}</bdi>
+    </span>
+  );
+}
 
 export function MatchScoreCard({
   m,
@@ -105,8 +121,9 @@ export function MatchScoreCard({
   const { followedMatches, toggleMatch } = useFollows();
   const saved = followedMatches.has(m.id);
   const minute = formatLiveMinute(live.minute, live.extra, m.bcp);
-  const presented = presentMatchStatus(live.code, { home: live.h, away: live.a });
-  let status: string;
+  const { h, a, homePenalties, awayPenalties } = live;
+  const presented = presentMatchStatus(live.code, { home: h, away: a });
+  let status: ReactNode;
   const tStatus = useTranslations('matchDetail');
   if (live.awaitingUpdate) status = tStatus('awaitingUpdate');
   else if (phase === 'halftime') status = t('board.halfTime');
@@ -121,8 +138,10 @@ export function MatchScoreCard({
   else if (presented.labelKey === 'extraTime') status = t('board.afterExtraTime');
   else if (presented.labelKey === 'penalties')
     status =
-      live.homePenalties != null && live.awayPenalties != null
-        ? t('board.afterPenalties', { score: `${live.homePenalties}–${live.awayPenalties}` })
+      homePenalties != null && awayPenalties != null
+        ? t.rich('board.afterPenalties', {
+            score: () => <MatchScorePair home={homePenalties} away={awayPenalties} />,
+          })
         : t('board.penalties');
   else if (presented.labelKey === 'fullTime') status = t('board.fullTime');
   else if (presented.labelKey === 'postponed') status = t('board.postponed');
@@ -133,7 +152,7 @@ export function MatchScoreCard({
   else if (presented.labelKey === 'awarded') status = t('board.awarded');
   else if (presented.labelKey === 'walkover') status = t('board.walkover');
   else status = t('board.tbd');
-  const hasScore = phase !== 'upcoming' && live.h != null && live.a != null;
+  const hasScore = phase !== 'upcoming' && h != null && a != null;
   const team = (side: Side) => {
     const tm = side === 0 ? m.home : m.away;
     const { shown, hidden } = heroScorers(incidents, side);
@@ -158,9 +177,11 @@ export function MatchScoreCard({
               ownGoal: t('board.ownGoalShort'),
             };
             return (
-              <small key={line.key} dir="ltr">
-                {`${playerDisplayName(line.player, null, t('events.unknownPlayer'))} `}
-                <bdi dir="ltr">{formatHeroScorerMinutes(line, tags)}</bdi>
+              <small key={line.key}>
+                <bdi dir="ltr">
+                  {`${playerDisplayName(line.player, null, t('events.unknownPlayer'))} `}
+                  <bdi dir="ltr">{formatHeroScorerMinutes(line, tags)}</bdi>
+                </bdi>
               </small>
             );
           })}
@@ -214,7 +235,7 @@ export function MatchScoreCard({
           </span>
           <strong>
             {hasScore ? (
-              pair(live.h!, live.a!)
+              <MatchScorePair home={h} away={a} />
             ) : (
               <LocalTime date={m.kickoffIso} locale={m.locale} format="time" />
             )}

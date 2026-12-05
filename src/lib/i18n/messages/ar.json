@@ -1284,7 +1284,7 @@
       "breakTime": "استراحة",
       "penalties": "ركلات الترجيح",
       "afterExtraTime": "بعد الوقت الإضافي",
-      "afterPenalties": "ترجيح {score}",
+      "afterPenalties": "ترجيح <score></score>",
       "postponed": "مؤجلة",
       "cancelled": "ملغاة",
       "abandoned": "أوقفت نهائيًا",

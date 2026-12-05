@@ -1284,7 +1284,7 @@
       "breakTime": "Break",
       "penalties": "Penalties",
       "afterExtraTime": "After extra time",
-      "afterPenalties": "Pens {score}",
+      "afterPenalties": "Pens <score></score>",
       "postponed": "Postponed",
       "cancelled": "Cancelled",
       "abandoned": "Abandoned",

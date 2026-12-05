@@ -28,7 +28,7 @@ import {
 } from '@/lib/match/match-centre';
 import { EventIcon, NavIcon } from './icons';
 import { Lineups } from './Lineups';
-import { Mark, MatchScoreCard, useMatchScore } from './MatchBoard';
+import { Mark, MatchScoreCard, MatchScorePair, useMatchScore } from './MatchBoard';
 import { useCentreData } from './useCentreData';
 import type { McMatch, McTable, McTeam, McUpcoming } from './types';
 import { keyLineups, playerDisplayName } from '@/lib/match/player-identity';
@@ -430,9 +430,9 @@ function Summary({
               <bdi className="mc-recap-label" title={match.home.name}>
                 {match.home.name}
               </bdi>{' '}
-              <bdi className="mc-recap-score" dir="ltr">
-                {score}
-              </bdi>{' '}
+              <span className="mc-recap-score">
+                <MatchScorePair home={score.home} away={score.away} separator="-" />
+              </span>{' '}
               <bdi className="mc-recap-label" title={match.away.name}>
                 {match.away.name}
               </bdi>
